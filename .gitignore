@@ -7,3 +7,4 @@ out
 .venv
 test-results
 __pycache__
+.playwright-mcp
