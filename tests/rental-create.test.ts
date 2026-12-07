@@ -47,9 +47,34 @@ test('persistence failure prevents create and confirmation never runs without a 
   await assert.rejects(saveRentalDraft(attempt,command,()=>{throw Error('storage unavailable');}));
   await assert.rejects(confirmRentalDraft(attempt,command));assert.equal(count,0);
 });
+test('confirmation records the authoritative folio so a second click never repeats the command',async()=>{
+  const attempt=createRentalAttempt(creationPayload(input),()=> 'key');attempt.saved={...draft};
+  let calls=0;const command=async()=>{calls++;return {...draft,status:'Confirmada',version:8};};
+  const first=await confirmRentalDraft(attempt,command);
+  assert.equal(calls,1);assert.equal(attempt.saved?.status,'Confirmada');assert.equal(attempt.saved?.version,8);
+  const second=await confirmRentalDraft(attempt,command);
+  assert.equal(calls,1);assert.equal(second.status,'Confirmada');
+});
+test('the confirmation opens the persisted folio once, with visible failures and a navigation fallback',()=>{
+  const source=readFileSync('src/components/templates/rental-create-screen.tsx','utf8');
+  // The folio route is prefetched after the draft exists and the identity is navigated only once.
+  assert.ok(source.includes('router.prefetch(rentalHref(saved.id))'));
+  assert.ok(source.includes('if(navigating.current)return;'));
+  assert.ok(source.includes('window.location.assign(href)'));
+  // A confirmed record changes the primary action to the actual folio instead of asking again.
+  assert.ok(source.includes("saved.status==='Confirmada'?"));
+  assert.ok(source.includes("saved.status==='Confirmada'?'Reserva confirmada':'Borrador guardado'"));
+  // The failure is rendered inside the paper where the operator is looking and receives focus.
+  assert.ok(source.includes('ref={errorRef}'));
+  assert.ok(source.includes('if(error)errorRef.current?.focus();'));
+  // A lost answer that the server already committed resolves to the real folio, not a retry loop.
+  assert.ok(source.includes('recoverConfirmed(attempt.current.saved.id)'));
+  assert.ok(source.includes('loadRentalCase(id)'));
+});
 test('creation does not add cash, billing, departure or duplicate customer forms',()=>{
   const source=readFileSync('src/components/templates/rental-create-screen.tsx','utf8');
-  assert.ok(source.includes("open('cliente')"));
+  // The shared customer registration opens in place and selects the new customer.
+  assert.ok(source.includes('<CustomerRegistrationDialog'));
   assert.ok(source.includes("can('customers.write')"));
   assert.ok(source.includes('aria-label="Cliente del alquiler"'));
   assert.ok(source.includes('aria-label="Vehículo del alquiler"'));

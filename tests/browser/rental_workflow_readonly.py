@@ -39,7 +39,7 @@ def go(page, route):
 before = snapshot()
 blocked = []
 errors = []
-reads = {'has_permission', 'has_task_access', 'vehicle_case_file', 'rental_case_file', 'vehicle_file_content',
+reads = {'has_permission', 'has_task_access', 'session_permissions', 'vehicle_case_file', 'rental_case_file', 'vehicle_file_content',
          'receivables_at', 'reservation_payment_summary', 'rental_paid_through'}
 expect.set_options(timeout=30000)
 with sync_playwright() as p:

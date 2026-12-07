@@ -25,8 +25,24 @@
 }
 .confirmation h4 { font-weight: 700; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.blocker { display: grid; gap: 8px; justify-items: start; margin-top: 12px; padding: 10px 12px; border-radius: 8px;
+  background: #fffbf2; border: 1px solid #f0dfb6; font-size: 13px; line-height: 1.5; color: #4d3a12; }
+.blocker p { margin: 0; }
+.timeline { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.timeline > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: baseline;
+  padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; background: #fff; min-width: 0; }
+.event { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; min-width: 0; }
+.event strong { font-size: 14px; font-weight: 700; color: #1f3556; }
+.event time { font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.readingsLine { display: flex; gap: 16px; margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.readingsLine > div { display: flex; gap: 6px; }
+.readingsLine dt { color: var(--muted-foreground); }
+.readingsLine dd { margin: 0; font-weight: 650; color: #34465e; }
+.notes { grid-column: 1 / -1; font-size: 13px; }
+.notes summary { width: fit-content; cursor: pointer; font-size: 12px; font-weight: 650; color: var(--blue); }
+.notes[open] summary { margin-bottom: 6px; }
 @media (max-width: 600px) {
+  .timeline > li { grid-template-columns: 1fr; }
   .readings { grid-template-columns: 1fr; }
   .actions > button { width: 100%; }
-  .history tbody td { grid-column: 1 / -1; }
 }

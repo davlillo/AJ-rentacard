@@ -73,6 +73,9 @@ def protect(route):
     if '/auth/v1/' in url.path:
         route.fulfill(json={'user': {'id': USER_ID, 'email': 'fixture@example.invalid'}})
     elif '/rest/v1/rpc/' in url.path:
+        if resource == 'session_permissions':
+            route.fulfill(status=404, json={'code': 'PGRST202', 'message': 'batch unavailable; use canonical per-permission checks'})
+            return
         if resource in ['has_permission', 'has_task_access']:
             permission = request.post_data_json.get('permission') if resource == 'has_permission' else 'tasks.read'
             route.fulfill(json=permission not in mode['denied'])

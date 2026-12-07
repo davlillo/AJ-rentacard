@@ -4,7 +4,6 @@ import {Button} from '@/components/ui/button';
 import {useBusiness} from '@/hooks/use-business';
 import {loadRentalInspections,rentalRpc,issueRentalExtra,type RentalInspection,type RentalExtra,type Reservation} from '@/lib/supabase/reservations';
 import {money} from '@/controladores/finanzas';
-import {AdaptiveTable} from './adaptive-table';
 import {rentalDateTime} from '@/controladores/rental-workflow';
 import {rentalAddDays} from '@/controladores/rental-issue-modal';
 import {localToday} from '@/lib/supabase/billing';
@@ -12,9 +11,14 @@ import {VehicleReviewNotes} from './vehicle-review';
 import {confirmInspection,inspectionBaseline,readingLabel,startInspection,type InspectionDraft,type InspectionConfirmation} from '@/controladores/rental-inspection-flow';
 import styles from './rental-inspection.module.css';
 import {Disclosure} from '@/components/organisms/disclosure';
+import Link from 'next/link';
+import {vehicleHref} from '@/lib/supabase/cases';
+import {rentalDepartureReadiness,type DepartureVehicle} from '@/controladores/rental-departure';
 
-export function RentalInspectionReview({booking,onChange}:{booking:Reservation;onChange:()=>Promise<void>}){
-  return <InspectionReview key={booking.id} booking={booking} onChange={onChange}/>;
+type DepartureContext={vehicle?:DepartureVehicle&{id:string};onExtend?:()=>void};
+
+export function RentalInspectionReview({booking,onChange,vehicle,onExtend}:{booking:Reservation;onChange:()=>Promise<void>}&DepartureContext){
+  return <InspectionReview key={booking.id} booking={booking} onChange={onChange} vehicle={vehicle} onExtend={onExtend}/>;
 }
 
 // The state of an extra, said plainly: an approved extra that still has no document is a pending
@@ -33,7 +37,7 @@ export function rentalExtraCanIssue(extra:RentalExtra):boolean{
   return extra.status==='Aprobado'&&!extra.document_id&&!!extra.amount&&Number(extra.amount)>0;
 }
 
-function InspectionReview({booking,onChange}:{booking:Reservation;onChange:()=>Promise<void>}){
+function InspectionReview({booking,onChange,vehicle,onExtend}:{booking:Reservation;onChange:()=>Promise<void>}&DepartureContext){
   const {can}=useBusiness();const [inspections,setInspections]=useState<RentalInspection[]>([]);const [extras,setExtras]=useState<RentalExtra[]>([]);
   const [busy,setBusy]=useState(false);const [error,setError]=useState('');const sending=useRef(false);const attempt=useRef<{body:string;key:string}|null>(null);
   const issuance=useRef<{body:string;key:string}|null>(null);
@@ -42,6 +46,8 @@ function InspectionReview({booking,onChange}:{booking:Reservation;onChange:()=>P
   const current=saved&&saved.version>=booking.version?saved:booking;
   const baseline=inspectionBaseline(current,inspections);
   const outgoing=inspections.find(inspection=>inspection.kind==='Salida');
+  // The same preflight as the server guard: name the real blocker instead of a failed attempt.
+  const departure=vehicle&&current.status==='Confirmada'&&current.rental_state==='Preparado'?rentalDepartureReadiness(current,vehicle):null;
   async function reload(){const result=await loadRentalInspections(booking.id);setInspections(result.inspections);setExtras(result.extras);}
   useEffect(()=>{void reload().catch(error=>setError(error.message));},[booking.id]);
   function begin(intent:'departure'|'return'){
@@ -59,8 +65,8 @@ function InspectionReview({booking,onChange}:{booking:Reservation;onChange:()=>P
         if(result.reservation)setSaved(result.reservation);
         const record=result.inspection??result.return;
         if(record)setInspections(previous=>[...previous.filter(item=>item.id!==record.id),record]);
-        setNotice(result.cleaningConflict?'Devolución guardada. El vehículo sigue retenido por un compromiso en conflicto: revise y reprograme el bloqueo. El saldo pendiente se conserva.':
-          command==='depart'?'Salida guardada. La devolución requiere iniciar una inspección nueva.':'Devolución guardada. El saldo pendiente se conserva.');
+        setNotice(result.cleaningConflict?'Devolución registrada. Un compromiso en conflicto retiene el vehículo: reprograme el bloqueo.':
+          command==='depart'?'Entrega al cliente registrada.':'Devolución registrada.');
       }
       await reload();await onChange();
     }
@@ -79,31 +85,39 @@ function InspectionReview({booking,onChange}:{booking:Reservation;onChange:()=>P
     }
     catch(error){setError((error as Error).message);}finally{sending.current=false;setBusy(false);}
   }
-  return <section className="mt-6"><h3 className="font-semibold">{booking.rental_state==='Entregado'?'Registrar devolución del vehículo':booking.rental_state==='Preparado'?'Entrega del vehículo al cliente':'Inspecciones registradas'}</h3>
-    <p className="field-hint">{booking.rental_state==='Entregado'?'Complete la inspección para terminar el uso del vehículo. El saldo pendiente se conserva.':'La entrega inicia el alquiler. La devolución termina su uso, pero no registra un cobro.'}</p>
-    <div className="table-scroll mt-3"><AdaptiveTable className={styles.history}><thead><tr><th>Inspección</th><th>Revisión general</th></tr></thead>
-      <tbody>{inspections.map(inspection=><tr key={inspection.id}><td>{inspection.kind==='Retorno'?'Devolución':'Entrega al cliente'}<small>{rentalDateTime(inspection.occurred_at)}</small></td>
-        <td><p className="field-hint">Kilometraje: {readingLabel(inspection.km,'km')} · Combustible: {readingLabel(inspection.fuel,'%')}</p>
-          <VehicleReviewNotes {...inspection} km={null} fuel={null}/></td></tr>)}</tbody></AdaptiveTable></div>
+  const title=booking.rental_state==='Entregado'?'Devolución del cliente':booking.rental_state==='Preparado'?'Entrega al cliente':'Inspecciones';
+  return <section aria-label={title}><h3 className="font-semibold">{title}</h3>
+    {inspections.length>0&&<ol className={styles.timeline} aria-label="Historial de inspecciones">
+      {[...inspections].sort((a,b)=>Date.parse(b.occurred_at)-Date.parse(a.occurred_at)).map(inspection=>{
+        const notes=[...new Set([inspection.condition,inspection.accessories,inspection.evidence].filter(Boolean))];
+        return <li key={inspection.id}>
+          <div className={styles.event}><strong>{inspection.kind==='Retorno'?'Devolución':'Entrega al cliente'}</strong>
+            <time dateTime={inspection.occurred_at}>{rentalDateTime(inspection.occurred_at)}</time></div>
+          <dl className={styles.readingsLine}><div><dt>Km</dt><dd>{readingLabel(inspection.km,'km')}</dd></div>
+            <div><dt>Combustible</dt><dd>{readingLabel(inspection.fuel,'%')}</dd></div></dl>
+          {notes.length>0&&<details className={styles.notes}><summary>Observaciones</summary>
+            <VehicleReviewNotes {...inspection} km={null} fuel={null}/></details>}
+        </li>;})}
+    </ol>}
     {notice&&<p className="inline-note mt-4" role="status">{notice}</p>}
-    {booking.status==='Borrador'&&<p className="inline-note mt-4">Confirme primero la reserva en Resumen para habilitar la entrega.</p>}
-    {booking.status==='Confirmada'&&booking.rental_state==='Preparado'&&<p className="inline-note mt-4">Entrega prevista: {rentalDateTime(booking.starts_at)} (El Salvador). Solo se permite entregar dentro del período reservado y con el vehículo listo.</p>}
+    {booking.status==='Borrador'&&<p className="field-hint mt-3">Confirme la reserva en Resumen para habilitar la entrega.</p>}
+    {departure&&!departure.ready&&!draft&&<div className={styles.blocker} role="status"><p>{departure.message}</p>
+      {departure.action==='correct-end'&&onExtend&&can('orders.write')&&<Button type="button" variant="outline" onClick={onExtend}>Extender fecha final</Button>}
+      {departure.action==='review-vehicle'&&vehicle&&<Link className="text-link" href={vehicleHref(vehicle.id)}>Revisar el vehículo →</Link>}</div>}
     {!draft&&can('orders.write')&&current.status==='Confirmada'&&['Preparado','Entregado'].includes(current.rental_state)&&
+      (current.rental_state!=='Preparado'||!departure||departure.ready)&&
       <Button className="mt-4" type="button" disabled={busy} onClick={()=>begin(current.rental_state==='Preparado'?'departure':'return')}>
-        {current.rental_state==='Preparado'?'Iniciar salida':'Iniciar devolución'}</Button>}
+        {current.rental_state==='Preparado'?'Iniciar entrega al cliente':'Iniciar devolución'}</Button>}
     {draft&&<form className="operation-form" onSubmit={event=>{
       event.preventDefault();
       try{setConfirmation(confirmInspection(draft,baseline));setError('');}
       catch(error){setError((error as Error).message);}
     }}><fieldset className={styles.draft} disabled={busy||!can('orders.write')}>
-      <legend>{draft.intent==='departure'?'Inspección de salida':'Inspección de devolución'}</legend>
+      <legend>{draft.intent==='departure'?'Inspección de entrega al cliente':'Inspección de devolución'}</legend>
       <p className="field-hint">{draft.folio} · {draft.customer} · {draft.vehicle}</p>
       {current.version!==draft.expectedVersion&&<p className="inline-note" role="status">El folio cambió. Su borrador se conserva con la versión original; no se convertirá en otra operación. Revise el estado antes de reintentar.</p>}
-      {draft.intent==='return'&&<div className="inline-note"><strong>Comparación con la salida guardada</strong>
-        <p>Kilometraje: {readingLabel(outgoing?.km,'km')} · Combustible: {readingLabel(outgoing?.fuel,'%')}</p>
-        {outgoing&&<VehicleReviewNotes {...outgoing} km={null} fuel={null}/>}
-      </div>}
-      <p className="field-hint">Último kilometraje conocido: {readingLabel(baseline,'km')}. Las lecturas se guardan por separado de las observaciones.</p>
+      {draft.intent==='return'&&<p className="field-hint">Al entregar: {readingLabel(outgoing?.km,'km')} · {readingLabel(outgoing?.fuel,'%')} de combustible</p>}
+      <p className="field-hint">Último kilometraje conocido: {readingLabel(baseline,'km')}</p>
       <div className={styles.readings}>
         <label className="form-field"><span>Kilometraje (km)</span><input name="km" type="number" required min={baseline??0} max="2147483647" step="1"
           value={draft.km} readOnly={Boolean(confirmation)} onChange={event=>setDraft({...draft,km:event.target.value})}/></label>
@@ -117,14 +131,13 @@ function InspectionReview({booking,onChange}:{booking:Reservation;onChange:()=>P
       </label>
       {!confirmation?<Button type="submit">{draft.intent==='departure'?'Registrar entrega':'Registrar devolución'}</Button>:
         <section className={styles.confirmation} aria-label="Confirmación de inspección">
-          <h4>Confirmar {confirmation.command==='depart'?'salida al cliente':'devolución del cliente'}</h4>
+          <h4>Confirmar {confirmation.command==='depart'?'entrega al cliente':'devolución del cliente'}</h4>
           <p>{confirmation.folio} · {confirmation.customer} · {confirmation.vehicle}</p>
-          <p>Revisión previa: {rentalDateTime(confirmation.reviewedAt)} (El Salvador). La hora real se registra al guardar.</p>
           <p>Kilometraje: {readingLabel(Number(confirmation.payload.km),'km')} · Combustible: {readingLabel(Number(confirmation.payload.fuel),'%')}</p>
-          <p>Esta operación no registra cobros. {confirmation.command==='return'?'El saldo pendiente se conserva.':'El vehículo quedará entregado al cliente.'}</p>
+          <p className="field-hint">La hora real se registra al guardar. No registra cobros.</p>
           <div className={styles.actions}>
             <Button type="button" onClick={()=>void submit(confirmation.command,confirmation.payload)}>
-              {confirmation.command==='depart'?'Confirmar salida':'Confirmar devolución'}</Button>
+              {confirmation.command==='depart'?'Confirmar entrega':'Confirmar devolución'}</Button>
             <Button type="button" variant="outline" onClick={()=>setConfirmation(null)}>Volver al borrador</Button>
           </div>
         </section>}
@@ -132,8 +145,7 @@ function InspectionReview({booking,onChange}:{booking:Reservation;onChange:()=>P
         Descartar borrador</Button>
     </fieldset></form>}
     {extras.length>0&&<Disclosure label={`Diferencias detectadas en la inspección · ${extras.map(extra=>rentalExtraState(extra)).join(' · ')}`}>
-      <p className="field-hint mt-3">Estos extras solo existen cuando la inspección detectó una diferencia (un daño, un accesorio o combustible).
-        Si no va a cobrarlo, elija Rechazado y explique por qué.</p>
+      <p className="field-hint mt-3">Si no va a cobrar una diferencia, elija Rechazado y explique por qué.</p>
       {extras.map(extra=><article key={extra.id} className="inline-note mt-3"><strong>{extra.description} · {rentalExtraState(extra)}</strong>
         <p>{extra.status==='Rechazado'?'No se cobra':extra.amount===null?'Importe por revisar':money(extra.amount)} · {extra.reason}</p>
         {extra.status==='Propuesto'&&can('expenses.write')&&<form className="operation-form" onSubmit={event=>{event.preventDefault();const f=new FormData(event.currentTarget);

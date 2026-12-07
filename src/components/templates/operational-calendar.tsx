@@ -8,8 +8,10 @@ import {Button} from '@/components/ui/button';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {CalendarioScreen} from './calendario-screen';
 import {loadCalendar,reservationCommand,salvadorDateTime,type Reservation,type Commitment,type ReservationEvidence,type ReservationCommand,type RentalInspection} from '@/lib/supabase/reservations';
+import {loadReceivables,localToday} from '@/lib/supabase/billing';
 import {readRows} from '@/lib/supabase/business';
 import {money} from '@/controladores/finanzas';
+import {rentalBillingByReservation,rentalAmountReading,type RentalBillingTotals} from '@/controladores/rental-billing';
 import styles from './operational-calendar.module.css';
 import {WorkbookPreview} from '@/components/organisms/workbook-preview';
 import {vehicleHref,orderHref,rentalHref} from '@/lib/supabase/cases';
@@ -19,8 +21,24 @@ import {folio} from '@/controladores/folios';
 import {RentalMonthCalendar} from '@/components/organisms/rental-month-calendar';
 import {RentalGantt} from '@/components/organisms/rental-gantt';
 import {RentalProgress,RentalDates} from '@/components/organisms/rental-operation';
-import {rentalDateTime,rentalWorkflow,rentalSectionHref} from '@/controladores/rental-workflow';
+import {rentalDateTime,rentalWorkflow,rentalSectionHref,rentalRegisterWorkflow} from '@/controladores/rental-workflow';
+import {compareRentalRegister} from '@/controladores/rental-lifecycle';
 
+// The row states two different facts: the agreed price of the rental and, only when a billing
+// document exists, the amount actually issued to the client. A forecast is never called invoiced.
+function RentalAmountCell({booking,billing,billingKnown,financialAccess,paymentStatus}:{
+  booking:Reservation;billing?:RentalBillingTotals;billingKnown:boolean;financialAccess:boolean;paymentStatus?:string|null;
+}){
+  const reading=rentalAmountReading({agreed:booking.total,openEnded:!!booking.open_ended,
+    billing,financialAccess,paymentStatus});
+  const hasDocument=financialAccess?!!billing?.documents:!!paymentStatus&&paymentStatus!=='Sin cargos';
+  const documentKnown=financialAccess?billingKnown:paymentStatus!=null;
+  const pending=documentKnown?(hasDocument?'con documento emitido':'sin emitir'):'cobros por consultar';
+  const note=reading.state==='issued'?`Emitido · acordado ${reading.agreed==null?'—':money(reading.agreed)}`:
+    reading.state==='period'?`Por período · ${pending}`:
+    reading.state==='unknown'?'Sin total acordado':`Acordado · ${pending}`;
+  return <><span>{reading.state==='period'?'Por período':reading.amount==null?'Sin total acordado':money(reading.amount)}</span><small>{note}</small></>;
+}
 type CalendarView='calendar'|'reservations'|'blocks';
 export function CalendarScreen({view='calendar'}:{view?:CalendarView}){const {source}=useBusiness();return source==='supabase'?<Suspense fallback={<p>Cargando flota…</p>}><CalendarWorkspace view={view}/></Suspense>:<CalendarioScreen/>;}
 function CalendarWorkspace({view}:{view:CalendarView}){
@@ -28,10 +46,17 @@ function CalendarWorkspace({view}:{view:CalendarView}){
   const search=useSearchParams();
   const [commitments,setCommitments]=useState<Commitment[]>([]);const [evidence,setEvidence]=useState<ReservationEvidence[]>([]);
   const [paymentStatuses,setPaymentStatuses]=useState<Record<string,string>>({});
+  const [billingByRental,setBillingByRental]=useState<Record<string,RentalBillingTotals>>({});
+  const [billingKnown,setBillingKnown]=useState(false);
+  const [loading,setLoading]=useState(true);
   const [query,setQuery]=useState('');const [category,setCategory]=useState('Todas');const [create,setCreate]=useState(false);
   const [commercialLine,setCommercialLine]=useState('Todas');
   const [calendarDay,setCalendarDay]=useState(()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/El_Salvador'}));
   const readRevision=useRef(0);
+  // The list is read with orders.read; issued amounts are only requested with expenses.read, so a
+  // user without financial access still sees the agreed price without any money they cannot read.
+  const ordersRead=can('orders.read');const financialAccess=can('expenses.read');
+  const financialRead=useRef(false);financialRead.current=financialAccess;
   const [openEnded,setOpenEnded]=useState(false);
   const [section,setSection]=useState<CalendarView|'excel'>(()=>search.get('vista')==='calendario'?'calendar':search.get('vista')==='bloqueos'?'blocks':view);
   const [selected,setSelected]=useState<string|null>(null);const [block,setBlock]=useState<Commitment|null>(null);
@@ -42,28 +67,42 @@ function CalendarWorkspace({view}:{view:CalendarView}){
     (commercialLine==='Todas'||(vehicle.commercialLine||'Sin línea')===commercialLine));
   const vehicles=fleet.filter(vehicle=>`${vehicle.plate} ${vehicle.brand} ${vehicle.model}`.toLowerCase().includes(query.toLowerCase()))
      .sort((a,b)=>(a.commercialLine||'Sin línea').localeCompare(b.commercialLine||'Sin línea')||a.plate.localeCompare(b.plate));
+  // The register is ordered before it is paginated, so page 1 always carries the rentals that still
+  // need attention and the finished or canceled folios sink to the last pages. The filters above
+  // are applied first and the sort never changes which folios they let through.
   const bookingPage=usePagination(reservations.filter(r=>fleet.some(v=>v.id===r.vehicle_id)&&
-    `${folio('ALQ',r.folio_number)} ${r.customer_snapshot.name} ${r.vehicle_snapshot.plate} ${r.vehicle_snapshot.model}`.toLowerCase().includes(query.toLowerCase())),query+category+commercialLine);
+    `${folio('ALQ',r.folio_number)} ${r.customer_snapshot.name} ${r.vehicle_snapshot.plate} ${r.vehicle_snapshot.model}`.toLowerCase().includes(query.toLowerCase()))
+    .sort((a,b)=>compareRentalRegister(a,b,booking=>rentalRegisterWorkflow(booking,commitments,paymentStatuses[booking.id]))),query+category+commercialLine);
   const reload=useCallback(async()=>{const revision=++readRevision.current;
     try{
-      const [loaded,inspections]=await Promise.all([loadCalendar(),readRows<RentalInspection>('rental_inspections','*')]);
+      const [loaded,inspections,billing]=await Promise.all([loadCalendar(),readRows<RentalInspection>('rental_inspections','*'),
+        financialRead.current?loadReceivables(localToday()).catch(()=>null):Promise.resolve(null)]);
       if(revision!==readRevision.current)return;
       // Actual dates are derived by case RPCs, not stored as reservation columns.
       const dates=new Map(inspections.map(inspection=>[inspection.reservation_id+':'+inspection.kind,inspection.occurred_at]));
       setReservations(loaded.reservations.map(record=>({...record,
         actual_departure_at:dates.get(record.id+':Salida')??null,actual_return_at:dates.get(record.id+':Retorno')??null})));
-      setCommitments(loaded.commitments);setEvidence(loaded.evidence);setPaymentStatuses(loaded.paymentStatuses);setError('');
-    }catch(error){if(revision===readRevision.current)throw error;}
+      setCommitments(loaded.commitments);setEvidence(loaded.evidence);setPaymentStatuses(loaded.paymentStatuses);
+      setBillingByRental(billing?rentalBillingByReservation(billing):{});
+      setBillingKnown(financialRead.current?billing!==null:true);
+      setLoading(false);setError('');
+    }catch(error){if(revision===readRevision.current){setLoading(false);throw error;}}
   },[]);
-  useEffect(()=>{let active=true;void reload().catch(error=>{if(active)setError(error.message);});
-    return()=>{active=false;readRevision.current++;};},[reload,data]);
+  // The calendar owns its data: it reloads on mount, on the explicit refresh and after a command.
+  // It must not reload on every global workspace poll (every 15 seconds), which was four duplicate
+  // requests per poll and made the agenda feel like it was re-rendering itself.
+  useEffect(()=>{if(!ordersRead)return;let active=true;void reload().catch(error=>{if(active)setError(error.message);});
+    return()=>{active=false;readRevision.current++;};},[reload,ordersRead,financialAccess]);
   useEffect(()=>{if(search.get('reserva'))setSelected(search.get('reserva'));},[search]);
   async function run(action:()=>Promise<void>){if(sending.current)return;sending.current=true;setBusy(true);setError('');
     try{await action();}catch(error){setError((error as Error).message);}finally{sending.current=false;setBusy(false);}}
   async function mutate(command:ReservationCommand,payload:Record<string,unknown>){
     if(!can('orders.write'))throw new Error('No tiene permiso para modificar alquileres.');
     const body=JSON.stringify({command,payload});if(attempt.current?.body!==body)attempt.current={body,key:crypto.randomUUID()};
-    const result=await reservationCommand(command,payload,attempt.current.key);await reload();await refresh();return result;
+    const result=await reservationCommand(command,payload,attempt.current.key);
+    // The command already committed; reloading the agenda and the global workspace in parallel
+    // avoids a second round trip and the duplicate reload the global refresh used to trigger.
+    await Promise.all([reload(),refresh()]);return result;
   }
   function show(id:string){setSelected(id);setError('');}
   return <>
@@ -99,11 +138,11 @@ function CalendarWorkspace({view}:{view:CalendarView}){
         {c.order_id&&<Link href={orderHref(c.order_id)}>Abrir pliego {c.order_id}</Link>}
         {c.reservation_id&&<Link className="text-link" href={vehicleHref(c.vehicle_id)}>Abrir expediente del vehículo →</Link>}
         <Button variant="outline" onClick={()=>setBlock(c)}>Revisar bloqueo</Button></article>)}
-    </section>:section==='reservations'&&<section className={`panel ${styles.records}`} aria-label="Folios de alquiler"><div className={styles.recordsHeading}><div><span>REGISTRO OPERATIVO</span><h2>Folios de alquiler</h2></div><p>{bookingPage.total} {bookingPage.total===1?'folio':'folios'} · Importes previstos, no deuda facturada</p></div><div className="table-scroll"><AdaptiveTable><thead><tr><th>Folio / cliente</th><th>Fechas previstas</th><th>Estado operativo</th><th>Precio previsto</th><th/></tr></thead>
+    </section>:section==='reservations'&&<section className={`panel ${styles.records}`} aria-label="Folios de alquiler"><div className={styles.recordsHeading}><div><span>REGISTRO OPERATIVO</span><h2>Folios de alquiler</h2></div><p>{bookingPage.total} {bookingPage.total===1?'folio':'folios'} · Lo acordado es el precio del acuerdo; solo lo emitido se cobra</p></div><div className="table-scroll"><AdaptiveTable><thead><tr><th>Folio / cliente</th><th>Fechas previstas</th><th>Estado operativo</th><th>Acordado / emitido</th><th/></tr></thead>
       <tbody>{bookingPage.items.map(r=><tr key={r.id}><td><div className={styles.folioIdentity}><span className={styles.folioMark} aria-hidden>ALQ</span><div><strong className={styles.folioNumber}>{folio('ALQ',r.folio_number)}</strong><strong>{r.customer_snapshot.name}</strong><small>{r.vehicle_snapshot.plate} · {r.vehicle_snapshot.model}</small></div></div></td>
-        <td>Entrega: {rentalDateTime(r.starts_at)}<small>Devolución: {r.open_ended?'Sin fecha final definida':rentalDateTime(r.ends_at)}</small></td><td><span className={styles.status} data-tone={rentalWorkflow(r,commitments).tone}>{rentalWorkflow(r,commitments).label}</span></td>
-        <td className={styles.amount}>{r.open_ended?'Por período':money(r.total)}<small>{paymentStatuses[r.id]??'Por consultar'}</small></td><td><Button asChild variant="outline"><Link href={rentalHref(r.id)}>Abrir folio</Link></Button>
-          </td></tr>)}</tbody></AdaptiveTable></div>{!bookingPage.total&&<p className="module-empty">No hay reservas registradas. Consulte las anotaciones históricas en Archivo original.</p>}<Pagination {...bookingPage}/></section>}
+        <td>Entrega: {rentalDateTime(r.starts_at)}<small>Devolución: {r.open_ended?'Sin fecha final definida':rentalDateTime(r.ends_at)}</small></td><td><span className={styles.status} data-tone={rentalRegisterWorkflow(r,commitments,paymentStatuses[r.id]).tone}>{rentalRegisterWorkflow(r,commitments,paymentStatuses[r.id]).label}</span></td>
+        <td className={styles.amount}><RentalAmountCell booking={r} billing={billingByRental[r.id]} billingKnown={billingKnown} financialAccess={financialAccess} paymentStatus={paymentStatuses[r.id]}/></td><td><Button asChild variant="outline"><Link href={rentalHref(r.id)}>Abrir folio</Link></Button>
+          </td></tr>)}</tbody></AdaptiveTable></div>{!bookingPage.total&&<p className="module-empty">{loading?'Cargando folios…':'No hay reservas registradas. Consulte las anotaciones históricas en Archivo original.'}</p>}<Pagination {...bookingPage}/></section>}
     </>}
     {error&&<p role="alert" className="form-error mt-4">{error}</p>}
     <Dialog open={create} onOpenChange={open=>!busy&&setCreate(open)}><DialogContent className="max-w-2xl"><DialogTitle>Nueva reserva</DialogTitle>

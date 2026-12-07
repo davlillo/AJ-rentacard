@@ -1,0 +1,30 @@
+/* The release of a returned vehicle: one card, one state at a time. */
+.card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; padding: 16px 18px;
+  border: 1px solid var(--border); border-radius: 12px; background: #fafbfd; min-width: 0; }
+.card > svg { margin-top: 2px; color: #5b6f80; }
+.card[data-tone="ok"] { border-color: #b9dcc8; background: #f0f8f3; }
+.card[data-tone="ok"] > svg { color: #2f7d57; }
+.card[data-tone="warn"], .card[data-tone="pending"] { border-color: #ecd8b0; background: #fffbf2; }
+.card[data-tone="warn"] > svg, .card[data-tone="pending"] > svg { color: #b8791f; }
+.card[data-tone="error"] { border-color: #e3b9bf; background: #fff6f7; }
+.card[data-tone="error"] > svg { color: #b4394a; }
+.body { display: grid; gap: 8px; min-width: 0; }
+.title { margin: 0; font-size: 15px; font-weight: 750; color: #1f3556; }
+.meta { margin: 0; font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.observation { margin: 0; font-size: 13px; line-height: 1.55; color: #34465e; overflow-wrap: anywhere; }
+.blocker { margin: 0; padding: 8px 10px; border-radius: 8px; background: #fff; border: 1px solid #f0dfb6; font-size: 13px; line-height: 1.5; color: #4d3a12; overflow-wrap: anywhere; }
+.card[data-tone="error"] .blocker { border-color: #e3b9bf; color: #8c2232; }
+.links { margin: 0; font-size: 13px; }
+.form { display: grid; gap: 10px; margin-top: 4px; }
+.form textarea { width: 100%; resize: vertical; border: 1px solid #d7e2f1; border-radius: 9px; padding: 10px 12px; font-size: 13px; color: #355a89; background: #fff; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 13px; }
+.waiting { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--muted-foreground); }
+.dialogTitle { margin: 0 32px 0 0; font-size: 18px; font-weight: 750; color: #1f3556; }
+.dialogText { margin: 6px 0 0; font-size: 13px; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.dialogBody { display: grid; gap: 12px; margin-top: 16px; font-size: 13px; line-height: 1.55; color: #34465e; }
+.dialogBody blockquote { margin: 0; padding: 10px 12px; border-inline-start: 3px solid #c5cfdc; background: #f6f8fa; border-radius: 6px; overflow-wrap: anywhere; }
+.dialogBody p { margin: 0; }
+.dialogActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+@media (max-width: 520px) {
+  .actions > button, .dialogActions > button { width: 100%; min-height: 44px; }
+}

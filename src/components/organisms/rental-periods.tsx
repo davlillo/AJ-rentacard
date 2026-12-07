@@ -10,10 +10,10 @@ import {rentalRpc,reservationCommand,type Reservation} from '@/lib/supabase/rese
 import {loadBilling,localToday,type Receivable} from '@/lib/supabase/billing';
 import {money} from '@/controladores/finanzas';
 import {reviewRentalPeriod,type PeriodInput} from '@/controladores/rental-lifecycle';
-import {rentalAddDays as addDays,rentalIssueAttempt,rentalIssueBody,rentalIssueConsequence,
+import {rentalIssueAttempt,rentalIssueBody,rentalIssueBlockerMessage,rentalIssueConsequence,
   rentalIssueDatesDisclosure,
-  rentalIssueEmptyPeriod,rentalIssueFacts,rentalIssuePeriod,rentalIssuePrefill,rentalIssueReasonHint,rentalIssueSubmitLabel,
-  rentalIssueTitle,rentalLocalDate as localDate,rentalIssueEnd,type RentalIssueAttempt,type RentalIssueFacts,
+  rentalIssueEmptyPeriod,rentalIssueFacts,rentalIssuePeriod,rentalIssuePrefill,rentalIssueSubmitLabel,
+  rentalIssueTitle,type RentalIssueAttempt,type RentalIssueFacts,
   type RentalIssuePrefill} from '@/controladores/rental-issue-modal';
 import styles from './rental-periods.module.css';
 import {Disclosure} from '@/components/organisms/disclosure';
@@ -38,17 +38,11 @@ export function RentalPeriods({booking,onChange,open=false,amount,summary='Docum
   },[booking.id,can('expenses.read')]);
   const {busy,error,execute}=useCaseAction(async()=>{await reload();await onChange?.();});
   useEffect(()=>{setLoading(true);void reload().then(()=>setLoadError('')).catch(error=>setLoadError(error.message)).finally(()=>setLoading(false));},[reload]);
-  // The agreed range of the rental is the calendar days it occupies: it starts on the agreed
-  // delivery day and reaches the agreed return day. The return day is used as it is, not the day
-  // before, because a rental delivered and returned on the same day occupies exactly one day and
-  // subtracting one would put the end before the start. The next period continues the day after the
-  // last documented one.
-  const contractualStart=localDate(booking.starts_at);
-  const contractualEnd=booking.open_ended?'':rentalIssueEnd(contractualStart,localDate(booking.ends_at));
-  const documentedEnd=periods.reduce((latest,period)=>period.ends_on>latest?period.ends_on:latest,'');
-  const startsOn=documentedEnd?addDays(documentedEnd,1):contractualStart;
-  const endsOn=contractualEnd;
-  const ready=!!startsOn&&!!endsOn&&startsOn<=endsOn&&(!contractualStart||startsOn>=contractualStart);
+  // The next undocumented interval comes from the shared period helper: the agreed range, or for an
+  // open-ended rental the consumed one from the inspections. A blocker is explained, never hidden.
+  const issuePeriod=rentalIssuePeriod(booking,periods);
+  const {startsOn,endsOn}=issuePeriod;
+  const ready=!issuePeriod.blocker&&!!startsOn&&!!endsOn&&startsOn<=endsOn;
   // The agreed dates and the agreed amount are offered as a starting point. The operator's own
   // typing always wins: the prefill never overwrites a field that was already filled.
   const [values,setValues]=useState({startsOn:'',endsOn:'',amount:''});
@@ -57,14 +51,14 @@ export function RentalPeriods({booking,onChange,open=false,amount,summary='Docum
     setValues(current=>current.startsOn&&current.endsOn?current:
       {...current,startsOn:current.startsOn||startsOn,endsOn:current.endsOn||endsOn,amount:current.amount||(amount??'')});
   },[loading,ready,startsOn,endsOn,amount]);
-  return <section className="mt-5"><h3 className="font-semibold">Períodos documentados y pagado hasta</h3>
-    <p className="inline-note mt-3">Pagado hasta: <strong>{paidThrough??'Sin cobertura conciliada'}</strong>.
-      Se calcula con períodos continuos y documentos saldados. Una nota «cancelado hasta» no cancela el alquiler ni registra dinero.</p>
+  return <section className="mt-5"><h3 className="font-semibold">Períodos documentados</h3>
+    <p className="field-hint mt-2">Pagado hasta: <strong>{paidThrough??'Sin cobertura conciliada'}</strong></p>
+    {!loading&&issuePeriod.blocker&&<p className="inline-note mt-3">{rentalIssueBlockerMessage(issuePeriod)}</p>}
     {periods.map(period=>{const doc=documents.find(d=>d.id===period.document_id);return <p className="mt-3" key={period.id}>
       {period.starts_on} al {period.ends_on} · {doc?.grouped?'Documento agrupado: consultar el desglose de este alquiler':doc?`${money(doc.amount)} · Saldo ${money(doc.balance)}`:'Documento por consultar'} · {period.reason}</p>;})}
     {booking.status==='Confirmada'&&can('orders.write')&&can('expenses.write')&&<Disclosure className="mt-4" defaultOpen={open} label={summary}>
       <form className="operation-form" onSubmit={event=>{event.preventDefault();const f=new FormData(event.currentTarget);
-        const input=Object.fromEntries(['startsOn','endsOn','date','dueOn','amount','reason'].map(key=>[key,String(f.get(key)??'')])) as unknown as PeriodInput;
+        const input=Object.fromEntries(['startsOn','endsOn','date','dueOn','amount'].map(key=>[key,String(f.get(key)??'')])) as unknown as PeriodInput;
         try{setReview(reviewRentalPeriod(booking,input,periods));setValidation('');}
         catch(error){setValidation((error as Error).message);}
       }}><fieldset disabled={busy||loading||!!loadError||!can('expenses.read')||!can('expenses.write')||!can('orders.write')} className="space-y-4">
@@ -74,7 +68,6 @@ export function RentalPeriods({booking,onChange,open=false,amount,summary='Docum
         <label className="form-field"><span>Importe acordado del período USD</span><input type="number" min="0.01" step="0.01" name="amount" required readOnly={!!review} value={values.amount} onChange={event=>setValues(current=>({...current,amount:event.target.value}))}/></label>
         <div className="form-grid"><label className="form-field"><span>Fecha de emisión del período</span><input type="date" name="date" required defaultValue={localToday()} readOnly={!!review}/></label>
           <label className="form-field"><span>Vencimiento del período</span><input type="date" name="dueOn" required defaultValue={localToday()} readOnly={!!review}/></label></div>
-        <label className="form-field"><span>Acuerdo del período</span><textarea name="reason" required readOnly={!!review}/></label>
         {!review?<Button type="submit">Revisar importe a cobrar del período</Button>:<section className="inline-note" aria-label="Revisión del importe a cobrar">
           <h4>Confirmar importe manual acordado</h4>
           <p>{review.payload.startsOn} al {review.payload.endsOn} · {money(Number(review.payload.amount))}</p>
@@ -144,14 +137,14 @@ export function RentalIssueModal({open,booking,vehicle,agreed,pending,pendingToE
     finally{setBusy(false);}
   }
 
-  const ready=!loading&&!loadError&&!!period.startsOn&&!!period.endsOn;
+  const ready=!loading&&!loadError&&!period.blocker&&!!period.startsOn&&!!period.endsOn;
   return <DialogContent className={styles.dialog}>
     <DialogTitle className="text-lg font-semibold">{rentalIssueTitle}</DialogTitle>
     <DialogDescription className="field-hint mt-2">{rentalIssueConsequence}</DialogDescription>
     <div className={styles.body}>
       {loading&&<p className="field-hint">Consultando los datos acordados del período…</p>}
       {!!loadError&&<p role="alert" className="form-error">{loadError}</p>}
-      {!loading&&!loadError&&!ready&&<p className="field-hint">{rentalIssueEmptyPeriod}</p>}
+      {!loading&&!loadError&&!ready&&<p className="inline-note">{period.blocker?rentalIssueBlockerMessage(period):rentalIssueEmptyPeriod}</p>}
       {ready&&<RentalIssueForm facts={facts} prefill={prefill} busy={busy} error={error} onIssue={issue}/>}
     </div>
   </DialogContent>;
@@ -163,10 +156,12 @@ export function RentalIssueForm({facts,prefill,busy,error,onIssue}:{
   facts:RentalIssueFacts;prefill:RentalIssuePrefill;busy:boolean;error:string;
   onIssue:(input:PeriodInput)=>void;}){
   const [values,setValues]=useState({startsOn:prefill.startsOn,endsOn:prefill.endsOn,
-    amount:prefill.amount,date:prefill.date,dueOn:prefill.dueOn,reason:''});
+    amount:prefill.amount,date:prefill.date,dueOn:prefill.dueOn});
+  // The reason of the period is resolved from its own dates: the operator is never asked for prose
+  // that the period, its dates and its amount already state.
   return <form onSubmit={event=>{event.preventDefault();
     onIssue({startsOn:values.startsOn,endsOn:values.endsOn,date:values.date,dueOn:values.dueOn,
-      amount:values.amount,reason:values.reason});}}>
+      amount:values.amount});}}>
     <fieldset disabled={busy} className="space-y-4">
       <legend className="sr-only">Confirmación del importe a cobrar del período</legend>
       <section aria-label="Datos ya conocidos del período">
@@ -176,18 +171,18 @@ export function RentalIssueForm({facts,prefill,busy,error,onIssue}:{
           <div><dt>Vehículo</dt><dd>{facts.vehicle||'Sin vehículo en la reserva'}</dd></div>
           <div><dt>Período acordado</dt><dd>{facts.period.startsOn} al {facts.period.endsOn}</dd></div>
           <div><dt>Días del período</dt><dd>{facts.period.days??'—'}</dd></div>
-          <div><dt>Total acordado</dt><dd>{facts.agreedTotal==null?'—':money(facts.agreedTotal)}</dd></div>
+          <div><dt>Total acordado</dt><dd>{facts.amountUndefined?'Por definir':facts.agreedTotal==null?'—':money(facts.agreedTotal)}</dd></div>
           <div><dt>Tarifa diaria</dt><dd>{facts.dailyRate==null?'—':money(facts.dailyRate)}</dd></div>
-          <div><dt>Pendiente por cobrar</dt><dd>{money(facts.pending)}</dd></div>
-          <div><dt>Pendiente de emitir</dt><dd>{money(facts.pendingToEmit)}</dd></div>
+          <div><dt>Pendiente por cobrar</dt><dd>{facts.amountUndefined?'Por definir':money(facts.pending)}</dd></div>
+          <div><dt>Pendiente de emitir</dt><dd>{facts.amountUndefined?'Por definir':money(facts.pendingToEmit)}</dd></div>
         </dl>
       </section>
       <label className="form-field"><span>Importe del período USD</span>
         <input type="number" min="0.01" step="0.01" name="amount" required value={values.amount}
           onChange={event=>setValues(current=>({...current,amount:event.target.value}))}/></label>
-      <p className="field-hint">Total acordado de referencia: {facts.agreedTotal==null?'—':money(facts.agreedTotal)}.
-        {facts.pendingToEmit>0?` Queda por emitir ${money(facts.pendingToEmit)}. `:''}
-        Puede emitir otro importe si el cliente acordó otro monto para el período.</p>
+      <p className="field-hint">{facts.amountUndefined?'Escriba el importe acordado con el cliente para este período.':
+        facts.pendingToEmit>0?`Queda por emitir ${money(facts.pendingToEmit)} de lo acordado.`:
+        'Puede emitir otro importe si el cliente acordó otro monto para el período.'}</p>
       <div className="form-grid">
         <label className="form-field"><span>Fecha de emisión del período</span>
           <input type="date" name="date" required value={values.date}
@@ -208,10 +203,6 @@ export function RentalIssueForm({facts,prefill,busy,error,onIssue}:{
         <p className="field-hint">Las fechas deben quedar dentro del período acordado del alquiler y
           no se superponen con días ya documentados.</p>
       </Disclosure>
-      <label className="form-field"><span>Acuerdo del período</span>
-        <textarea name="reason" required value={values.reason}
-          onChange={event=>setValues(current=>({...current,reason:event.target.value}))}/></label>
-      <p className="field-hint">{rentalIssueReasonHint}</p>
       {!!error&&<p role="alert" className="form-error">{error}</p>}
       <Button type="submit" disabled={busy}>{rentalIssueSubmitLabel(values.amount)}</Button>
     </fieldset>

@@ -1,0 +1,9 @@
+/* One discreet trigger and a confirmation dialog that asks for the reason. */
+.cancelTrigger { color: #a23545; height: 40px; }
+.cancelTrigger:hover { background: color-mix(in srgb, var(--red) 8%, #fff); color: #8c2232; }
+.dialogTitle { margin: 0 32px 0 0; font-size: 18px; font-weight: 750; color: #1f3556; }
+.dialogText { margin: 8px 0 0; font-size: 13px; line-height: 1.6; color: var(--muted-foreground); }
+.dialogForm { display: grid; gap: 14px; margin-top: 18px; }
+.dialogForm textarea { width: 100%; min-width: 0; resize: vertical; border: 1px solid #d7e2f1; border-radius: 9px; padding: 10px 12px; font-size: 13px; color: #355a89; background: #fff; }
+.dialogActions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+@media (max-width: 600px) { .dialogActions > button { flex: 1 1 100%; } }

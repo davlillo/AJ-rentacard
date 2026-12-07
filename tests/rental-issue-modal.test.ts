@@ -5,8 +5,8 @@ import Module from 'node:module';
 import {createElement as h} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {reviewRentalPeriod,type PeriodInput} from '../src/controladores/rental-lifecycle';
-import {rentalIssueAttempt,rentalIssueBody,rentalIssueConsequence,rentalIssueDays,rentalIssueFacts,
-  rentalIssuePeriod,rentalIssuePrefill,rentalIssueReasonHint,rentalIssueSubmitLabel,rentalIssueTitle,
+import {rentalIssueAttempt,rentalIssueBlockerMessage,rentalIssueBody,rentalIssueConsequence,rentalIssueDays,rentalIssueFacts,
+  rentalIssuePeriod,rentalIssuePeriodReason,rentalIssuePrefill,rentalIssueSubmitLabel,rentalIssueTitle,
   type RentalIssueFacts,type RentalIssuePrefill} from '../src/controladores/rental-issue-modal';
 import type {Reservation} from '../src/lib/supabase/reservations';
 
@@ -50,10 +50,59 @@ test('an evening return is not shifted to the previous day',()=>{
   assert.ok(period.startsOn<=period.endsOn!);
 });
 
-test('the folio period form derives the contractual end from the local return day',()=>{
+test('the folio period form takes its interval from the shared period helper and explains a blocker',()=>{
   const source=readFileSync('src/components/organisms/rental-periods.tsx','utf8');
-  // The local return day feeds the shared clamp, so a same-day rental cannot invert the range.
-  assert.match(source,/const contractualEnd=booking\.open_ended\?'':rentalIssueEnd\(contractualStart,localDate\(booking\.ends_at\)\)/);
+  // The same helper as the modal: the local return day for an agreed range, the inspections for a
+  // returned open-ended rental. The form never recomputes the contractual end on its own.
+  assert.match(source,/const issuePeriod=rentalIssuePeriod\(booking,periods\);/);
+  assert.equal(/rentalIssueEnd\(|contractualEnd=/.test(source),false,'the form must not derive its own end');
+  assert.match(source,/const ready=!issuePeriod\.blocker&&/);
+  assert.match(source,/rentalIssueBlockerMessage\(issuePeriod\)/);
+  // The modal shows the blocker message instead of a dead end.
+  assert.match(source,/period\.blocker\?rentalIssueBlockerMessage\(period\):rentalIssueEmptyPeriod/);
+});
+
+// A returned open-ended rental has no contractual end. Its consumed interval comes from the
+// persisted inspections; extending it is impossible after the return and was the reported dead end.
+test('a returned open-ended rental derives its consumed period from the actual inspections',()=>{
+  const open={...booking,open_ended:true,ends_at:'infinity',rental_state:'Devuelto',
+    actual_departure_at:'2026-11-01T21:10:00-06:00',actual_return_at:'2026-11-02T21:11:00-06:00'} as unknown as Reservation;
+  const period=rentalIssuePeriod(open,[],{actual_departure_at:open.actual_departure_at,
+    actual_return_at:open.actual_return_at,rental_state:open.rental_state});
+  assert.equal(period.basis,'actual');assert.equal(period.blocker,null);
+  assert.equal(period.startsOn,'2026-11-01');assert.equal(period.endsOn,'2026-11-02');assert.equal(period.days,2);
+  // The amount is never invented from the elapsed clock or the daily rate: the operator types it.
+  const prefill=rentalIssuePrefill(period,'2026-12-03',null,0);
+  assert.equal(prefill.amount,'');
+  const reviewed=reviewRentalPeriod(open,{startsOn:period.startsOn,endsOn:period.endsOn,
+    date:'2026-12-03',dueOn:'2026-12-03',amount:'55'},[]);
+  assert.equal(reviewed.payload.startsOn,'2026-11-01');
+  assert.equal(reviewed.payload.endsOn,'2026-11-02');
+  assert.equal(reviewed.payload.amount,'55');
+});
+
+test('missing or inverted return evidence asks for a correction, never for an extension',()=>{
+  const base={...booking,open_ended:true,ends_at:'infinity',rental_state:'Devuelto',
+    actual_departure_at:'2026-11-01T21:10:00-06:00'} as unknown as Reservation;
+  const missing=rentalIssuePeriod(base,[],{actual_departure_at:base.actual_departure_at,
+    actual_return_at:null,rental_state:'Devuelto'});
+  assert.equal(missing.blocker,'missing-return');assert.equal(missing.endsOn,'');
+  assert.match(rentalIssueBlockerMessage(missing),/inspección de devolución/);
+  const inverted=rentalIssuePeriod({...base,actual_return_at:'2026-10-31T10:00:00-06:00'},[],
+    {actual_departure_at:base.actual_departure_at,actual_return_at:'2026-10-31T10:00:00-06:00',rental_state:'Devuelto'});
+  assert.equal(inverted.blocker,'invalid-evidence');
+  assert.match(rentalIssueBlockerMessage(inverted),/anterior a la entrega/);
+});
+
+test('documented periods move the next consumed period forward and overlap stays rejected',()=>{
+  const open={...booking,open_ended:true,ends_at:'infinity',rental_state:'Devuelto',
+    actual_departure_at:'2026-11-01T10:00:00-06:00',actual_return_at:'2026-11-03T10:00:00-06:00'} as unknown as Reservation;
+  const documented=[{starts_on:'2026-11-01',ends_on:'2026-11-01'}];
+  const period=rentalIssuePeriod(open,documented,{actual_departure_at:open.actual_departure_at,
+    actual_return_at:open.actual_return_at,rental_state:open.rental_state});
+  assert.equal(period.startsOn,'2026-11-02');assert.equal(period.endsOn,'2026-11-03');assert.equal(period.days,2);
+  assert.throws(()=>reviewRentalPeriod(open,{startsOn:'2026-11-01',endsOn:'2026-11-02',
+    date:'2026-12-03',dueOn:'2026-12-03',amount:'55'},documented),/superpone/);
 });
 
 function render(props:{facts?:RentalIssueFacts;prefill?:RentalIssuePrefill;busy?:boolean;error?:string}={}){
@@ -77,12 +126,14 @@ test('the issuing modal shows the agreed facts as read-only context, never as qu
   assert.ok(!inputs.some(input=>/Ana Rivas|P-123/.test(input)));
 });
 
-test('only the amount, the emission date, the due date and the reason are editable',()=>{
+test('only the amount, the emission date and the due date are editable',()=>{
   const markup=render();
   assert.match(markup,/<input type="number" min="0\.01" step="0\.01" required="" name="amount" value="230\.00"\/>/);
   assert.match(markup,/<input type="date" required="" name="date" value="2026-11-22"\/>/);
   assert.match(markup,/<input type="date" required="" name="dueOn" value="2026-12-07"\/>/);
-  assert.match(markup,/<textarea name="reason" required=""><\/textarea>/);
+  // The agreement of the period is resolved from its own dates: nothing is asked for it.
+  assert.doesNotMatch(markup,/<textarea/);
+  assert.doesNotMatch(markup,/Acuerdo del período/);
   // The period dates are prefilled from the agreement and live in a collapsed disclosure.
   assert.match(markup,/<button[^>]*aria-expanded/);
   assert.doesNotMatch(markup,/<details[^>]*open/);
@@ -92,8 +143,8 @@ test('only the amount, the emission date, the due date and the reason are editab
 
 test('the amount starts with the agreed amount of the period and the agreed total stays as reference',()=>{
   const markup=render();
-  assert.match(markup,/Total acordado de referencia: \$350\.00\./);
-  assert.match(markup,/Queda por emitir \$230\.00\./);
+  assert.match(markup,/Total acordado<\/dt><dd>\$350\.00<\/dd>/);
+  assert.match(markup,/Queda por emitir \$230\.00 de lo acordado\./);
   // The final action names the amount it is about to issue.
   assert.match(markup,/Emitir importe a cobrar de \$230\.00/);
   assert.equal(rentalIssueSubmitLabel('50'),'Emitir importe a cobrar de $50.00');
@@ -102,7 +153,8 @@ test('the amount starts with the agreed amount of the period and the agreed tota
 test('the modal states the consequence in plain words and never speaks of a cargo',()=>{
   assert.equal(rentalIssueTitle,'Emitir importe a cobrar');
   assert.equal(rentalIssueConsequence,'Registra el documento de cobro de este período. No recibe dinero ni cancela la deuda pendiente.');
-  assert.match(rentalIssueReasonHint,/acuerdo del período/);
+  assert.equal(rentalIssuePeriodReason('2026-11-01','2026-11-07'),
+    'Período acordado del alquiler emitido · 2026-11-01 al 2026-11-07');
   const source=readFileSync('src/components/organisms/rental-periods.tsx','utf8');
   const modal=source.slice(source.indexOf('export function RentalIssueModal'));
   assert.doesNotMatch(modal,/cargo/i);
@@ -128,7 +180,8 @@ test('a failed submission keeps the typed values and the retry travels with the 
   assert.match(markup,/role="alert"[^>]*>No se guardó la operación\./);
   // The typed values survive the failure: the form is never reset.
   assert.match(markup,/name="amount" value="230\.00"/);
-  assert.match(markup,/name="reason" required=""><\/textarea>/);
+  // The agreement of the period is never asked for: there is no reason field left to preserve.
+  assert.doesNotMatch(markup,/name="reason"/);
   const payload=reviewRentalPeriod(booking,{startsOn:'2026-11-01',endsOn:'2026-11-07',date:'2026-11-22',
     dueOn:'2026-12-07',amount:'230.00',reason:'Se emite el total acordado del período'},[]).payload;
   const body=rentalIssueBody('period',payload);
@@ -156,4 +209,25 @@ test('the period of the modal is the agreed one and its days are the inclusive o
   assert.equal(next.startsOn,'2026-11-04');
   assert.equal(next.endsOn,'2026-11-07');
   assert.equal(next.days,4);
+});
+
+// "Definir importe del alquiler": a returned open-ended rental without a total. The modal shows the
+// unknown figures as "Por definir" (never $0.00) and asks the operator for the amount, empty and manual.
+test('an undefined amount renders as "Por definir" with an empty, required manual amount',()=>{
+  const open={...booking,open_ended:true,ends_at:'infinity',total:0,rental_state:'Devuelto',
+    actual_departure_at:'2026-12-03T09:00:00-06:00',actual_return_at:'2026-12-03T18:00:00-06:00'} as unknown as Reservation;
+  const period=rentalIssuePeriod(open,[],{actual_departure_at:open.actual_departure_at,
+    actual_return_at:open.actual_return_at,rental_state:open.rental_state});
+  const undefinedFacts=rentalIssueFacts(open,{plate:'P-123',brand:'Toyota',model:'Yaris'},period,
+    {agreed:null,pending:0,pendingToEmit:0},50);
+  assert.equal(undefinedFacts.amountUndefined,true);
+  const markup=render({facts:undefinedFacts,prefill:rentalIssuePrefill(period,'2026-12-03',null,0)});
+  assert.match(markup,/Total acordado<\/dt><dd>Por definir<\/dd>/);
+  assert.match(markup,/Pendiente por cobrar<\/dt><dd>Por definir<\/dd>/);
+  assert.match(markup,/Pendiente de emitir<\/dt><dd>Por definir<\/dd>/);
+  assert.doesNotMatch(markup,/Pendiente de emitir<\/dt><dd>\$0\.00/);
+  assert.match(markup,/Escriba el importe acordado con el cliente para este período\./);
+  // The amount is never invented: the field is empty, required and at least one cent.
+  const amount=markup.match(/<input[^>]*name="amount"[^>]*>/)?.[0]??'';
+  assert.match(amount,/required/);assert.match(amount,/min="0\.01"/);assert.match(amount,/value=""/);
 });

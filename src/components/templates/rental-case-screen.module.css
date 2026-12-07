@@ -12,9 +12,9 @@
 .agreementHeader h2 { margin: 4px 0 0; font-size: 18px; font-weight: 750; color: #293c55; }
 .agreementHeader p { margin: 6px 0 0; max-width: 62ch; font-size: 12px; line-height: 1.6; color: var(--muted-foreground); }
 .agreementState { padding: 6px 12px; border-radius: 999px; background: var(--muted); color: var(--muted-foreground); font-size: 12px; font-weight: 650; }
-.agreementFacts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 24px; margin: 0; }
+.agreementFacts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; }
 .agreementFacts>div { display: grid; gap: 4px; min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: #fafbfc; }
-.agreementFacts dt { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted-foreground); }
+.agreementFacts dt { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted-foreground); overflow-wrap: anywhere; }
 .agreementFacts dd { margin: 0; font-size: 14px; font-weight: 650; color: #34465e; overflow-wrap: anywhere; }
 .clientDocument { display: grid; gap: 10px; min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: #f7f9fb; }
 .clientDocument h3 { margin: 0; font-size: 15px; font-weight: 750; color: #293c55; }
@@ -25,9 +25,18 @@
 /* Secondary closing blocks: collapsed by default, clearly optional, never mandatory-looking.
    The card chrome comes from the shared disclosure; here only the spacing belongs. */
 .optionalBlock { margin-top: 18px; min-width: 0; }
-/* Short blocks that are always relevant are shown open, with their own heading. */
-.openBlock { display: grid; gap: 10px; min-width: 0; margin-top: 20px; padding: 18px 20px; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
-.openBlockTitle { margin: 0; font-size: 15px; font-weight: 750; color: #293c55; }
+/* The agreed total closes the fact grid and reads as the figure that matters. */
+.agreementTotal { border-color: color-mix(in srgb, var(--blue) 22%, var(--border)) !important; background: color-mix(in srgb, var(--blue) 5%, #fff) !important; }
+.agreementTotal dd { font-size: 17px; font-variant-numeric: tabular-nums; color: #1f3556; }
+/* Secondary actions of the agreement: the optional client document and, apart from it,
+   the discreet cancellation. Neither competes with the primary action of the stage. */
+.agreementFooter { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: space-between; padding-top: 4px; }
+.agreementFooter > .optionalBlock { flex: 1 1 320px; margin-top: 0; }
+/* Historical observations: read-only, newest first. */
+.notes { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.notes li { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #fafbfc; }
+.notes p { margin: 0; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.notes small { display: block; margin-top: 4px; font-size: 11px; color: var(--muted-foreground); }
 .extensionDisclosure { margin-top: 20px; }
 /* The polite line that states the stage the folio moved to after a successful action. */
 .advanceNotice { margin: 0 0 16px; padding: 10px 14px; border-inline-start: 3px solid var(--primary); border-radius: 10px;
@@ -36,8 +45,13 @@
    duplicated heading and panel chrome collapse into the optional block itself. */
 .closingFiles :global(section.panel) { border: 0; padding: 0; background: transparent; }
 .closingFiles :global(section.panel) > h2 { display: none; }
+/* Closing: the release block and the facts share one grid, so each owns a full row
+   instead of the release card shrinking to its content and leaving a dead gap beside it. */
+.closing { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; margin-top: 16px; }
 /* The release action points at the vehicle dossier, where the confirmation lives. */
-.releaseAction { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 14px; }
+.releaseAction { min-width: 0; }
+/* Inside a full-width row the written condition keeps a readable measure. */
+.releaseAction textarea { max-width: 48rem; }
 .releaseLink { display: inline-flex; align-items: center; padding: 8px 16px; border: 1px solid var(--border); border-radius: 8px; background: #fff; font-size: 13px; font-weight: 650; color: #293c55; }
 .releaseLink:hover { background: var(--muted); }
 @media (max-width: 1024px) {
@@ -49,4 +63,6 @@
   .folio table tbody td { grid-column: 1 / -1; }
   .agreement { padding: 18px 16px; }
   .agreementFacts { grid-template-columns: 1fr; }
+  .closing { gap: 14px; }
+  .agreementFooter { flex-direction: column; align-items: stretch; }
 }

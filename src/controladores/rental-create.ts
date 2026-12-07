@@ -44,6 +44,11 @@ export async function saveRentalDraft(attempt:RentalCreationAttempt,command:Crea
 }
 export async function confirmRentalDraft(attempt:RentalCreationAttempt,command:CreationCommand):Promise<SavedDraft>{
   if(!attempt.saved)throw new Error('Primero guarde el borrador.');
+  // A record that is no longer a draft is not sent again: its identity is the persisted folio.
   if(attempt.saved.status!=='Borrador')return attempt.saved;
-  return command('confirm',{reservationId:attempt.saved.id,expectedVersion:attempt.saved.version},attempt.confirmKey);
+  const confirmed=await command('confirm',{reservationId:attempt.saved.id,expectedVersion:attempt.saved.version},attempt.confirmKey);
+  // Keep the authoritative record so a retry or a second click opens the same folio instead of
+  // asking the server to confirm a stale version.
+  if(confirmed.status==='Confirmada')attempt.saved=confirmed;
+  return confirmed;
 }
