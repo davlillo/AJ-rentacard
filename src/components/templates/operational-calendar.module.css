@@ -20,3 +20,34 @@
 .folioIdentity strong,.folioIdentity small{display:block}.status{overflow-wrap:normal;word-break:normal}
 @media(max-width:1100px){:global(.operations-app) .records table:global(.adaptive-table) tbody td{padding:0;font-size:13px}.records table tbody td:nth-child(2){grid-column:1/-1}}
 @media(max-width:600px){.row{grid-template-columns:minmax(0,1fr);gap:14px;padding:18px 16px}.dates{gap:3px;padding:15px 8px}.dates strong{font-size:11px}.dates span{font-size:10px}.toolbar{gap:12px}.legend{padding:14px 16px}}
+/* One place says what the calendar means: the intro, the counters and the only legend of the
+   screen. The monthly grid and the Gantt no longer each explain their own colours. */
+.calendarHeader{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px 24px;align-items:start;
+  border:1px solid #c5d3e5;border-top:3px solid #233c59;border-radius:10px;background:#fff;padding:20px 22px;
+  box-shadow:0 2px 10px #243c5a08}
+.calendarIntro{min-width:0}
+.calendarIntro>span{font-size:10px;font-weight:750;letter-spacing:.13em;color:#4a6175}
+.calendarIntro h2{font-size:19px;font-weight:750;letter-spacing:-.4px;color:#233c59;margin-top:5px;line-height:1.35}
+.calendarCounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-width:0}
+.calendarCounts>div{border:1px solid #d5e0ee;border-radius:8px;background:#f7fafd;padding:12px 13px;min-width:0}
+.calendarCounts dt{font-size:10px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:#6d8099;overflow-wrap:anywhere}
+.calendarCounts dd{font-size:25px;font-weight:750;letter-spacing:-1px;color:#233c59;margin-top:6px;font-variant-numeric:tabular-nums}
+.calendarLegend{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(188px,1fr));gap:8px;
+  list-style:none;min-width:0;border-top:1px dashed #cfdbe9;padding-top:16px}
+.calendarLegend li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;align-items:center;min-width:0;
+  padding:7px 10px;border:1px solid transparent;border-left-width:3px;border-radius:6px;background:#f6f8fb}
+.calendarLegend em{display:grid;place-items:center;min-width:30px;height:18px;font-size:8px;font-weight:750;
+  letter-spacing:.06em;font-style:normal;border-radius:3px;background:#fff;border:1px solid currentColor}
+.calendarLegend strong{font-size:11px;font-weight:700;line-height:1.5;min-width:0;overflow-wrap:anywhere}
+.calendarLegend li[data-family=rented]{background:#eff4fc;border-left-color:#4e7db8;color:#244b80}
+.calendarLegend li[data-family=reserved]{background:#fff7e9;border-left-color:#b98a32;color:#72500b}
+.calendarLegend li[data-family=workshop]{background:#fbeef0;border-left-color:#aa6679;color:#8a2c3f}
+.calendarLegend li[data-family=cleaning]{background:#eef8f3;border-left-color:#32976c;color:#155b40}
+.calendarLegend li[data-family=internal]{background:#f0f1f9;border-left-color:#6c74a8;color:#3c4379}
+.calendarLegend li[data-family=loan]{background:#ebf5f7;border-left-color:#3f8e9e;color:#1d5a66}
+.calendarLegend li[data-family=today]{background:#fff6f6;border-left-color:#d72439;color:#a71b30}
+@media(max-width:900px){.calendarHeader{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.calendarHeader{padding:18px 16px;gap:16px}.calendarIntro h2{font-size:17px}
+  .calendarCounts{grid-template-columns:minmax(0,1fr)}.calendarCounts>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px}
+  .calendarCounts dd{font-size:20px;margin-top:0}
+  .calendarLegend{grid-template-columns:minmax(0,1fr);padding-top:14px}.calendarLegend li{padding:10px}}

@@ -20,6 +20,8 @@ import {Pagination,usePagination} from '@/components/organisms/pagination';
 import {folio} from '@/controladores/folios';
 import {RentalMonthCalendar} from '@/components/organisms/rental-month-calendar';
 import {RentalGantt} from '@/components/organisms/rental-gantt';
+import {CalendarAgenda} from '@/components/organisms/calendar-agenda';
+import {calendarEntries,calendarTotals,CALENDAR_KINDS,SCOPES,type CalendarScope} from '@/components/organisms/calendar-events';
 import {RentalProgress,RentalDates} from '@/components/organisms/rental-operation';
 import {rentalDateTime,rentalWorkflow,rentalSectionHref,rentalRegisterWorkflow} from '@/controladores/rental-workflow';
 import {compareRentalRegister} from '@/controladores/rental-lifecycle';
@@ -52,6 +54,9 @@ function CalendarWorkspace({view}:{view:CalendarView}){
   const [query,setQuery]=useState('');const [category,setCategory]=useState('Todas');const [create,setCreate]=useState(false);
   const [commercialLine,setCommercialLine]=useState('Todas');
   const [calendarDay,setCalendarDay]=useState(()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/El_Salvador'}));
+  // One filter decides what every calendar surface shows: the month grid, the agenda list and
+  // the Gantt. Before this, each view had its own idea of what belonged on the calendar.
+  const [scope,setScope]=useState<CalendarScope>('Todo');
   const readRevision=useRef(0);
   // The list is read with orders.read; issued amounts are only requested with expenses.read, so a
   // user without financial access still sees the agreed price without any money they cannot read.
@@ -67,6 +72,11 @@ function CalendarWorkspace({view}:{view:CalendarView}){
     (commercialLine==='Todas'||(vehicle.commercialLine||'Sin línea')===commercialLine));
   const vehicles=fleet.filter(vehicle=>`${vehicle.plate} ${vehicle.brand} ${vehicle.model}`.toLowerCase().includes(query.toLowerCase()))
      .sort((a,b)=>(a.commercialLine||'Sin línea').localeCompare(b.commercialLine||'Sin línea')||a.plate.localeCompare(b.plate));
+  // Reservations and agenda commitments of the filtered fleet, read once for the header counters
+  // and the agenda list. The grid and the Gantt derive the same set from the same helper.
+  const calendarEvents=calendarEntries(vehicles,reservations,commitments);
+  const calendarCounts=calendarTotals(calendarEvents);
+  const schedule=()=>{setError('');setSection('blocks');};
   // The register is ordered before it is paginated, so page 1 always carries the rentals that still
   // need attention and the finished or canceled folios sink to the last pages. The filters above
   // are applied first and the sort never changes which folios they let through.
@@ -118,11 +128,27 @@ function CalendarWorkspace({view}:{view:CalendarView}){
          <option>Todas</option>{[...new Set(data.vehicles.map(vehicle=>vehicle.category))].map(category=><option key={category}>{category}</option>)}</select></label>
       <label className="form-field"><span>Línea comercial</span><select aria-label="Línea comercial" value={commercialLine} onChange={event=>setCommercialLine(event.target.value)}>
         <option>Todas</option>{[...new Set(data.vehicles.filter(v=>v.inRentalFleet).map(v=>v.commercialLine||'Sin línea'))].sort().map(line=><option key={line}>{line}</option>)}</select></label>
+      {section==='calendar'&&<label className="form-field"><span>Tipo de evento</span><select aria-label="Tipo de evento del calendario" value={scope} onChange={event=>setScope(event.target.value as CalendarScope)}>
+        {SCOPES.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label>}
       <Button variant="outline" disabled={busy} onClick={()=>{void run(reload);}}>Actualizar agenda</Button>
     </div>
-    {section==='calendar'&&<><RentalMonthCalendar vehicles={vehicles} reservations={reservations} commitments={commitments} onOpen={show} onBlock={setBlock}
-      month={calendarDay.slice(0,7)} onMonthChange={month=>setCalendarDay(month+'-01')} onFocusDate={setCalendarDay}/>
-      <RentalGantt vehicles={vehicles} reservations={reservations} commitments={commitments} from={calendarDay} onNavigate={setCalendarDay} onOpen={show} onBlock={setBlock}/></>}
+    {section==='calendar'&&<>
+    <section className={styles.calendarHeader} aria-label="Cómo leer el calendario">
+      <div className={styles.calendarIntro}><span>CALENDARIO Y AGENDA</span><h2>Qué está ocupado y qué viene</h2></div>
+      <dl className={styles.calendarCounts}>
+        <div><dt>En curso</dt><dd>{calendarCounts.rented}</dd></div>
+        <div><dt>Reservados</dt><dd>{calendarCounts.reserved}</dd></div>
+        <div><dt>Agenda activa</dt><dd>{calendarCounts.agenda}</dd></div></dl>
+      <ul className={styles.calendarLegend} aria-label="Leyenda de estados del calendario">
+        {CALENDAR_KINDS.map(entry=><li key={entry.kind} data-family={entry.family} title={entry.meaning}><em aria-hidden="true">{entry.code}</em><strong>{entry.label}</strong></li>)}
+        <li data-family="today"><em aria-hidden="true">HOY</em><strong>Hoy</strong></li></ul>
+    </section>
+    <CalendarAgenda entries={calendarEvents} from={calendarDay} scope={scope} onOpen={show}
+      onBlock={block=>setBlock(block??null)} onSchedule={schedule} canSchedule={can('orders.write')}/>
+    <RentalMonthCalendar vehicles={vehicles} reservations={reservations} commitments={commitments} onOpen={show} onBlock={setBlock}
+      month={calendarDay.slice(0,7)} onMonthChange={month=>setCalendarDay(month+'-01')} onFocusDate={setCalendarDay}
+      scope={scope} onSchedule={schedule} canSchedule={can('orders.write')}/>
+      <RentalGantt vehicles={vehicles} reservations={reservations} commitments={commitments} from={calendarDay} onNavigate={setCalendarDay} onOpen={show} onBlock={setBlock} scope={scope}/></>}
     {section==='blocks'&&can('orders.write')&&<details className="panel p-5 mt-5"><summary>Programar bloqueo de taller, limpieza, préstamo o uso interno</summary><form className="operation-form" onSubmit={event=>{
       event.preventDefault();const f=new FormData(event.currentTarget);void run(async()=>{await mutate('block',{vehicleId:String(f.get('vehicleId')),kind:String(f.get('kind')),
         startsAt:salvadorDateTime(String(f.get('startsAt'))),endsAt:salvadorDateTime(String(f.get('endsAt'))),reason:String(f.get('reason'))});toast('Bloqueo guardado.');});
