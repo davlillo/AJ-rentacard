@@ -61,20 +61,27 @@ export function WorkshopCaseScreen({file,job,onChange:onReload,receptionSlot,fil
     actionAt.current=++sequence.current;previousCurrent.current=pipelineRef.current.current;
     await onReload();setActionReload(value=>value+1);
   },[onReload]);
-  // The derived stage is persisted evidence: whenever it changes on its own, the folio
-  // follows it. A child that saves through its own command still lands here, and a manual
-  // circle pick is respected until the next real change.
+  // Only a completed action reload may move the view; defer while a folio field has focus.
   useEffect(()=>{
     const observed=previousCurrent.current;
     if(observed===undefined){previousCurrent.current=pipeline.current;return;}
-    if(observed===pipeline.current)return;
-    previousCurrent.current=pipeline.current;
-    const decision=stageAdvance({previous:observed,current:pipeline.current,confirmed:true,
-      dirty:typingInFolio(folioRef.current),manual:manualAt.current>actionAt.current});
-    if(decision.advance&&decision.stage){
-      setSection(decision.stage);setAdvanceNotice(`Avanzó a: ${sectionLabel(decision.stage)}`);
-    }
-  },[pipeline.current]);
+    if(actionReload===0)return;
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    const advance=()=>{
+      const decision=stageAdvance({previous:observed,current:pipeline.current,confirmed:true,
+        dirty:typingInFolio(folioRef.current),manual:manualAt.current>actionAt.current,selected:section});
+      if(decision.reason==='form-dirty')return;
+      previousCurrent.current=pipeline.current;
+      if(decision.advance&&decision.stage){
+        setSection(decision.stage);setAdvanceNotice(`Avanzó a: ${sectionLabel(decision.stage)}`);
+      }
+    };
+    const root=folioRef.current;
+    const onFocusOut=()=>{timer=setTimeout(advance,0);};
+    advance();
+    root?.addEventListener('focusout',onFocusOut);
+    return()=>{root?.removeEventListener('focusout',onFocusOut);if(timer)clearTimeout(timer);};
+  },[actionReload]);
   // The price that governs the job is the approved scope; a newer draft never replaces it.
   const approvedScope=pipeline.approved?Number(pipeline.approved.snapshot.total):null;
   const pendingScope=pipeline.approved&&pipeline.latest&&pipeline.latest.id!==pipeline.approved.id?

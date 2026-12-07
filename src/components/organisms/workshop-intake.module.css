@@ -1,4 +1,7 @@
 .dialog { max-width: 700px; padding: 28px; color: #173238; }
+/* The page surface of the same flow: one calm sheet instead of a stack over the folio list. */
+.screen { display: block; max-width: 700px; padding: 28px; margin-top: 4px; color: #173238;
+  background: #fff; border: 1px solid #d3dfdd; border-radius: 14px; box-shadow: 0 4px 14px #1732380a; }
 .header { padding-right: 24px; }
 .eyebrow { font-size: 11px; font-weight: 800; letter-spacing: .14em; color: #39706d; }
 .title { margin: 10px 0; font-size: clamp(21px, 3vw, 28px); font-weight: 750; line-height: 1.2; }
@@ -30,7 +33,7 @@
 .success h2 { font-size: 24px; font-weight: 750; }
 .success p { max-width: 48ch; color: #52676b; font-size: 14px; line-height: 1.7; }
 @media (max-width: 600px) {
-  .dialog { padding: 22px 16px; }
+  .dialog, .screen { padding: 22px 16px; }
   .types, .vehicleFields { grid-template-columns: 1fr; }
   .types button { min-height: 105px; }
   .fields input, .fields select, .fields textarea { font-size: 16px; min-height: 44px; min-width: 0; width: 100%; }

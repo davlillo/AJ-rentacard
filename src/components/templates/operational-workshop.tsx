@@ -29,7 +29,9 @@ function WorkshopWorkspace(){
   const page=usePagination(jobs,tab+status+query);
   const clientVehicles=workshopClientVehicles(data.vehicles,data.orders);
   return <><PageHeading title="Taller" description="Folios de mecánica y pintura, del ingreso a la entrega."
-      actions={<Button disabled={!can('orders.write')} onClick={()=>open('orden')}><Plus size={16}/>Nueva entrada</Button>}/>
+      actions={can('orders.write')
+        ?<Button asChild><Link href="/taller/nuevo/"><Plus size={16}/>Nueva entrada</Link></Button>
+        :<Button disabled><Plus size={16}/>Nueva entrada</Button>}/>
     <div className="module-toolbar"><nav className="module-tabs" aria-label="Áreas del taller">{['Todos los trabajos','Mecánica','Pintura','Tareas'].map(t=>
       <button key={t} className={tab===t?'active':''} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</nav></div>
     {tab==='Tareas'?<section className="panel p-5"><label className="form-field mb-5"><span>Trabajo de taller</span><select aria-label="Trabajo para las tareas" value={taskJob} onChange={e=>setTaskJob(e.target.value)}>

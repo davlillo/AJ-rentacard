@@ -1,0 +1,4 @@
+.screen { min-width: 0; max-width: 760px; }
+.note { margin: 14px 0 0; font-size: 13px; line-height: 1.6; color: #52676b; }
+.back { display: inline-flex; align-items: center; min-height: 44px; margin-top: 14px;
+  font-size: 13px; text-decoration: underline; text-underline-offset: 4px; }

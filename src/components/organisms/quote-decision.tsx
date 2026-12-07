@@ -38,7 +38,7 @@ export function QuoteDecision({estimateId,versionLabel,amountLabel,busy,error,on
           void onDecide(decision,{estimateId,approverName:approverName.trim(),evidence:evidence.trim()})
             .then(ok=>{if(ok){setOpen(false);reset();}});}}>
           <fieldset className={styles.choices} disabled={busy}>
-            <legend>Decisión</legend>
+            <legend>1 · Qué decidió el cliente</legend>
             <label className={styles.choice} data-tone="approve">
               <input type="radio" name="decision" value="approve" checked={decision==='approve'} onChange={()=>setDecision('approve')} required/>
               <CheckCircle2 size={18} aria-hidden="true"/><span>Aprobar alcance</span></label>
@@ -46,10 +46,16 @@ export function QuoteDecision({estimateId,versionLabel,amountLabel,busy,error,on
               <input type="radio" name="decision" value="reject" checked={decision==='reject'} onChange={()=>setDecision('reject')}/>
               <XCircle size={18} aria-hidden="true"/><span>Rechazar alcance</span></label>
           </fieldset>
-          <label className="form-field"><span>{clarityLabels.approver}</span>
-            <input name="approverName" required maxLength={200} disabled={busy} value={approverName} onChange={event=>setApproverName(event.target.value)}/></label>
-          <label className="form-field"><span>{clarityLabels.evidence}</span>
-            <textarea name="evidence" required rows={3} maxLength={4000} disabled={busy} value={evidence} onChange={event=>setEvidence(event.target.value)}/></label>
+          <fieldset className={styles.record} disabled={busy}>
+            <legend>2 · Quién lo autorizó y cómo quedó constancia</legend>
+            <label className="form-field"><span>{clarityLabels.approver}</span>
+              <input name="approverName" required maxLength={200} value={approverName} onChange={event=>setApproverName(event.target.value)}/></label>
+            <label className="form-field"><span>{clarityLabels.evidence}</span>
+              <textarea name="evidence" required rows={3} maxLength={4000} value={evidence}
+                placeholder="Pegue el mensaje del cliente o anote cómo lo aprobó: WhatsApp, correo, firma en el presupuesto o llamada."
+                onChange={event=>setEvidence(event.target.value)}/></label>
+            <p className={styles.recordNote}>Es lo que respalda el cobro de este total si el cliente lo reclama después.</p>
+          </fieldset>
           {error&&<p className="form-error" role="alert">{error}</p>}
           <div className={styles.actions}>
             <Button type="button" variant="outline" disabled={busy} onClick={()=>{setOpen(false);reset();}}>Volver</Button>
