@@ -46,6 +46,9 @@ def main():
                 route.abort()
                 return
             reads.append(rpc)
+            if restricted and rpc == 'session_permissions':
+                route.fulfill(status=404, json={'code': 'PGRST202', 'message': 'restricted fixture uses per-permission checks'})
+                return
             if restricted and rpc == 'has_permission' and request.post_data_json['permission'] in ['expenses.read', 'expenses.write', 'customers.write', 'customers.merge']:
                 route.fulfill(json=False)
             elif rpc == 'receivables_at':
