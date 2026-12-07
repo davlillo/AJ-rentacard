@@ -7,7 +7,8 @@ import {createClient} from '@supabase/supabase-js';
 export function localStatus() {
   const raw = execFileSync(process.execPath, ['node_modules/supabase/dist/supabase.js', 'status', '-o', 'json'],
     {encoding: 'utf8', timeout: 30000, stdio: ['ignore','pipe','pipe']});
-  const status = JSON.parse(raw);
+  // On Linux the CLI prints a "Stopped services: [...]" notice before the JSON.
+  const status = JSON.parse(raw.slice(raw.indexOf('{')));
   if (status.API_URL !== 'http://127.0.0.1:55321') throw new Error('Refusing to provision a non-AJ local project.');
   return status;
 }
