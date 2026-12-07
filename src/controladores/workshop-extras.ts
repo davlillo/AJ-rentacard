@@ -73,7 +73,7 @@ function stateFor(file:CaseFile,orderId:string,quotes:QuoteLike[],cost:CostLike)
     costId:cost.id,description:cost.description,internalCost:money(Number(cost.amount)),
     quantity:Number(cost.quantity)||1,clientUnitPrice:null,clientPrice:null,revision:revision?.revision??null};
   if(!revision)return{...base,state:'sin-precio',
-    hint:'El costo interno no se cobra solo. Indique el precio al cliente para crear una revisión de alcance completo.'};
+    hint:'El costo interno no se cobra solo. Use Agregar extra al cliente para indicar el precio y crear una revisión; apruébela y emita el importe en Cobros.'};
   const line=revision.snapshot.lines.find(candidate=>carriesCost(candidate,cost))!;
   const client=clientLine(line);
   base.clientUnitPrice=client.unitPrice;base.clientPrice=client.price;

@@ -107,3 +107,12 @@ test('A version whose lines do not sum to its subtotal is never silently reprice
   // 100 (copied) - 80 (agreed base) = 20 discount; total stays 80 + 25.
   assert.equal(payload.discount,20);
 });
+
+test('an authorized cost without a priced revision remains outside the issued scope',()=>{
+  const source=file([v1],{documents:[{amount:100,scope_amount:100,scope_balance:0}]});
+  const extra=workshopClientExtras(source,'OT-10')[0];
+  assert.equal(extra.state,'sin-precio');
+  assert.equal(extra.clientPrice,null);
+  assert.match(extra.hint,/crear una revisión.*apruébela.*emita/i);
+  assert.equal(source.quotes![0].snapshot.total,100);
+});

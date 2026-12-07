@@ -43,7 +43,7 @@ export function ClientExtras({file,job,onChange,onDecide,onIssue}:{
         <td data-label="Concepto"><strong>{extra.description}</strong>{extra.revision!==null&&<small>Presupuesto v{extra.revision}</small>}</td>
         <td data-label="Costo interno" className={styles.num}>{money(extra.internalCost)}</td>
         <td data-label="Precio al cliente" className={styles.num}>{extra.clientPrice===null?<span className={styles.muted}>Sin precio</span>:money(extra.clientPrice)}</td>
-        <td data-label="Estado"><Badge tone={tone[extra.state]}>{clientExtraStateLabels[extra.state]}</Badge></td>
+        <td data-label="Estado"><Badge tone={tone[extra.state]}>{clientExtraStateLabels[extra.state]}</Badge><small>{extra.hint}</small></td>
         {showActions&&<td className={styles.actions}>
           {writable&&(extra.state==='sin-precio'||extra.state==='rechazado')&&
             <Button size="sm" variant="outline" onClick={()=>setPricing(extra)}><Plus size={14} aria-hidden="true"/>Agregar extra al cliente</Button>}

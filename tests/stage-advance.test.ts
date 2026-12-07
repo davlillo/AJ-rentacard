@@ -140,11 +140,17 @@ test('the automatic advance is wired to the successful reload of each folio',()=
   assert.match(rental,/onSelect=\{index=>pickStage\(index\)\}/);
   const workshop=source(WORKSHOP);
   assert.match(workshop,/const observed=previousCurrent\.current;/);
-  assert.match(workshop,/if\(observed===pipeline\.current\)return;/);
+  assert.match(workshop,/if\(actionReload===0\)return;/);
   assert.match(workshop,/stageAdvance\(\{previous:observed,current:pipeline\.current,confirmed:true,/);
   assert.match(workshop,/previousCurrent\.current=pipelineRef\.current\.current;/);
   assert.match(workshop,/role="status">\{advanceNotice\}/);
   assert.match(workshop,/function select\(next:WorkshopSection\)\{manualAt\.current=\+\+sequence\.current;/);
   // The circles keep working: the progress component still receives onSelect.
   assert.match(workshop,/<WorkshopStageProgress pipeline=\{pipeline\} onSelect=\{select\} selected=\{section\}/);
+});
+
+test('a confirmed workshop action returns from a manually selected section even when the derived stage stays unchanged',()=>{
+  assert.deepEqual(stageAdvance({previous:'work',current:'work',selected:'approval',confirmed:true,dirty:false,manual:false}),
+    {advance:true,stage:'work',reason:'advanced'});
+  assert.equal(stageAdvance({previous:'work',current:'work',selected:'approval',confirmed:true,dirty:true,manual:false}).advance,false);
 });

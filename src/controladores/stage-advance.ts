@@ -14,17 +14,19 @@ export interface StageAdvanceFacts<T> {
   dirty:boolean;
   // True when the operator chose a stage by hand and no action happened since.
   manual:boolean;
+  // Current visible stage, when a confirmed action should return to the applicable stage.
+  selected?:T|null;
 }
 
 export interface StageAdvanceDecision<T> {advance:boolean;stage:T|null;reason:StageAdvanceReason;}
 
 export function stageAdvance<T>(facts:StageAdvanceFacts<T>):StageAdvanceDecision<T>{
-  const {previous,current,confirmed,dirty,manual}=facts;
+  const {previous,current,confirmed,dirty,manual,selected}=facts;
   if(current===null||current===undefined)return{advance:false,stage:null,reason:'no-stage'};
   if(!confirmed)return{advance:false,stage:current,reason:'not-confirmed'};
   if(dirty)return{advance:false,stage:current,reason:'form-dirty'};
   if(manual)return{advance:false,stage:current,reason:'manual-selection'};
-  if(previous!==null&&previous!==undefined&&Object.is(previous,current))
+  if(previous!==null&&previous!==undefined&&Object.is(previous,current)&&(selected===undefined||Object.is(selected,current)))
     return{advance:false,stage:current,reason:'unchanged'};
   return{advance:true,stage:current,reason:'advanced'};
 }
