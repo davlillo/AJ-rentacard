@@ -72,7 +72,6 @@ function ExpenseCapture({initialId,onClose,onChange}:{initialId?:string;onClose:
       <label className="form-field"><span>Categoría</span><input name="category" required/></label>
       <div className="form-grid"><label className="form-field"><span>Medio de pago</span><select aria-label="Medio de pago" name="method"><option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option></select></label>
         <label className="form-field"><span>Cuenta o caja</span><input name="account" required/></label></div>
-      <label className="form-field"><span>Referencia del soporte (opcional)</span><input name="support"/></label>
       <p className="inline-note">Este gasto alimenta los costos de los trabajos elegidos. No aumenta automáticamente el precio ni la deuda del cliente.</p>
       {error&&<p className="form-error" role="alert">{error}</p>}
       <div className="form-footer"><Button type="button" variant="outline" onClick={onClose}>Cancelar</Button><Button type="submit"

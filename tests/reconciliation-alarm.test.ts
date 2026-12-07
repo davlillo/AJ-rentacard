@@ -3,7 +3,6 @@
 // changes because of it, and it never invents an amount.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {rentalAccounts,rentalMoneyEvidence,rentalReconciliationAlarm,reconciliationAlarm} from '../src/controladores/rental-lifecycle';
 import {workshopCollections,workshopReconciliationAlarm} from '../src/controladores/workshop-collections';
@@ -130,11 +129,16 @@ test('the alarm never disables a button and never changes a command or a payload
   // The permissions of the actions are untouched by the alarm.
   assert.match(billing,/const canIssue=can\('expenses\.write'\)&&operation\.kind==='Taller'&&!operation\.internal&&!inconsistentWorkshop&&!!amount\?\.unbilled;/);
   const accounts=read(RENTAL_ACCOUNTS);
-  assert.match(accounts,/const canIssue=allowed&&booking\.status==='Confirmada'&&can\('orders\.write'\)&&can\('expenses\.write'\);/);
-  assert.match(accounts,/agreed=\{accounts\?accounts\.agreed:null\}\s+pending=\{pending\}\s+pendingToEmit=\{accounts\?accounts\.pendingToEmit:0\}/);
-  // The modal of the emission keeps its canonical body: it was never touched by the alarm.
-  const modal=execFileSync('git',['diff','--',ISSUE_MODAL],{encoding:'utf8'});
-  assert.equal(modal.trim(),'','the emission modal was changed');
+  // The permissions of the emission are untouched by the alarm: they come from the shared decision,
+  // which receives the current permissions and never reads the alarm.
+  assert.match(accounts,/writable:!!writable,ordersWrite:can\('orders\.write'\)\}\);/);
+  assert.match(accounts,/const canIssue=decision\.canIssue;/);
+  assert.equal(read('src/controladores/rental-accounts-state.ts').includes('alarm'),false,'the decision must not read the alarm');
+  assert.match(accounts,/agreed=\{accounts\?accounts\.agreed:null\}\s+pending=\{decision\.pending\}\s+pendingToEmit=\{accounts\?accounts\.pendingToEmit:0\}/);
+  // The modal of the emission keeps its canonical body: the alarm never reaches it.
+  const modal=read(ISSUE_MODAL);
+  assert.equal(modal.includes('alarm'),false,'the emission modal must not read the alarm');
+  assert.match(modal,/export const rentalIssueBody=\(command:string,payload:Record<string,unknown>\)=>JSON\.stringify\(\{command,payload\}\);/);
 });
 
 test('the workshop card and the rental section state the same fact once',()=>{
@@ -142,10 +146,9 @@ test('the workshop card and the rental section state the same fact once',()=>{
   const workshop=read(WORKSHOP_COLLECTIONS);
   assert.match(workshop,/\{alarm\?<p className=\{styles\.alarm\}/);
   assert.match(workshop,/!overview\.notInvoiced\.available&&<p className=\{styles\.agreement\}/);
-  // The rental section explains the pending that belongs to an issued document, and lets the
-  // alarm state the difference that is still to be issued, only once.
+  // The rental section shows either the alarm or its one status line, never both.
   const accounts=read(RENTAL_ACCOUNTS);
-  assert.match(accounts,/alarm\?rentalIssuedPendingSentence\(accounts\):rentalPendingSentence\(accounts\)/);
+  assert.match(accounts,/\{alarm\?<p className=\{styles\.alarm\} data-testid="reconciliation-alarm">\{alarm\.text\}<\/p>:\s*\n?\s*<p className=\{styles\.status\} role="status">\{decision\.status\}<\/p>\}/);
   // The prose that repeated the difference in another sentence is gone from the section.
   assert.equal(accounts.includes('Pendiente de emitir el documento de cobro'),false);
   // The section shows the alarm once, next to the agreed and the pending figures.

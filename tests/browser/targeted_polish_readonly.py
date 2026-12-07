@@ -12,7 +12,7 @@ from showcase_acceptance import assert_fits
 
 APP = 'http://127.0.0.1:3030'
 ROOT = Path('test-results/polish')
-READS = {'has_permission', 'has_task_access', 'vehicle_case_file', 'rental_case_file', 'vehicle_file_content',
+READS = {'has_permission', 'has_task_access', 'session_permissions', 'vehicle_case_file', 'rental_case_file', 'vehicle_file_content',
          'receivables_at', 'reservation_payment_summary', 'rental_paid_through', 'cash_diary',
          'workshop_assignees', 'workshop_expense_inbox', 'rental_alternatives', 'customer_document_list'}
 

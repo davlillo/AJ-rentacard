@@ -18,64 +18,92 @@ import {operationMoney} from '@/controladores/operation-money';
 import {approvedScopeTotal} from '@/controladores/workshop-money-language';
 import {rentalAccounts,rentalMoneyEvidence,rentalReconciliationAlarm,reconciliationAlarm} from '@/controladores/rental-lifecycle';
 import {rentalWorkflow} from '@/controladores/rental-workflow';
+import {collectionActivity,compareCollectionActivity} from '@/controladores/collection-order';
 import {loadBilling,localToday,type Receivable} from '@/lib/supabase/billing';
 import {loadCalendar} from '@/lib/supabase/reservations';
-import {loadCase,loadRentalCase,orderHref,rentalHref,caseCommand,type CaseFile} from '@/lib/supabase/cases';
+import {loadCollectionCaseFiles,orderHref,rentalHref,caseCommand,type CaseFile} from '@/lib/supabase/cases';
 import {CobrosScreen} from './cobros-screen';
 import {ReceiptDialog} from '@/components/organisms/linked-receipt';
 import {diaryHref} from '@/controladores/linked-money';
 
-interface Operation {id:string;kind:'Taller'|'Alquiler';vehicleId:string;customer:string;customerId?:string;title:string;internal?:boolean;active:boolean;}
+interface Operation {id:string;kind:'Taller'|'Alquiler';vehicleId:string;customer:string;customerId?:string;title:string;internal?:boolean;active:boolean;createdAt?:string|null;issuedOn?:string|null;}
 export function BillingScreen(){const {source}=useBusiness();return source==='supabase'?<BillingWorkspace/>:<CobrosScreen/>;}
 function BillingWorkspace(){
-  const {data,modal,toast}=useBusiness();const [rentals,setRentals]=useState<Operation[]>([]);
+  const {data,toast,refresh}=useBusiness();const [rentals,setRentals]=useState<Operation[]>([]);
   const [documents,setDocuments]=useState<Receivable[]>([]);const [files,setFiles]=useState<Record<string,CaseFile>>({});
   const [query,setQuery]=useState('');const [area,setArea]=useState('Todas');const [loading,setLoading]=useState(true);
+  const [refreshing,setRefreshing]=useState(false);
   const [error,setError]=useState('');const [revision,setRevision]=useState(0);const [advanced,setAdvanced]=useState(false);
   const [operationFilter,setOperationFilter]=useState('');
-  const readRevision=useRef(0);
+  const readRevision=useRef(0);const loadedOnce=useRef(false);
   useEffect(()=>{setOperationFilter(new URLSearchParams(window.location.search).get('operacion')??'');},[]);
-  const reload=useCallback(async()=>{
-    const request=++readRevision.current;setLoading(true);
+  const reload=useCallback(async(manual=false)=>{
+    const request=++readRevision.current;
+    if(manual)setRefreshing(true);else if(!loadedOnce.current)setLoading(true);
     try{const [billing,calendar]=await Promise.all([loadBilling(localToday()),loadCalendar()]);
       if(request!==readRevision.current)return;
       setDocuments(billing.documents);setRentals(calendar.reservations.filter(r=>r.status!=='Cancelada'||billing.documents.some(d=>d.reservation_id===r.id))
         .map(r=>({id:r.id,kind:'Alquiler',vehicleId:r.vehicle_id,customer:r.customer_snapshot.name,customerId:r.customer_id,
-          active:r.status!=='Cancelada'&&['Preparado','Entregado'].includes(r.rental_state),title:`Alquiler · ${folio('ALQ',r.folio_number)}`})));
-      setRevision(value=>value+1);setError('');
+          active:r.status!=='Cancelada'&&['Preparado','Entregado'].includes(r.rental_state),title:`Alquiler · ${folio('ALQ',r.folio_number)}`,
+          createdAt:r.created_at??null})));
+      loadedOnce.current=true;setRevision(value=>value+1);setError('');
     }catch(error){if(request===readRevision.current)throw error;}
-    finally{if(request===readRevision.current)setLoading(false);}
+    finally{if(request===readRevision.current){setLoading(false);setRefreshing(false);}}
   },[]);
+  // Every write from this screen refreshes both its own money evidence and the shared workspace,
+  // so the shell, the diary and the dashboard never keep a pre-command copy for the 60s cache.
+  const reloadAfterChange=useCallback(async()=>{await Promise.all([reload(),refresh()]);},[reload,refresh]);
+  // The screen depends on the operations and the parties that name them, not on every global
+  // workspace refresh: an unrelated expense update must not reload the collections and blank them.
+  const dataSignature=[data.orders.map(o=>`${o.id}:${o.status}:${o.createdAt??''}:${o.internalJob?'1':'0'}`).join('|'),
+    data.vehicles.map(v=>`${v.id}:${v.status}:${v.inRentalFleet?'1':'0'}`).join('|'),
+    data.customers.map(c=>`${c.id}:${c.name}`).join('|')].join('~');
   useEffect(()=>{let active=true;void reload().catch(error=>{if(active)setError(error.message);});
-    return()=>{active=false;readRevision.current++;};},[reload,data,modal.kind]);
+    return()=>{active=false;readRevision.current++;};},[reload,dataSignature]);
+  // The newest money event of each operation: its latest issued document, or its creation date.
+  const issuedByOperation=new Map<string,string>();
+  for(const document of documents){
+    const operationId=document.reservation_id??document.order_id;const issuedOn=(document.issued_on??'').slice(0,10);
+    if(!operationId||!/^\d{4}-\d{2}-\d{2}$/.test(issuedOn))continue;
+    if(issuedOn>(issuedByOperation.get(operationId)??''))issuedByOperation.set(operationId,issuedOn);
+  }
   const operations:Operation[]=[...data.orders.map(o=>({id:o.id,kind:'Taller' as const,vehicleId:o.vehicleId,internal:o.internalJob,
     active:o.status!=='Entregado',customer:o.internalJob?'AJ · Mantenimiento interno':data.customers.find(c=>c.id===o.customerId)?.name??'Cliente sin registrar',
-    customerId:o.customerId??undefined,title:o.service})),...rentals].sort((a,b)=>Number(b.active)-Number(a.active));
+    customerId:o.customerId??undefined,title:o.service,createdAt:o.createdAt??o.occurredAt??null,issuedOn:issuedByOperation.get(o.id)??null})),...rentals]
+    .map(operation=>({...operation,issuedOn:operation.issuedOn??issuedByOperation.get(operation.id)??null}))
+    // Newest issued or created first, before the filters and the pagination, with the identifier
+    // as a stable tie breaker so page 1 does not jump between reloads.
+    .sort(compareCollectionActivity);
   const filtered=operations.filter(o=>{const car=data.vehicles.find(v=>v.id===o.vehicleId);return(!operationFilter||o.id===operationFilter)&&(area==='Todas'||o.kind===area)&&
     `${o.title} ${o.customer} ${car?.plate} ${car?.brand} ${car?.model}`.toLowerCase().includes(query.toLowerCase());});
-  const page=usePagination(filtered,query+area);const pageKey=page.items.map(o=>o.id).join('|');
+  const page=usePagination(filtered,query+area+operationFilter);const pageKey=page.items.map(o=>o.id).join('|');
   useEffect(()=>{let active=true;
-    void Promise.all(page.items.map(async o=>[o.id,o.kind==='Taller'?await loadCase(o.vehicleId,o.id):await loadRentalCase(o.id)] as const))
-      .then(entries=>{if(active)setFiles(current=>({...current,...Object.fromEntries(entries)}));})
+    // One authorized batch for the visible page: no per-card case RPC and no N+1 request. The
+    // browser asks only for the cards it is showing; the server still applies every case guard.
+    const rentalIds=page.items.filter(o=>o.kind==='Alquiler').map(o=>o.id);
+    const orderIds=page.items.filter(o=>o.kind==='Taller').map(o=>o.id);
+    if(!rentalIds.length&&!orderIds.length)return;
+    void loadCollectionCaseFiles(rentalIds,orderIds)
+      .then(result=>{if(active)setFiles(current=>({...current,...result.rentals,...result.orders}));})
       .catch(error=>{if(active)setError(error.message);});return()=>{active=false;};
   },[pageKey,revision]);
   const pending=documents.reduce((sum,d)=>sum+Number(d.balance),0);
   const overdue=documents.filter(d=>d.days_overdue>0).reduce((sum,d)=>sum+Number(d.balance),0);
   return <><PageHeading title="Cobros" description="Cada trabajo y alquiler: lo que se emitió, lo que se cobró y lo que falta por cobrar."/>
     <WorkbookWorkspace format="receivables"
-    actions={<Button variant="outline" disabled={loading} onClick={()=>{void reload().then(()=>toast('Cobros actualizados.')).catch(error=>setError(error.message));}}>
-      <RefreshCw size={15} className={loading?'animate-spin':''}/>Actualizar</Button>}>
+    actions={<Button variant="outline" disabled={loading||refreshing} onClick={()=>{void reload(true).then(()=>toast('Cobros actualizados.')).catch(error=>setError(error.message));}}>
+      <RefreshCw size={15} className={loading||refreshing?'animate-spin':''}/>Actualizar</Button>}>
       <div className="collection-metrics"><article><span><Wallet size={17}/>Pendiente de cobro</span><strong>{loading?'—':money(pending)}</strong><small>Documentos emitidos con saldo</small></article>
         <article><span><Receipt size={17}/>Saldo vencido</span><strong>{loading?'—':money(overdue)}</strong><small>Al {new Date(localToday()+'T12:00:00').toLocaleDateString('es-SV')}</small></article>
         <article><span><FileText size={17}/>Trabajos y alquileres</span><strong>{operations.length}</strong><small>Incluye presupuestos aún sin emitir</small></article></div>
       <div className="collection-toolbar"><div className="search-field"><Search size={16}/><input aria-label="Buscar operación de cobro" placeholder="Cliente, placa o trabajo" value={query} onChange={e=>setQuery(e.target.value)}/></div>
         <select aria-label="Tipo de operación" value={area} onChange={e=>setArea(e.target.value)}><option>Todas</option><option>Taller</option><option>Alquiler</option></select></div>
       {operationFilter&&<button className="text-link mb-4" onClick={()=>setOperationFilter('')}>← Mostrar todas las operaciones</button>}
-      <div className="collection-list">{page.items.map(operation=><OperationCollection key={operation.id} operation={operation} file={files[operation.id]} onChange={reload}/>)}</div>
+      <div className="collection-list">{page.items.map(operation=><OperationCollection key={operation.id} operation={operation} file={files[operation.id]} onChange={reloadAfterChange}/>)}</div>
       {!filtered.length&&<section className="panel collection-empty"><Wallet size={30}/><h2>{loading?'Cargando operaciones…':'No hay operaciones en esta vista'}</h2><p>Los trabajos de taller aparecen aquí con su presupuesto. Un presupuesto por sí solo no es un cobro.</p></section>}
       <Pagination {...page}/>
       <details className="collection-advanced" onToggle={event=>setAdvanced(event.currentTarget.open)}><summary>Importaciones, documentos agrupados y otros ajustes</summary>
-        {advanced&&<div className="mt-5"><AdvancedBilling onChange={reload}/></div>}</details>
+        {advanced&&<div className="mt-5"><AdvancedBilling onChange={reloadAfterChange}/></div>}</details>
     </WorkbookWorkspace>{error&&<p role="alert" className="form-error mt-4">{error}</p>}
   </>;
 }
@@ -157,11 +185,13 @@ function OperationCollection({operation,file,onChange}:{operation:Operation;file
     :isRental?(accounts&&accounts.pendingToEmit>0?'Falta emitir el documento de cobro.':'Saldo pendiente.'):
       amount?.unbilled?'Hay presupuesto aprobado por emitir.':amount?.quote?.status==='Borrador'?'Presupuesto pendiente de aprobar.':'Saldo pendiente.';
   const overdue=!!file?.documents?.some(d=>d.scope_balance>0&&d.due_on<localToday());
+  const activity=collectionActivity(operation);
+  const activityLabel=activity.date?`${activity.kind==='issued'?'Emitido':'Creado'} ${activity.date}`:null;
   return <article className="collection-card" aria-label={`${operation.customer} · ${car?.plate||car?.model||operation.kind}`}>
     <header><VehicleImage vehicleId={operation.vehicleId} plate={car?.plate??''} fileId={car?.primaryPhotoId} size="thumbnail"/>
       <div className="collection-identity"><span className="collection-kind">{operation.kind}{operation.kind==='Taller'?` · ${folio('OT',operation.id)}`:''}</span>
         <h2>{operation.customer} · {car?.brand} {car?.model}{car?.plate?` · ${car.plate}`:''}</h2>
-        <small>{detailLabel}</small></div>
+        <small>{detailLabel}{activityLabel?` · ${activityLabel}`:''}</small></div>
       <div className="collection-statuses" role="group" aria-label={collectionStatusReading(operationLabel,moneyState)}
         title={isRental?workflow?.description:undefined}>
         <Badge tone={operationTone}>{operationLabel}</Badge>
