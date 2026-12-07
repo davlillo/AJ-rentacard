@@ -78,7 +78,8 @@ export function rentalAccounts(evidence:RentalMoneyEvidence|null):RentalAccounts
   // agreement is closed: an issued document with no balance, or an explicit zero agreement.
   // An open-ended rental (agreed===null) or a folio with nothing issued is not settled by a
   // return, even though its pending amount is zero by construction.
-  const completionTrusted=pending<=0&&(settled||agreed===0);
+  const overIssued=agreed!==null&&Math.round((covered-agreed)*100)>0;
+  const completionTrusted=!overIssued&&pending<=0&&(settled||agreed===0);
   return{agreed,estimate:evidence.estimate,charged,paid,balance,advances:evidence.advances,
     unissued,issued:charged>0,settled,pending,pendingIssued,pendingToEmit,covered,completionTrusted};
 }
@@ -109,6 +110,8 @@ export function rentalPendingSentence(accounts:RentalAccounts):string{
       'El importe está acordado con el cliente, pero el documento de cobro todavía no se le emitió.';
   if(accounts.agreed===null)
     return 'Este alquiler no tiene un total acordado: el pendiente viene solo de los documentos de cobro emitidos.';
+  if(accounts.agreed!==null&&accounts.covered>accounts.agreed)
+    return 'El documento no tiene saldo pendiente, pero el importe emitido supera lo acordado. Revise el acuerdo y los documentos en Cuentas.';
   return 'No hay importe pendiente: lo acordado ya fue emitido y cobrado.';
 }
 // Plain words for the operator: what was agreed, what was already issued and what is still to be
@@ -136,7 +139,7 @@ export function reconciliationAlarm(agreed:number|null|undefined,issued:number|n
     ?(issuedAmount>0
       ?`Facturado ${money(issuedAmount)} de ${money(agreedAmount)} acordados · faltan ${money(difference)} por emitir.`
       :`Todavía no se emitió ningún importe: de ${money(agreedAmount)} acordados · faltan ${money(difference)} por emitir.`)
-    :`Facturado ${money(issuedAmount)} de ${money(agreedAmount)} acordados · hay ${money(-difference)} de diferencia por revisar.`;
+    :`Facturado ${money(issuedAmount)} de ${money(agreedAmount)} acordados · supera lo acordado por ${money(-difference)}. Revise el acuerdo y los documentos en Cuentas.`;
   return{agreed:agreedAmount,issued:issuedAmount,difference,text};
 }
 // The alarm of a rental: the agreed total of the contract against what the period already

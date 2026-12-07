@@ -55,7 +55,7 @@ test('the alarm states the difference of a rental with plain words and the exact
 test('the alarm of a rental that issued more than what was agreed asks for a review',()=>{
   const alarm=rentalAlarm(rentalFile({},180));
   assert.equal(alarm?.difference,-30);
-  assert.equal(alarm?.text,'Facturado $180.00 de $150.00 acordados · hay $30.00 de diferencia por revisar.');
+  assert.equal(alarm?.text,'Facturado $180.00 de $150.00 acordados · supera lo acordado por $30.00. Revise el acuerdo y los documentos en Cuentas.');
   // It never calls the difference a loss, a margin or a fiscal document.
   assert.doesNotMatch(alarm?.text??'',/p[eé]rdida|margen|facturaci[oó]n|factura fiscal|\bcargo\b|\babono\b/i);
 });
@@ -101,7 +101,7 @@ test('the workshop alarm uses the approved scope against the issued documents',(
   // The difference is the same fact as the approved difference that is still to be issued.
   assert.equal(alarm?.difference,summary.unbilled);
   const over=workshopReconciliationAlarm(workshopCollections(workshopFile({},180),'job'));
-  assert.equal(over?.text,'Facturado $180.00 de $150.00 acordados · hay $30.00 de diferencia por revisar.');
+  assert.equal(over?.text,'Facturado $180.00 de $150.00 acordados · supera lo acordado por $30.00. Revise el acuerdo y los documentos en Cuentas.');
 });
 
 test('an empty database raises no alarm and no invented zero',()=>{

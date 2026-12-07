@@ -95,3 +95,10 @@ test('extension and advance options only appear when they are valid',()=>{
   assert.equal(readOnly.canIssue,false);
   assert.equal(readOnly.primary,null);
 });
+
+test('overissued accounts require review instead of showing a settled or empty collection state',()=>{
+  const result=decision(accounts({agreed:55,charged:500,paid:500,covered:500,completionTrusted:false}));
+  assert.equal(result.mode,'review-overissued');
+  assert.equal(result.showSettled,false);
+  assert.match(result.status,/Revise el acuerdo y los documentos en Cuentas/);
+});

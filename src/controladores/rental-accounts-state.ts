@@ -6,7 +6,7 @@ import type {RentalAccounts} from './rental-lifecycle';
 // saldadas" and of the closing link: a returned open-ended rental with nothing issued stays in
 // `undefined-amount` even though its arithmetic pending is zero.
 export type RentalAccountsMode='financial-unavailable'|'undefined-amount'|'to-issue'|'to-collect'|
-  'settled'|'free-agreement';
+  'settled'|'free-agreement'|'review-overissued';
 export type RentalAccountsActionKey='define-amount'|'issue-amount'|'collect'|'close';
 export interface RentalAccountsAction{key:RentalAccountsActionKey;label:string;}
 export interface RentalAccountsDecision{
@@ -45,7 +45,8 @@ export function rentalAccountsDecision(facts:RentalAccountsFacts):RentalAccounts
   }
   const settled=accounts.completionTrusted;
   const free=accounts.agreed===0&&accounts.charged===0;
-  const mode:RentalAccountsMode=settled?(free?'free-agreement':'settled'):
+  const overIssued=accounts.agreed!==null&&Math.round((accounts.covered-accounts.agreed)*100)>0;
+  const mode:RentalAccountsMode=overIssued?'review-overissued':settled?(free?'free-agreement':'settled'):
     accounts.agreed===null&&accounts.charged===0?'undefined-amount':
       accounts.pendingIssued>0?'to-collect':
         accounts.pendingToEmit>0?'to-issue':'to-collect';
@@ -64,7 +65,8 @@ export function rentalAccountsDecision(facts:RentalAccountsFacts):RentalAccounts
     :accounts.agreed===null?'Lo emitido está cobrado: no queda saldo pendiente.'
       :'Lo acordado está emitido y cobrado: no queda saldo pendiente.';
   let primary:RentalAccountsAction|null=null;
-  if(mode==='undefined-amount')primary=canIssue?actions['define-amount']:null;
+  if(mode==='review-overissued')primary=canCollect?actions.collect:null;
+  else if(mode==='undefined-amount')primary=canIssue?actions['define-amount']:null;
   else if(mode==='to-issue')primary=canIssue?actions['issue-amount']:null;
   else if(mode==='to-collect')primary=canCollect?actions.collect:canIssue?actions['issue-amount']:null;
   else if(showClose)primary=actions.close;
@@ -79,6 +81,8 @@ export function rentalAccountsDecision(facts:RentalAccountsFacts):RentalAccounts
 }
 
 function accountsStatus(mode:RentalAccountsMode,accounts:RentalAccounts):string{
+  if(mode==='review-overissued')
+    return `Se emitió ${money(accounts.covered)} y se acordó ${money(accounts.agreed!)}. Revise el acuerdo y los documentos en Cuentas.`;
   if(mode==='undefined-amount')
     return 'No hay un total acordado todavía. Defina el importe del período consumido para emitir el documento de cobro.';
   if(mode==='to-issue')

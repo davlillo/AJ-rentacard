@@ -22,7 +22,7 @@ type Intent='collect'|'advance';
 // The state pill of the stage: the unknown amount never reads as paid.
 const modeLabels:Record<RentalAccountsMode,string>={
   'financial-unavailable':'Restringido','undefined-amount':'Importe por definir','to-issue':'Por emitir',
-  'to-collect':'Por cobrar','settled':'Saldado','free-agreement':'Sin importe',
+  'to-collect':'Por cobrar','review-overissued':'Revisar diferencia','settled':'Saldado','free-agreement':'Sin importe',
 };
 
 // Cuentas: three figures, one status line and the one action the financial state calls for. The

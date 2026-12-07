@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {rentalElapsed,rentalLifecycle,rentalMoneyEvidence,reviewRentalPeriod} from '../src/controladores/rental-lifecycle';
+import {rentalAccounts,rentalPendingSentence,reconciliationAlarm,rentalElapsed,rentalLifecycle,rentalMoneyEvidence,reviewRentalPeriod} from '../src/controladores/rental-lifecycle';
 import {rentalWorkflow} from '../src/controladores/rental-workflow';
 import type {Reservation} from '../src/lib/supabase/reservations';
 import type {CaseFile} from '../src/lib/supabase/cases';
@@ -116,4 +116,11 @@ test('period review freezes the explicit amount/version and rejects inclusive ov
   assert.throws(()=>reviewRentalPeriod(booking,{...input,startsOn:'2026-02-30'},[]),/fechas/);
   assert.throws(()=>reviewRentalPeriod(booking,{...input,amount:'1.001'},[]),/importe/);
   assert.throws(()=>reviewRentalPeriod(booking,{...input,reason:' '},[]),/acuerdo/);
+});
+
+test('an overissued agreement cannot be presented as settled',()=>{
+  const accounts=rentalAccounts({agreed:55,charged:500,periodCharged:500,paid:500,balance:0,advances:0,estimate:null})!;
+  assert.equal(accounts.completionTrusted,false);
+  assert.match(rentalPendingSentence(accounts),/supera lo acordado.*Cuentas/i);
+  assert.match(reconciliationAlarm(55,500)!.text,/supera lo acordado por .*445.*Cuentas/i);
 });
