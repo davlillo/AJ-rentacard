@@ -14,8 +14,11 @@ export function WorkshopStageProgress({pipeline,onSelect,utilities=[],selected}:
   const start=utilities.filter(utility=>utility.place==='start');
   const end=utilities.filter(utility=>utility.place==='end');
   const total=pipeline.stages.length+utilities.length;
-  // The evidence of the stage lives outside the button: a navigation button carries no status.
-  const evidence=pipeline.stages.find(stage=>stage.evidence)?.evidence;
+  // One status line only. The evidence of the collections stage earns a line of its own just
+  // while that stage is the open one, and never when the description already says the same.
+  const collections=pipeline.stages.find(stage=>stage.evidence);
+  const evidence=collections?.current&&!pipeline.description.includes(collections.evidence!)
+    ?collections.evidence:undefined;
   const renderUtility=(utility:WorkshopUtility)=><li key={utility.key} className={styles.utility}>
     <button type="button" aria-pressed={selected===utility.key} onClick={()=>onSelect(utility.key)} aria-label={`${utility.label}: sección`}>
       <span className={styles.circle} aria-hidden="true">{utility.key==='documents'?<FileText size={16}/>:<LayoutList size={16}/>}</span>
@@ -37,6 +40,5 @@ export function WorkshopStageProgress({pipeline,onSelect,utilities=[],selected}:
     </ol>
     {evidence&&<p className={styles.evidence}>{evidence}</p>}
     <p>{pipeline.description}</p>
-    <small>Guía basada en registros existentes. Seleccionar una fase solo abre su sección; no guarda estados.</small>
   </section>;
 }

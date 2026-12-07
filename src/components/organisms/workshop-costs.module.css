@@ -1,6 +1,6 @@
 .workspace{--cost-border:#dce5ed;--cost-muted:#53677d;--cost-surface:#f5f8fb;display:grid;gap:18px;min-width:0;padding-top:18px;color:#2e435a}
-.heading{display:flex;align-items:start;justify-content:space-between;gap:20px}
-.heading h3{font-size:18px;font-weight:750}
+.heading{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.heading h3{font-size:15px;font-weight:750;color:#1f3556}
 .heading p{font-size:13px;line-height:1.8;color:var(--cost-muted);max-width:65ch;margin-top:6px}
 .workspace button{white-space:normal;height:auto;min-height:44px;max-width:100%}
 .workspace input,.workspace select,.workspace textarea{min-width:0;width:100%;min-height:44px}
@@ -51,7 +51,8 @@
 .section h5 span{font-size:11px;font-weight:500;color:var(--cost-muted);margin-left:8px}
 .section p{font-size:13px;line-height:1.8;margin-bottom:10px}
 .section summary{cursor:pointer;min-height:44px;align-content:center;font-size:13px;font-weight:650}
-.status{font-weight:700}
+.status{display:inline-block;padding:3px 10px;border-radius:999px;background:#eef2f7;font-size:12px;font-weight:650;color:#3c5068}
+.status[data-pending]{background:#fdf3dd;color:#7a5514}
 .pendingHead{padding:12px 16px;border:1px solid #e0cfa4;border-inline-start:3px solid #b3873f;background:#fdf7ea;border-radius:8px;font-size:14px;line-height:1.6}
 .pendingHead strong{font-weight:750}
 .classifyOpen{margin-top:10px;padding:14px 16px;border:1px solid #e0cfa4;border-radius:8px;background:#fdf7ea}
@@ -65,3 +66,37 @@
 @media(max-width:1100px){.layout{grid-template-columns:minmax(180px,0.7fr) minmax(0,2fr);gap:16px}.identity{flex-wrap:wrap}}
 @media(max-width:700px){.heading{flex-wrap:wrap;gap:12px}.layout{grid-template-columns:minmax(0,1fr)}.detailOpen .list{display:none}.layout:not(.detailOpen) .details{display:none}.back{display:inline-flex;margin-bottom:16px}.identity,.section{padding:16px}.total{flex-wrap:wrap}.paymentTotals{gap:14px}.identity{gap:10px}.identity>strong{font-size:22px}.choices{display:grid;grid-template-columns:minmax(0,1fr)}
   .dialog{max-height:calc(100dvh - 0.5rem)}.dialogTitle{padding:22px 52px 0 18px}.dialogConsequence{padding:6px 18px 0}.dialogBody{padding:16px 18px 20px}.classificationChoices{grid-template-columns:minmax(0,1fr)}}
+
+/* Costs as one readable table; a row opens its detail right below it. */
+.table{width:100%;border-collapse:collapse;font-size:13px}
+.table th{padding:8px 12px;text-align:left;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--cost-muted);border-bottom:1px solid var(--cost-border);white-space:nowrap}
+.table td{padding:12px;border-bottom:1px solid var(--cost-border);vertical-align:middle}
+.table td strong{display:block;font-weight:650;color:#1f3556;overflow-wrap:anywhere}
+.table td small{display:block;margin-top:2px;font-size:12px;color:var(--cost-muted)}
+.table tfoot th{background:transparent;text-transform:none;letter-spacing:0;font-size:13px;color:#1f3556;border:0;padding-top:14px}
+.table tfoot td{border:0;padding-top:14px;font-size:15px}
+.table button{min-height:32px}
+.num{text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap}
+.muted{color:var(--cost-muted)}
+.pendingRow{background:#fffbf2}
+.owed{color:#9a2232!important}
+.rowActions{text-align:right;white-space:nowrap}
+.detailRow>td{padding:0 0 16px;background:#fafbfd}
+.detailRow .record{border:0;border-radius:0}
+.detailRow .section{padding:16px 18px;border-top:0}
+.detailRow .section+.section{border-top:1px solid var(--cost-border)}
+.detailRow .record>div:last-child{margin:0 18px}
+.reason{font-size:13px;line-height:1.6;color:#4b5f76;margin:6px 0}
+.paymentLine{font-variant-numeric:tabular-nums}
+@media(max-width:720px){
+  .table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .table,.table tbody,.table tfoot,.table tr,.table td,.table th{display:block;width:100%}
+  .table tr{padding:10px 0;border-bottom:1px solid var(--cost-border)}
+  .table td{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border:0;text-align:right}
+  .table td[data-label]::before{content:attr(data-label);font-size:12px;color:var(--cost-muted);text-align:left}
+  .table td:first-child{display:block;text-align:left}
+  .table td:first-child::before{content:none}
+  .rowActions{justify-content:flex-start!important;padding-top:8px!important}
+  .detailRow>td{display:block;padding:0}
+  .table tfoot td,.table tfoot th{display:inline-block;width:auto}
+}

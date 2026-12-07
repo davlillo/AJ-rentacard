@@ -4,6 +4,9 @@
 /* The polite line that states the stage the folio moved to after a successful action. */
 .advanceNotice { margin: 0 0 20px; padding: 10px 14px; border-inline-start: 3px solid var(--primary); border-radius: 10px;
   background: color-mix(in srgb,var(--primary) 8%,var(--card)); font-size: 13px; font-weight: 650; }
+/* Previous / next stage, above the pipeline. A discreet shortcut: the stepper below is the
+   main navigation, so these two never repeat the name of the stage on screen. */
+.stageNav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
 .sections { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 20px; }
 .sections button { min-height: 44px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
 .sections button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
@@ -35,3 +38,8 @@
   .screen :global(.workshop-quotes) :is(a,button) { max-width: 100%; white-space: normal; height: auto; min-height: 44px; overflow-wrap: anywhere; }
   .screen :is(button,summary) { min-height: 44px; }
 }
+.sectionTitle { margin: 0 0 12px; font-size: 15px; font-weight: 750; color: #1f3556; }
+/* Why the folio cannot move on, and the one place to fix it. */
+.blocker { margin: 0 0 16px; padding: 12px 14px; border: 1px solid #ecd29a; border-inline-start: 4px solid #b8791f; border-radius: 10px;
+  background: #fffbf2; font-size: 13px; line-height: 1.55; color: #5d4413; }
+@media (max-width: 480px) { .stageNav > button { flex: 1 1 0; } }

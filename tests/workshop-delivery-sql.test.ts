@@ -134,6 +134,34 @@ test('S3 open tasks are optional follow-up and never block delivery while money 
       assert.ok((await checklist(revision.order.id)).pendingEstimate);
       await assert.rejects(deliver(revision.order.id,revision.order.version),/DELIVERY_HAS_PENDING_ITEMS/);
     });
+    await t.test('a superseded draft never blocks a newer approved revision, but the latest draft still does',async()=>{
+      async function versions(plate:string){
+        const target=await job(plate);
+        await db.exec('reset role');
+        const insert=async(revision:number,status:string,total:number|string)=>
+          (await db.query<{id:string}>(`insert into public.estimate_versions(order_id,revision,status,snapshot,customer_snapshot,vehicle_snapshot,reason,created_by)
+            values($1,$2,$3,$4,'{}','{}','Synthetic revision',$5) returning id`,
+            [target.order.id,revision,status,JSON.stringify({total,lines:[]}),owner])).rows[0];
+        const first=await insert(1,'Borrador',0);
+        const approved=await insert(2,'Aprobado',100);
+        await db.query('update public.work_orders set active_estimate_id=$1,estimate=100 where id=$2',[approved.id,target.order.id]);
+        return {target,first,approved,insert};
+      }
+      // V1 is still a draft but V2 replaced it as the latest approved scope.
+      const replaced=await versions('S3-SUPERSEDED');
+      await asUser(owner);
+      const review=await checklist(replaced.target.order.id);
+      assert.equal(review.pendingEstimate,null);
+      assert.equal((await deliver(replaced.target.order.id,replaced.target.order.version)).exception,false);
+
+      // A real latest draft after that approval keeps its blocking guard.
+      const pending=await versions('S3-LATEST-DRAFT');
+      const latest=await pending.insert(3,'Borrador',0);
+      await asUser(owner);
+      const pendingReview=await checklist(pending.target.order.id);
+      assert.equal(pendingReview.pendingEstimate,latest.id);
+      await assert.rejects(deliver(pending.target.order.id,pending.target.order.version),/DELIVERY_HAS_PENDING_ITEMS/);
+    });
     await t.test('an open timer still blocks, and a task in progress does not block once the timer ends',async()=>{
       const running=await job('S3-TIMER');
       let task=await command<{id:string;version:number}>('execute_task_command','create',

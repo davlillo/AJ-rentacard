@@ -83,10 +83,10 @@ test('The approval stage still sends and approves inline and never renders empty
   assert.match(approval,/Crear el presupuesto del trabajo/);
 });
 
-test('The actual costs live in the costs stage and in collections, never in a removed stage',()=>{
+test('The work stage owns the tasks and the real costs stay apart, never in the customer money',()=>{
   const screen=read(SCREEN);
-  assert.equal(/section==='work'/.test(screen),false);
-  assert.equal(/workView/.test(screen),false);
+  assert.match(screen,/\{section==='work'&&/);
+  assert.match(screen,/<TaskBoard orderId=\{job\.id\}\/>/);
   const collections=block(screen,"{section==='collections'","{section==='delivery'");
   // Customer jobs read the shop money next to the customer money; internal jobs only the shop money.
   assert.match(collections,/<WorkshopCosts/);
@@ -118,10 +118,12 @@ test('The two money groups stay separate and the confusing pair is renamed',()=>
   }
 });
 
-test('Tareas is no longer a section and the responsible name stays a plain field',()=>{
+test('Trabajo is a stage with the task board and the responsible name stays a plain field',()=>{
   const screen=read(SCREEN);
   assert.match(screen,/<TaskBoard orderId=\{job\.id\}\/>/);
-  assert.match(screen,/no impiden entregar/);
+  // The Work stage has its persisted completion action; tasks stay optional.
+  assert.match(screen,/<WorkCompletion job=\{job\} onChange=\{onChange\}\/>/);
+  assert.match(read('src/components/organisms/task-board.tsx'),/Son opcionales/);
   // The name is typed; no tracking-account selector stands in front of it.
   assert.match(screen,/Responsable del trabajo/);
   assert.match(screen,/<JobResponsible/);
@@ -139,20 +141,24 @@ test('The internal summary points at the real costs stage, never at a customer c
 
 test('Every stage renders its content or one clear action to start it',()=>{
   const screen=read(SCREEN);
-  const stages=['summary','diagnosis','budget','approval','collections','delivery','documents'];
+  const stages=['summary','diagnosis','budget','approval','work','collections','delivery','documents'];
   for(const stage of stages)
     assert.ok(screen.includes(`{section==='${stage}'&&`),`the stage ${stage} has no render branch`);
   // The stage recommended by the pipeline is always one of the rendered branches.
   const pipeline=read(PIPELINE);
-  for(const key of ["'diagnosis'","'budget'","'approval'","'collections'","'delivery'"])
+  for(const key of ["'diagnosis'","'budget'","'approval'","'work'","'collections'","'delivery'"])
     assert.ok(pipeline.includes(key),`the pipeline never recommends ${key}`);
   assert.match(pipeline,/current:WorkshopSection\|null=/);
 });
 
-test('The stage circles stay the only navigation and the summary stays a utility',()=>{
+test('The stage circles stay the only tab bar and the summary stays a utility',()=>{
   const screen=read(SCREEN);
   assert.equal(/aria-label="Trabajo y costos"/.test(screen),false);
   assert.match(screen,/<WorkshopStageProgress/);
   assert.match(screen,/\{key:'summary',label:'Resumen'/);
+  // The explicit previous/next step navigates the stages without saving a state.
+  assert.match(screen,/Etapa siguiente/);
+  assert.match(screen,/Etapa anterior/);
+  assert.match(screen,/adjacentWorkshopStages/);
   assert.equal(primary(screen).length,2);
 });

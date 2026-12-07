@@ -12,6 +12,27 @@ export function deliveryPendingVersion(pendingEstimate:string|null|undefined,lab
   return labels[pendingEstimate]??'Versión sin folio visible';
 }
 
+export type DeliveryPendingKind='decision'|'issuance'|null;
+export interface DeliveryPendingEstimate {
+  kind:DeliveryPendingKind;label:string;action:'approval'|'collections'|null;
+}
+
+// `pendingEstimate` is either the id of the latest draft (the client must decide) or a
+// server-written label when the approved scope is not issued yet. A superseded draft
+// never reaches this field: the server takes the latest revision. Never resolve the
+// label as if it were an id.
+export function deliveryPendingEstimate(
+  pendingEstimate:string|null|undefined,labels:Record<string,string>,unbilled=false,
+):DeliveryPendingEstimate{
+  if(!pendingEstimate)return{kind:null,label:'Ninguna',action:null};
+  if(unbilled)return{kind:'issuance',label:pendingEstimate,action:'collections'};
+  const label=labels[pendingEstimate];
+  if(label)return{kind:'decision',label,action:'approval'};
+  const isId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pendingEstimate);
+  return isId?{kind:'decision',label:'Versión sin folio visible',action:'approval'}
+    :{kind:'issuance',label:pendingEstimate,action:'collections'};
+}
+
 // A cost without disposition is identified by what it is, never by its internal id.
 export function deliveryPendingCost(cost:DeliveryCost):string{
   return `${cost.description} · ${money(cost.amount)}`;

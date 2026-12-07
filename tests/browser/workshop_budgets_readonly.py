@@ -86,6 +86,9 @@ def protect(route):
             return
     elif '/rest/v1/rpc/' in url.path:
         body = request.post_data_json
+        if resource == 'session_permissions':
+            route.fulfill(status=404, json={'code': 'PGRST202', 'message': 'batch unavailable; use canonical per-permission checks'})
+            return
         if resource in ['has_permission', 'has_task_access']:
             route.fulfill(json=body.get('permission', 'tasks.read') not in STATE['denied'])
             return

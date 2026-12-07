@@ -210,7 +210,7 @@ def rental_defaults(browser, storage_key, session):
               'workshop_tasks', 'reservations', 'vehicle_files', 'rental_inspections',
               'vehicle_commitments', 'customer_payments', 'payment_applications', 'payment_refunds',
                'rental_periods', 'rental_extra_proposals', 'reservation_evidence'}
-    rpcs = {'has_permission', 'has_task_access', 'rental_case_file',
+    rpcs = {'has_permission', 'has_task_access', 'session_permissions', 'rental_case_file',
             'reservation_payment_summary', 'receivables_at', 'rental_paid_through'}
 
     def protect_rental(route):

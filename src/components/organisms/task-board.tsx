@@ -1,10 +1,12 @@
 'use client';
 import {useEffect, useRef, useState} from 'react';
+import {Plus} from 'lucide-react';
 import {useBusiness} from '@/hooks/use-business';
 import {Button} from '@/components/ui/button';
 import {Badge} from '@/components/atoms/badge';
 import {executeTaskCommand, normalizeResponsibleName, responsibleNameMaxLength, responsibleNameMigrationMessage, workshopAssignees,
   type TaskCommand, type WorkshopAssignee} from '@/lib/supabase/tasks';
+import {createSupabaseBrowserClient} from '@/lib/supabase/client';
 import type {WorkshopTask} from '@/types';
 import {TaskTimeDisclosure} from '@/components/organisms/task-time';
 import {AdaptiveTable} from './adaptive-table';
@@ -12,11 +14,20 @@ import {Pagination,usePagination} from './pagination';
 import {folio} from '@/controladores/folios';
 import styles from './task-board.module.css';
 
+// The server keeps an authorized account behind every task for permissions and timers.
+// The operator never picks it: the current user when authorized, otherwise the first
+// authorized account. An empty account is never sent.
+async function defaultAccount(staff: WorkshopAssignee[]): Promise<string> {
+  if (!staff.length) return '';
+  const user = await createSupabaseBrowserClient().auth.getUser().then(result => result.data.user?.id ?? null).catch(() => null);
+  return staff.find(person => person.id === user)?.id ?? staff[0].id;
+}
+
 export function TaskBoard({orderId}: {orderId?: string}) {
   const {data, can, refresh, toast} = useBusiness();
-  const [staff, setStaff] = useState<WorkshopAssignee[]>([]);
+  const [account, setAccount] = useState('');
+  const [staffLoaded, setStaffLoaded] = useState(false);
   const [description, setDescription] = useState('');
-  const [assignedTo, setAssignedTo] = useState('');
   const [responsibleName, setResponsibleName] = useState('');
   const [editing, setEditing] = useState<WorkshopTask|null>(null);
   const [busy, setBusy] = useState(false);
@@ -30,11 +41,11 @@ export function TaskBoard({orderId}: {orderId?: string}) {
   const page=usePagination(tasks,orderId??'');
   useEffect(() => {
     let active = true;
-    if (manager) void workshopAssignees().then(staff => {if (active) setStaff(staff);})
-      .catch(error => {if (active) setError(error.message);});
+    if (manager) void workshopAssignees().then(defaultAccount).then(id => {if (active) {setAccount(id); setStaffLoaded(true);}})
+      .catch(error => {if (active) {setError(error.message); setStaffLoaded(true);}});
     return () => {active = false;};
   }, [manager]);
-  useEffect(() => {if (!manager) {setStaff([]); setEditing(null); setResponsibleName('');}}, [manager]);
+  useEffect(() => {if (!manager) {setAccount(''); setEditing(null); setResponsibleName('');}}, [manager]);
   useEffect(() => {if (error) errorRef.current?.focus();}, [error]);
 
   async function submit(command: TaskCommand, payload: Record<string,unknown>) {
@@ -45,83 +56,61 @@ export function TaskBoard({orderId}: {orderId?: string}) {
     try {
       await executeTaskCommand(command,payload,attempt.current.key);
       await refresh().catch(() => setError('El cambio se guardó, pero falta actualizar la vista.'));
-      if (command === 'create') {setDescription(''); setAssignedTo(''); setResponsibleName('');}
+      if (command === 'create') {setDescription(''); setResponsibleName('');}
       if (command === 'assign') setEditing(null);
-      toast('Tarea guardada. Las demás tareas y la orden conservan su estado.');
+      toast('Tarea guardada.');
       return true;
     } catch (error) {setError((error as Error).message); return false;}
     finally {sending.current = false; setBusy(false);}
   }
-  return <section className={styles.board} aria-label={orderId ? `Tareas de ${orderId}` : 'Tareas asignadas'}>
-    <header className={styles.heading}><h3>Tareas y responsables</h3>
-      <p>El nombre indica quién hace el trabajo. La cuenta de seguimiento conserva los permisos y cronómetros.</p>
-      <p className={styles.optional}>Seguimiento opcional: las tareas abiertas no impiden entregar el vehículo. Puede cerrarlas después.</p></header>
-    {manager && !nameAvailable && <p className={styles.notice} role="status">
-      Para guardar nombres de responsables se requiere actualizar la base de datos.
-      Puede seguir creando tareas con una cuenta de seguimiento.</p>}
-    {manager && orderId && <form className={`operation-form mb-6 ${styles.create}`} onSubmit={event => {
+  const noAccount = staffLoaded && !account;
+  return <section className={styles.board} aria-label={orderId ? `Tareas de ${folio('OT',orderId)}` : 'Tareas asignadas'}>
+    {!orderId && <h2 className={styles.title}>Tareas asignadas</h2>}
+    {manager && !nameAvailable && <p className={styles.notice} role="status">{responsibleNameMigrationMessage}</p>}
+    {manager && orderId && <form className={styles.create} aria-label="Agregar tarea" onSubmit={event => {
       event.preventDefault();
-      if (!nameAvailable && normalizeResponsibleName(responsibleName)) {
-        setError(responsibleNameMigrationMessage); return;
-      }
-      void submit('create',{orderId,description,assignedTo,
+      if (!account) {setError('No hay una cuenta autorizada para registrar tareas.'); return;}
+      if (!nameAvailable && normalizeResponsibleName(responsibleName)) {setError(responsibleNameMigrationMessage); return;}
+      void submit('create',{orderId,description,assignedTo:account,
         ...(nameAvailable ? {responsibleName:normalizeResponsibleName(responsibleName)} : {})});
     }}>
-      <label className="form-field"><span>Nueva tarea</span><input aria-label="Nueva tarea" required maxLength={2000}
-        disabled={busy} value={description} onChange={event => setDescription(event.target.value)}/></label>
-      <label className="form-field"><span>Responsable del trabajo</span>
+      <label className="form-field"><span>Tarea</span><input aria-label="Nueva tarea" required maxLength={2000}
+        placeholder="Ej. cambiar pastillas de freno" disabled={busy} value={description} onChange={event => setDescription(event.target.value)}/></label>
+      <label className="form-field"><span>Responsable</span>
         <input aria-label="Responsable del trabajo" maxLength={responsibleNameMaxLength}
-          placeholder="Escriba el nombre, aunque no tenga cuenta" disabled={busy || !nameAvailable}
-          value={responsibleName} onChange={event => setResponsibleName(event.target.value)}/>
-        <small>Opcional. No crea una cuenta ni concede acceso.</small></label>
-      <label className={`form-field ${styles.account}`}><span>Cuenta de seguimiento</span>
-        <select aria-label="Cuenta de seguimiento" required disabled={busy} value={assignedTo}
-          onChange={event => setAssignedTo(event.target.value)}><option value="">Seleccionar cuenta autorizada</option>
-          {staff.map(person => <option key={person.id} value={person.id}>{person.label}</option>)}
-        </select></label><Button type="submit" disabled={busy}>Crear tarea</Button>
+          placeholder="Nombre de quien la hace" disabled={busy || !nameAvailable}
+          value={responsibleName} onChange={event => setResponsibleName(event.target.value)}/></label>
+      <Button type="submit" variant="outline" disabled={busy || noAccount || !staffLoaded}><Plus size={15} aria-hidden="true"/>Agregar tarea</Button>
     </form>}
-    <div className="table-scroll"><AdaptiveTable><thead><tr><th>Tarea / orden</th><th>Responsable del trabajo</th><th>Estado</th><th>Acciones</th></tr></thead>
-      <tbody>{page.items.map(task => <tr key={task.id}><td><strong>{task.description}</strong><small>{folio('OT',task.orderId)}</small></td>
-        <td><strong>{task.responsibleName || 'Sin nombre registrado'}</strong>
-          <small className={styles.account}>Cuenta de seguimiento: {task.assigneeLabel}</small></td>
-        <td><Badge tone={task.status === 'Finalizada' ? 'green' : 'blue'}>{task.status}</Badge></td>
-        <td>{task.status !== 'Finalizada' && <Button variant="outline" disabled={busy} onClick={() => {void submit('transition',{
-          taskId:task.id,expectedVersion:task.version,status:task.status === 'Pendiente' ? 'En proceso' : 'Finalizada',
-        });}}>{task.status === 'Pendiente' ? 'Iniciar tarea' : 'Finalizar tarea'}</Button>}
-        {manager && task.status !== 'Finalizada' && <div className={styles.editor}>
-          {editing?.id !== task.id ? <Button variant="outline" disabled={busy} onClick={() => {
-            setEditing({...task}); setError('');
-          }}>Editar responsable y cuenta</Button> :
-          <form className="operation-form" aria-label={`Responsable de ${task.description}`} onSubmit={event => {
+    {!!tasks.length && <div className="table-scroll"><AdaptiveTable><thead><tr><th>Tarea</th><th>Responsable</th><th>Estado</th><th><span className="sr-only">Acciones</span></th></tr></thead>
+      <tbody>{page.items.map(task => <tr key={task.id}><td><strong>{task.description}</strong>{!orderId && <small>{folio('OT',task.orderId)}</small>}</td>
+        <td>{editing?.id === task.id ?
+          <form className={styles.inlineEdit} aria-label={`Responsable de ${task.description}`} onSubmit={event => {
             event.preventDefault(); const fields = new FormData(event.currentTarget);
-            const nameField = event.currentTarget.elements.namedItem('responsibleName') as HTMLInputElement;
-            if (!nameAvailable && nameField.value !== (editing.responsibleName ?? '')) {
-              setError(responsibleNameMigrationMessage); return;
-            }
-            void submit('assign',{taskId:editing.id,expectedVersion:editing.version,
-              assignedTo:String(fields.get('assignedTo')),reason:String(fields.get('reason')),
-              ...(nameAvailable ? {responsibleName:normalizeResponsibleName(String(fields.get('responsibleName')))} : {})});
+            const name = String(fields.get('responsibleName'));
+            if (!nameAvailable && name !== (editing.responsibleName ?? '')) {setError(responsibleNameMigrationMessage); return;}
+            // The account behind the task is kept as it is: only the typed name changes.
+            void submit('assign',{taskId:editing.id,expectedVersion:editing.version,assignedTo:editing.assignedTo,
+              reason:'Cambio de responsable',...(nameAvailable ? {responsibleName:normalizeResponsibleName(name)} : {})});
           }}>
-            <label className="form-field"><span>Responsable del trabajo</span>
-              <input aria-label={`Responsable del trabajo de ${task.description}`} name="responsibleName"
-                defaultValue={editing.responsibleName ?? ''} maxLength={responsibleNameMaxLength}
-                disabled={busy || !nameAvailable} autoFocus/></label>
-            <label className="form-field"><span>Cuenta de seguimiento</span>
-              <select aria-label={`Cuenta de seguimiento de ${task.description}`} name="assignedTo"
-                defaultValue={editing.assignedTo} required disabled={busy}>
-              {!staff.some(person => person.id === editing.assignedTo) &&
-                <option value={editing.assignedTo}>{editing.assigneeLabel}</option>}
-            {staff.map(person => <option key={person.id} value={person.id}>{person.label}</option>)}</select>
-            </label>
-            <label className="form-field"><span>Motivo del cambio</span>
-              <input aria-label={`Motivo del cambio de ${task.description}`} name="reason" required
-                placeholder="Indique por qué cambia el nombre o la cuenta" disabled={busy}/></label>
-            <Button variant="outline" type="submit" disabled={busy}>Guardar responsable y cuenta</Button>
-            <Button variant="ghost" type="button" disabled={busy} onClick={() => setEditing(null)}>Cancelar</Button>
-          </form>}</div>}
-          <TaskTimeDisclosure task={task}/></td>
-      </tr>)}</tbody></AdaptiveTable></div><Pagination {...page}/>
-    {!tasks.length && <p className="p-4">No hay tareas visibles para este usuario.</p>}
+            <input aria-label={`Responsable del trabajo de ${task.description}`} name="responsibleName"
+              defaultValue={editing.responsibleName ?? ''} maxLength={responsibleNameMaxLength}
+              disabled={busy || !nameAvailable} autoFocus/>
+            <Button size="sm" type="submit" disabled={busy}>Guardar</Button>
+            <Button size="sm" variant="ghost" type="button" disabled={busy} onClick={() => setEditing(null)}>Cancelar</Button>
+          </form> :
+          <span className={task.responsibleName ? undefined : styles.muted}>{task.responsibleName || 'Sin responsable'}</span>}</td>
+        <td><Badge tone={task.status === 'Finalizada' ? 'green' : task.status === 'En proceso' ? 'blue' : 'gray'}>{task.status}</Badge></td>
+        <td><div className={styles.rowActions}>
+          {task.status !== 'Finalizada' && <Button size="sm" variant="outline" disabled={busy} onClick={() => {void submit('transition',{
+            taskId:task.id,expectedVersion:task.version,status:task.status === 'Pendiente' ? 'En proceso' : 'Finalizada',
+          });}}>{task.status === 'Pendiente' ? 'Iniciar' : 'Finalizar'}</Button>}
+          {manager && task.status !== 'Finalizada' && editing?.id !== task.id && <Button size="sm" variant="ghost" disabled={busy}
+            onClick={() => {setEditing({...task}); setError('');}}>Cambiar responsable</Button>}
+          <TaskTimeDisclosure task={task}/></div></td>
+      </tr>)}</tbody></AdaptiveTable></div>}
+    {tasks.length > 0 && <Pagination {...page}/>}
+    {!tasks.length && <p className={styles.empty}>{orderId ? 'Sin tareas. Son opcionales: agréguelas solo si ayudan a organizar el trabajo.' : 'No hay tareas visibles para este usuario.'}</p>}
     {error && <p ref={errorRef} tabIndex={-1} className="form-error" role="alert">{error}</p>}
   </section>;
 }
