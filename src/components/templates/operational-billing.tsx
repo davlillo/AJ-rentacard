@@ -1,5 +1,7 @@
 'use client';
 import Link from 'next/link';
+import * as XLSX from 'xlsx';
+import {exportCobros} from '@/lib/exports/cobros';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {ArrowUpRight,RefreshCw,Search,Wallet,FileText,Receipt,Plus} from 'lucide-react';
 import {useBusiness} from '@/hooks/use-business';
@@ -29,8 +31,8 @@ import {diaryHref} from '@/controladores/linked-money';
 interface Operation {id:string;kind:'Taller'|'Alquiler';vehicleId:string;customer:string;customerId?:string;title:string;internal?:boolean;active:boolean;createdAt?:string|null;issuedOn?:string|null;}
 export function BillingScreen(){const {source}=useBusiness();return source==='supabase'?<BillingWorkspace/>:<CobrosScreen/>;}
 function BillingWorkspace(){
-  const {data,toast,refresh}=useBusiness();const [rentals,setRentals]=useState<Operation[]>([]);
-  const [documents,setDocuments]=useState<Receivable[]>([]);const [files,setFiles]=useState<Record<string,CaseFile>>({});
+  const {data,toast,refresh,can}=useBusiness();const [rentals,setRentals]=useState<Operation[]>([]);
+  const [documents,setDocuments]=useState<Receivable[]>([]);const [billingData,setBillingData]=useState<Awaited<ReturnType<typeof loadBilling>>>();const [files,setFiles]=useState<Record<string,CaseFile>>({});
   const [query,setQuery]=useState('');const [area,setArea]=useState('Todas');const [loading,setLoading]=useState(true);
   const [refreshing,setRefreshing]=useState(false);
   const [error,setError]=useState('');const [revision,setRevision]=useState(0);const [advanced,setAdvanced]=useState(false);
@@ -42,7 +44,7 @@ function BillingWorkspace(){
     if(manual)setRefreshing(true);else if(!loadedOnce.current)setLoading(true);
     try{const [billing,calendar]=await Promise.all([loadBilling(localToday()),loadCalendar()]);
       if(request!==readRevision.current)return;
-      setDocuments(billing.documents);setRentals(calendar.reservations.filter(r=>r.status!=='Cancelada'||billing.documents.some(d=>d.reservation_id===r.id))
+      setDocuments(billing.documents);setBillingData(billing);setRentals(calendar.reservations.filter(r=>r.status!=='Cancelada'||billing.documents.some(d=>d.reservation_id===r.id))
         .map(r=>({id:r.id,kind:'Alquiler',vehicleId:r.vehicle_id,customer:r.customer_snapshot.name,customerId:r.customer_id,
           active:r.status!=='Cancelada'&&['Preparado','Entregado'].includes(r.rental_state),title:`Alquiler · ${folio('ALQ',r.folio_number)}`,
           createdAt:r.created_at??null})));
@@ -91,8 +93,8 @@ function BillingWorkspace(){
   const overdue=documents.filter(d=>d.days_overdue>0).reduce((sum,d)=>sum+Number(d.balance),0);
   return <><PageHeading title="Cobros" description="Cada trabajo y alquiler: lo que se emitió, lo que se cobró y lo que falta por cobrar."/>
     <WorkbookWorkspace format="receivables"
-    actions={<Button variant="outline" disabled={loading||refreshing} onClick={()=>{void reload(true).then(()=>toast('Cobros actualizados.')).catch(error=>setError(error.message));}}>
-      <RefreshCw size={15} className={loading||refreshing?'animate-spin':''}/>Actualizar</Button>}>
+    actions={<><Button variant="outline" disabled={!can('expenses.read')||loading||refreshing||!!error||!billingData} onClick={()=>{if(billingData){const result=exportCobros(billingData,localToday());XLSX.writeFile(result.workbook,result.filename);}}}>Exportar Excel</Button><Button variant="outline" disabled={loading||refreshing} onClick={()=>{void reload(true).then(()=>toast('Cobros actualizados.')).catch(error=>setError(error.message));}}>
+      <RefreshCw size={15} className={loading||refreshing?'animate-spin':''}/>Actualizar</Button></>}>
       <div className="collection-metrics"><article><span><Wallet size={17}/>Pendiente de cobro</span><strong>{loading?'—':money(pending)}</strong><small>Documentos emitidos con saldo</small></article>
         <article><span><Receipt size={17}/>Saldo vencido</span><strong>{loading?'—':money(overdue)}</strong><small>Al {new Date(localToday()+'T12:00:00').toLocaleDateString('es-SV')}</small></article>
         <article><span><FileText size={17}/>Trabajos y alquileres</span><strong>{operations.length}</strong><small>Incluye presupuestos aún sin emitir</small></article></div>

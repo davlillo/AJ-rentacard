@@ -1,6 +1,9 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
+import * as XLSX from 'xlsx';
+import {exportPresupuestos} from '@/lib/exports/presupuestos';
+import {localToday} from '@/lib/supabase/billing';
 import {ArrowLeft,Plus,Trash2,Search,PencilLine} from 'lucide-react';
 import {useBusiness} from '@/hooks/use-business';
 import {useCaseAction} from '@/hooks/use-case-action';
@@ -166,7 +169,7 @@ function BudgetWorkspace(){
   if(!can('expenses.read')||caseFile?.financialAccess===false)return <p className="inline-note">Información financiera restringida.</p>;
   return <><PageHeading title="Presupuestos"/>
     <div className="module-toolbar"><nav className="module-tabs" aria-label="Vista de presupuestos"><button className={view!=='excel'?'active':''} onClick={()=>setView('list')}>Lista</button></nav>
-     <div className="heading-actions">{view==='detail'&&quote&&<Button variant="outline" size="icon" className="compact-edit"
+     <div className="heading-actions"><Button variant="outline" disabled={loading||!!loadError} onClick={()=>{const result=exportPresupuestos(quotes,localToday());XLSX.writeFile(result.workbook,result.filename);}}>Exportar Excel</Button>{view==='detail'&&quote&&<Button variant="outline" size="icon" className="compact-edit"
        aria-label={`Editar presupuesto ${folio('PRE',quote.folio_number)}`} data-tooltip="Editar presupuesto"
        disabled={busy||!can('expenses.write')||job?.status==='Entregado'} onClick={()=>start(quote)}><PencilLine size={17} aria-hidden="true"/></Button>}
       {view==='detail'&&quote&&!internal&&<Button variant="outline" disabled={busy||!can('expenses.write')||job?.status==='Entregado'}
