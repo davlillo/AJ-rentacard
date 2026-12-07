@@ -9,6 +9,7 @@ test('HU13-HU30 empty-module rollback/reapply refuses any used module',async()=>
     await db.exec('reset role');const rollback=readFileSync('supabase/rollback/20261022001000_to_002000_operations.sql','utf8');
     await db.exec(readFileSync('supabase/rollback/20261115000100_rental_extra_charge.sql','utf8'));
     await db.exec(readFileSync('supabase/rollback/20261114000100_rental_cleaning_recovery.sql','utf8'));
+    await db.exec(readFileSync('supabase/rollback/20261202000100_workshop_work_completion.sql','utf8'));
     const restored=(await db.query<{alias:string|null;auth_execute:boolean;anon_execute:boolean}>(`select
       to_regprocedure('private.reservation_command_before_cleaning_review(text,jsonb,uuid)')::text alias,
       has_function_privilege('authenticated','public.execute_reservation_command(text,jsonb,uuid)','EXECUTE') auth_execute,

@@ -48,11 +48,11 @@ def main() -> None:
             print('PASS: real sign-in and saved-session reload load permissions and business data.')
 
             cases = [
-                ('permissions-unavailable', '**/rest/v1/rpc/has_permission', 503,
+                ('permissions-unavailable', re.compile(r'/rest/v1/rpc/(?:session_permissions|has_permission|has_task_access)'), 503,
                  {'code': 'PGRST002', 'message': 'Schema cache temporarily unavailable'}),
                 ('data-unavailable', '**/rest/v1/vehicles?*', 503,
                  {'code': 'PGRST000', 'message': 'Database temporarily unavailable'}),
-                ('rejected-access-token', '**/rest/v1/rpc/has_permission', 401,
+                ('rejected-access-token', re.compile(r'/rest/v1/rpc/(?:session_permissions|has_permission|has_task_access)'), 401,
                  {'code': 'PGRST303', 'message': 'JWT is not accepted'}),
             ]
             for label, pattern, status, body in cases:

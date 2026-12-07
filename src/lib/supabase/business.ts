@@ -22,14 +22,24 @@ const messages: Record<string, string> = {
   INTERNAL_FLEET_VEHICLE_REQUIRED: 'El mantenimiento interno requiere un vehículo de la flota disponible.',
   CUSTOMER_WORKSHOP_VEHICLE_REQUIRED:'Seleccione un vehículo de cliente fuera de la flota. Para un carro de alquiler, use mantenimiento interno.',
   VEHICLE_HAS_OPEN_WORK:'Este vehículo ya tiene un expediente abierto. Complete su recepción o continúe en ese expediente.',
+  CONFIRMED_ODOMETER_REQUIRED:'Indique el kilometraje actual antes de marcar el vehículo como disponible.',
+  INVALID_UNVERIFIED_FIELDS:'No se pudo guardar el vehículo: los datos pendientes de verificar no son válidos. Revise el formulario e intente de nuevo.',
 };
+
+// A duplicate plate is a real, actionable conflict, not a connection problem. PostgREST returns
+// the unique-constraint violation without a business code, so the constraint name is the signal.
+export function businessCommandError(error:{code?:string;message?:string}):string{
+  if(error.code==='23505'&&/vehicles_known_plate_key|plate_key/i.test(error.message??''))
+    return 'Ya existe un vehículo con esa placa. Abra su expediente en lugar de registrarlo otra vez.';
+  return messages[error.message??'']??'No se guardó el registro. Revisá los datos o la conexión.';
+}
 
 export async function executeCommand(
   command: BusinessCommand, payload: Record<string, unknown>, key: string,
 ): Promise<CommandResult> {
   const {data, error} = await createSupabaseBrowserClient().rpc(command==='receive_workshop_vehicle'?'receive_workshop_vehicle':'execute_command',
     command==='receive_workshop_vehicle'?{payload,idempotency_key:key}:{command,payload,idempotency_key:key});
-  if (error) throw new Error(messages[error.message] ?? 'No se guardó el registro. Revisá los datos o la conexión.');
+  if (error) throw new Error(businessCommandError(error));
   return data as CommandResult;
 }
 
