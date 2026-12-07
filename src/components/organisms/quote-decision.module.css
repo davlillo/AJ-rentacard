@@ -1,0 +1,27 @@
+/* The pending decision of the client: one card, one primary action. */
+.panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin: 0 0 20px;
+  padding: 18px 20px; border: 1px solid color-mix(in srgb, #b8791f 35%, var(--border)); border-inline-start: 4px solid #b8791f;
+  border-radius: 12px; background: #fffbf2; min-width: 0; }
+.copy { display: grid; gap: 4px; min-width: 0; flex: 1 1 280px; }
+.kicker { font-size: 11px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: #8a5a12; }
+.title { margin: 0; font-size: 16px; font-weight: 750; color: #1f3556; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.text { margin: 0; font-size: 13px; line-height: 1.55; color: #5d5446; }
+.dialogTitle { margin: 0 32px 0 0; font-size: 18px; font-weight: 750; color: #1f3556; }
+.dialogText { margin: 6px 0 0; font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.form { display: grid; gap: 14px; margin-top: 18px; }
+.form textarea { width: 100%; resize: vertical; border: 1px solid #d7e2f1; border-radius: 9px; padding: 10px 12px; font-size: 13px; color: #355a89; background: #fff; }
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.choices legend { margin-bottom: 8px; font-size: 13px; font-weight: 650; }
+.choice { position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 12px 14px; border: 1.5px solid var(--border);
+  border-radius: 10px; background: #fff; font-size: 14px; font-weight: 650; color: #34465e; cursor: pointer; transition: border-color .15s, background-color .15s; }
+.choice input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.choice:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
+.choice[data-tone="approve"]:has(input:checked) { border-color: #2f7d57; background: #eef8f2; color: #1f5f40; }
+.choice[data-tone="reject"]:has(input:checked) { border-color: #b4394a; background: #fdf0f2; color: #8c2232; }
+.choice:hover { border-color: #c5cfdc; }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+@media (max-width: 520px) {
+  .panel > button, .actions > button { width: 100%; }
+  .choices { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .choice { transition: none; } }

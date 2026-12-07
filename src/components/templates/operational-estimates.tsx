@@ -1,7 +1,7 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
-import {ArrowLeft,Plus,Download,Trash2,Search,PencilLine} from 'lucide-react';
+import {ArrowLeft,Plus,Trash2,Search,PencilLine} from 'lucide-react';
 import {useBusiness} from '@/hooks/use-business';
 import {useCaseAction} from '@/hooks/use-case-action';
 import {PageHeading} from '@/components/molecules/page-heading';
@@ -22,8 +22,11 @@ import {loadCase,type CaseFile} from '@/lib/supabase/cases';
 import {workshopMoney} from '@/controladores/workshop-pipeline';
 import {recordConnectedQuote} from '@/lib/supabase/connected-money';
 import {BudgetCostOrigins} from '@/components/organisms/budget-cost-origins';
+import {incorporateCost} from '@/controladores/budget-cost-origins';
 import styles from './operational-estimates.module.css';
 import {Disclosure} from '@/components/organisms/disclosure';
+import {QuoteDecision} from '@/components/organisms/quote-decision';
+import {QuoteExport} from '@/components/organisms/quote-export';
 
 export interface BudgetLine {description:string;kind:string;quantity:string;unitPrice:string;unitCost:string;sourceCostId?:string;sourceCostVersion?:number;}
 const emptyLine=(kind='Material'):BudgetLine=>clarityEmptyLine(kind);
@@ -47,8 +50,8 @@ function AdditionalSummary({items}:{items:AdditionalItems}){
       <li key={item.quoteId+'-'+index}><span>{item.description}</span><span className={styles.additionalAmount}>{money(item.amount)}</span>
         <small>Versión {item.revision} · {revisionState(item.status)}</small></li>)}</ul>}
     {items.outside.map(cost=><p key={cost.costId} className={styles.outsideAdditional}>
-      <strong>Adicional autorizado fuera del presupuesto:</strong> {cost.description} · {money(cost.amount)}.
-      <span>No está incluido en el alcance aprobado; requiere una versión aprobada antes de cobrarse.</span></p>)}
+      <strong>Adicional autorizado fuera del presupuesto:</strong> {cost.description} · costo interno {money(cost.amount)}.
+      <span>Aún sin precio al cliente: defínalo en Cobros, en «Adicionales al cliente». El costo no se cobra por sí solo.</span></p>)}
   </section>;
 }
 const toSnapshotLine=(line:{description:string;quantity:number;unitPrice:number;unitCost:number|null})=>
@@ -69,10 +72,9 @@ function BudgetWorkspace(){
   const [quotes,setQuotes]=useState<QuoteVersion[]>([]);const [jobId,setJobId]=useState('');
   const [selected,setSelected]=useState('');
   const [loadError,setLoadError]=useState('');const [loading,setLoading]=useState(true);const [query,setQuery]=useState('');
-  const [statusFilter,setStatusFilter]=useState('Todos');const [imageBusy,setImageBusy]=useState(false);const [imageError,setImageError]=useState('');
+  const [statusFilter,setStatusFilter]=useState('Todos');
   const [caseFile,setCaseFile]=useState<CaseFile|null>(null);
   const [seed,setSeed]=useState<BudgetEditorSeed|null>(null);
-  const [approval,setApproval]=useState(false);
   const quoteRead=useRef(0);const initialized=useRef(false);
   const [additionalHint,setAdditionalHint]=useState(false);
   const quote=quotes.find(q=>q.id===selected);
@@ -144,7 +146,7 @@ function BudgetWorkspace(){
        section:order?.internalJob?'costs':'pricing'});
      setView('edit');
   }
-  function show(version:QuoteVersion){setJobId(version.order_id);setSelected(version.id);setApproval(false);setView('detail');}
+  function show(version:QuoteVersion){setJobId(version.order_id);setSelected(version.id);setView('detail');}
   const versions:ClarityVersion[]=quotes.map(q=>({id:q.id,parent_id:q.parent_id,status:q.status}));
   const latestQuotes=quotes.filter(q=>!quotes.some(other=>other.order_id===q.order_id&&other.revision>q.revision))
     .filter(q=>`${q.vehicle_snapshot.plate} ${q.vehicle_snapshot.model} ${q.customer_snapshot.name} ${folio('PRE',q.folio_number)} ${data.orders.find(o=>o.id===q.order_id)?.service??''}`.toLowerCase().includes(query.toLowerCase()))
@@ -206,6 +208,11 @@ function BudgetWorkspace(){
         Los cambios se guardan como una nueva versión del mismo trabajo, sin duplicar gastos ni cobros.
         {latest&&latest.id!==quote.id&&' Hay una versión más reciente; la edición tomará esa última versión para no perder partidas.'}</p>
       {detailReApproval&&<p className="inline-note" role="status"><strong>Requiere una nueva aprobación del cliente.</strong> {detailReApproval} Guardar esta versión no la aprueba ni emite cobros.</p>}
+      {can('expenses.write')&&quote.status==='Borrador'&&quote.id===latest?.id&&job?.status!=='Entregado'&&
+        <QuoteDecision estimateId={quote.id} busy={busy} error={error}
+          versionLabel={`${folio('PRE',quote.folio_number)} · Versión ${quote.revision}`}
+          amountLabel={internal?(quote.snapshot.costComplete===false?clarityLabels.missingCost:money(quote.snapshot.cost)):money(quote.snapshot.total)}
+          onDecide={(command,payload)=>execute(command,{...payload},key=>estimateCommand(command,{...payload},key))}/>}
       <AdaptiveTable><thead><tr><th>Descripción</th><th>Tipo</th><th>Cantidad</th><th>{internal?clarityLabels.internalCost:'Precio unitario'}</th><th>Importe</th></tr></thead><tbody>{quote.snapshot.lines.map((l,i)=><tr key={i}><td><strong>{l.description}</strong>{detailAdded.has(i)&&<> <Badge tone="amber">Adicional</Badge></>}</td><td>{kindLabel(l.kind)}</td><td>{l.quantity}</td><td>{internal?(l.unitCost===null?clarityLabels.missingCost:money(l.unitCost)):money(l.unitPrice)}</td><td><strong>{internal?(l.cost===null?clarityLabels.missingCost:money(l.cost)):money(l.price)}</strong></td></tr>)}</tbody></AdaptiveTable>
       <div className="budget-tally">{!internal&&<><div><span>Subtotal</span><strong>{money(quote.snapshot.subtotal)}</strong></div>
         {detailTotals&&kindRows(detailTotals.priceByKind).map(row=><div key={row.label} className={styles.kindRow}><span>{row.label}</span><strong>{money(row.amount)}</strong></div>)}
@@ -213,23 +220,11 @@ function BudgetWorkspace(){
       {!internal&&<AdditionalSummary items={detailAdditional}/>}
       {quote.source_totals&&<aside className="source-reconciliation"><h3>Resumen anotado en el original</h3><dl><div><dt>Inicial + adicionales</dt><dd>{money(quote.source_totals.initial)} + {money(quote.source_totals.additional)}</dd></div><div><dt>Abono anotado</dt><dd>{money(quote.source_totals.advanceNotPosted)}</dd></div><div><dt>Saldo anotado</dt><dd>{money(quote.source_totals.balanceNotPosted)}</dd></div></dl><p>El abono y el saldo se conservan como referencia: no se han registrado como cobro ni deuda.</p></aside>}
       <p className="text-sm muted mt-4">{quote.reason}</p>
-      <div className="budget-actions">{can('expenses.write')&&quote.status==='Borrador'&&quote.id===latest?.id&&job?.status!=='Entregado'&&<Button onClick={()=>setApproval(!approval)}>Aprobar presupuesto</Button>}
-        {!internal&&<Button variant="outline" disabled={busy} onClick={()=>{void execute('quote.pdf',{id:quote.id,status:quote.status},async()=>{
-          const pdf=await import('@/lib/documents/pdf');let stored=await quotePdf(quote);
+      {!internal&&<QuoteExport quote={quote} baseName={`${folio('PRE',quote.folio_number)}-V${quote.revision}`}
+        fullPdf={async()=>{const pdf=await import('@/lib/documents/pdf');let stored=await quotePdf(quote);
           if(!stored)stored=await quotePdf(quote,pdf.bytesToBase64(await pdf.createBusinessPdf(pdf.quoteDocumentContent(quote),await pdf.browserFont())));
-          if(stored)pdf.downloadPdf(stored.base64,`${folio('PRE',quote.folio_number)}-V${quote.revision}.pdf`);
-        });}}><Download size={15}/>Descargar PDF</Button>}
-      {!internal&&<Button variant="outline" disabled={imageBusy||busy} onClick={()=>{setImageBusy(true);setImageError('');
-          void Promise.all([import('@/lib/documents/pdf'),import('@/lib/documents/quote-image')]).then(async([pdf,image])=>{
-            await image.downloadQuoteImages(pdf.quoteDocumentContent(quote),`${folio('PRE',quote.folio_number)}-V${quote.revision}`);
-          }).catch(error=>setImageError(error.message)).finally(()=>setImageBusy(false));
-         }}><Download size={15}/>{imageBusy?'Preparando imagen…':'Descargar imagen para el cliente'}</Button>}
-      </div>
-       {!internal&&<p className="field-hint mt-4">La descarga contiene solo información del cliente y precios. No registra envío ni aprobación.</p>}
-       {approval&&can('expenses.write')&&quote.id===latest?.id&&quote.status==='Borrador'&&job?.status!=='Entregado'&&<form className="operation-form mt-5" onSubmit={event=>{event.preventDefault();const f=new FormData(event.currentTarget);const payload={estimateId:quote.id,approverName:String(f.get('name')),evidence:String(f.get('evidence'))};
-        void execute('approve',payload,key=>estimateCommand('approve',payload,key)).then(saved=>{if(saved)setApproval(false);});
-      }}><label className="form-field"><span>Persona que aprueba</span><input name="name" required/></label><label className="form-field"><span>Confirmación del cliente</span><textarea name="evidence" required placeholder="Acuerdo por escrito, mensaje o autorización"/></label><Button type="submit" disabled={busy}>Confirmar aprobación</Button></form>}
-      <Disclosure label="Versiones y costos internos" hint="Interno · no se muestra al cliente"><div className="operation-form mt-4"><label className="form-field"><span>Versión</span><select aria-label="Versión del presupuesto" value={selected} onChange={e=>{setSelected(e.target.value);setApproval(false);}}>
+          return stored?.base64??null;}}/>}
+      <Disclosure label="Versiones y costos internos" hint="Interno · no se muestra al cliente"><div className="operation-form mt-4"><label className="form-field"><span>Versión</span><select aria-label="Versión del presupuesto" value={selected} onChange={e=>setSelected(e.target.value)}>
         {quotes.filter(q=>q.order_id===quote.order_id).sort((a,b)=>b.revision-a.revision).map(q=><option key={q.id} value={q.id}>{folio('PRE',q.folio_number)} · Versión {q.revision} · {q.status}</option>)}</select></label>
         <p className="text-sm">{clarityLabels.internalCost}: {quote.snapshot.costComplete===false?clarityLabels.missingCost:money(quote.snapshot.cost)}</p></div></Disclosure>
        {caseFile&&<section className="budget-operation-money"><h3>Seguimiento de este trabajo</h3><dl className="operation-amounts">
@@ -241,7 +236,7 @@ function BudgetWorkspace(){
           <Link href={orderHref(quote.order_id)+'&seccion='+encodeURIComponent('Costos')}>Registrar costos en el folio del trabajo →</Link></div></section>}
       <div className="budget-related"><Link className="text-link" href={orderHref(quote.order_id)}>Abrir expediente del trabajo →</Link><span>{job?.status==='Presupuesto'?'Recepción física pendiente':job?.status}</span></div>
     </section></>}
-    {(error||loadError||imageError)&&<p role="alert" className="form-error mt-4">{error||loadError||imageError}</p>}
+    {(error||loadError)&&<p role="alert" className="form-error mt-4">{error||loadError}</p>}
   </>;
 }
 
@@ -260,6 +255,17 @@ export function BudgetEditor({orderId,seed,seedVersion,versions=[],caseFile,onCh
   const [discount,setDiscount]=useState(seed.discount);
   const [reason,setReason]=useState('');
   const [editorSection,setEditorSection]=useState<'costs'|'pricing'>(seed.section);
+  // Moving on to the client price happens at the bottom of a long form: the view jumps
+  // back to the top of the budget and focuses the pricing step, honoring reduced motion.
+  const tabsRef=useRef<HTMLElement>(null);const pricingTabRef=useRef<HTMLButtonElement>(null);
+  const [pricingJump,setPricingJump]=useState(0);
+  function goToPricing(){setEditorSection('pricing');setPricingJump(value=>value+1);}
+  useEffect(()=>{
+    if(!pricingJump)return;
+    const reduced=typeof window!=='undefined'&&window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    tabsRef.current?.scrollIntoView({behavior:reduced?'auto':'smooth',block:'start'});
+    pricingTabRef.current?.focus({preventScroll:true});
+  },[pricingJump]);
   const [customerId,setCustomerId]=useState(seed.customerId??job?.customerId??'');
   const [vehicleId,setVehicleId]=useState(seed.vehicleId??job?.vehicleId??'');
   const [service,setService]=useState(seed.service??job?.service??'');
@@ -308,9 +314,9 @@ export function BudgetEditor({orderId,seed,seedVersion,versions=[],caseFile,onCh
     setVehicleId(id);
   }
   return <>
-    <nav className={styles.contextTabs} aria-label="Costos previstos y presupuesto">
+    <nav ref={tabsRef} className={styles.contextTabs} aria-label="Costos previstos y presupuesto">
       <button type="button" aria-pressed={editorSection==='costs'} onClick={()=>setEditorSection('costs')}>1. Costos previstos · internos</button>
-      {!internal&&<button type="button" aria-pressed={editorSection==='pricing'} onClick={()=>setEditorSection('pricing')}>2. Precio del presupuesto · cliente</button>}
+      {!internal&&<button ref={pricingTabRef} type="button" aria-pressed={editorSection==='pricing'} onClick={()=>setEditorSection('pricing')}>2. Precio del presupuesto · cliente</button>}
     </nav>
     <aside className={styles.costContext} aria-label="Contexto de costos previstos">
       <p><strong>{clarityLabels.internalCost}: {totals.costComplete?money(totals.cost):clarityLabels.missingCost}</strong></p>
@@ -347,8 +353,7 @@ export function BudgetEditor({orderId,seed,seedVersion,versions=[],caseFile,onCh
       {needsExistingScope&&<div className="inline-note"><p>Cargue la última versión antes de continuar para conservar sus partidas.</p>
         <Button type="button" variant="outline" className="mt-3" onClick={()=>latest&&continueLatest(latest)}>Continuar presupuesto existente</Button></div>}
        {caseFile&&existing&&!mismatched&&<BudgetCostOrigins file={caseFile} orderId={existing.id} selected={lines.flatMap(l=>l.sourceCostId?[l.sourceCostId]:[])} onAdd={cost=>{
-        const added:BudgetLine={description:cost.description,kind:'Indirecto',quantity:String(cost.quantity),unitPrice:'',unitCost:String(cost.unit_cost),sourceCostId:cost.id,sourceCostVersion:cost.version};
-        setLines(current=>current.length===1&&!current[0].description&&!current[0].unitPrice?[added]:[...current,added]);
+        setLines(current=>incorporateCost(current,cost,caseFile.allocations??[]));
       }}/>}
        <div className="budget-line-list" aria-label="Partidas del presupuesto">{lines.map((line,index)=><div className={`budget-line ${internal?styles.internalLine:''}`} key={index}>
          <label className="form-field budget-line-description"><span>Descripción {index+1} *</span><input aria-label={`Descripción ${index+1}`} required value={line.description} onChange={e=>change(index,'description',e.target.value)} placeholder="Repuesto, material o trabajo"/>
@@ -376,8 +381,8 @@ export function BudgetEditor({orderId,seed,seedVersion,versions=[],caseFile,onCh
        <label className="form-field"><span>Observaciones{latest?' / motivo del cambio *':''}</span><textarea value={reason} onChange={e=>setReason(e.target.value)} required={!!latest} placeholder="Alcance del trabajo, condiciones o motivo de esta versión"/></label>
        <p className="field-hint">{ADDITIONAL_REASON_HINT}</p>
         <div className="budget-actions">{onClosed&&<Button type="button" variant="outline" onClick={onClosed}>Cancelar</Button>}
-          {!internal&&editorSection==='costs'?<Button type="button" onClick={()=>setEditorSection('pricing')}>Definir precio al cliente →</Button>:
-            <Button type="submit" disabled={busy||!can('expenses.write')||!!mismatched||needsExistingScope||!vehicleId||(!internal&&(!customerId||!totals.priceComplete))}>{busy?'Guardando…':'Guardar presupuesto'}</Button>}</div>
+          {!internal&&editorSection==='costs'?<Button key="to-pricing" type="button" onClick={goToPricing}>Definir precio al cliente →</Button>:
+            <Button key="save-budget" type="submit" disabled={busy||!can('expenses.write')||!!mismatched||needsExistingScope||!vehicleId||(!internal&&(!customerId||!totals.priceComplete))}>{busy?'Guardando…':'Guardar presupuesto'}</Button>}</div>
     </fieldset></form>
     {loadError&&<p role="alert" className="form-error mt-4">{loadError}</p>}
     {error&&<p role="alert" className="form-error mt-4">{error}</p>}

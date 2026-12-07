@@ -9,11 +9,12 @@ import {folio} from '@/controladores/folios';
 import {estimateCommand} from '@/lib/supabase/estimates';
 import {clarityLabels} from '@/controladores/budget-clarity';
 import {additionalLineIndexes,budgetAdditionalItems,budgetDraftTotals,type DraftKindTotals} from '@/controladores/budget-draft';
-import {useState} from 'react';
 import type {CaseFile,CaseOrder} from '@/lib/supabase/cases';
 import {AdaptiveTable} from './adaptive-table';
 import styles from './case-quotes.module.css';
 import {Disclosure} from '@/components/organisms/disclosure';
+import {QuoteDecision} from './quote-decision';
+import {QuoteExport} from './quote-export';
 
 // Plain labels for the money split. A kind that is zero prints no row at all.
 const kindRows=(kinds:DraftKindTotals)=>[
@@ -28,7 +29,6 @@ const snapshotLine=(line:{description:string;quantity:number;unitPrice:number;un
 
 export function CaseQuotes({file,job,onChange}:{file:CaseFile;job:CaseOrder;onChange:()=>Promise<void>}){
    const {can}=useBusiness();const {busy,error,execute}=useCaseAction(onChange);
-   const [imageBusy,setImageBusy]=useState(false);const [imageError,setImageError]=useState('');
   const quotes=(file.quotes??[]).filter(q=>q.order_id===job.id).sort((a,b)=>b.revision-a.revision);
   const latest=quotes[0];
   // The approved scope is the only chargeable amount. The issuance itself is a
@@ -48,12 +48,19 @@ export function CaseQuotes({file,job,onChange}:{file:CaseFile;job:CaseOrder;onCh
     budgetDraftTotals(quote.snapshot.lines.map(line=>({kind:line.kind,quantity:String(line.quantity),
       unitPrice:String(line.unitPrice),unitCost:line.unitCost===null?'':String(line.unitCost)})),String(quote.snapshot.discount));
    if(!file.financialAccess||!can('expenses.read'))return <p className="inline-note">Información financiera restringida.</p>;
+   // The pending decision is the gate of this stage: it leads the section, above the versions.
+   const deciding=can('expenses.write')&&!!latest&&latest.status==='Borrador'&&job.status!=='Entregado';
    return <section className="workshop-quotes" aria-label={`Presupuestos de ${folio('OT',job.id)}`}>
-    <div className="quote-list-tools"><div><h2 className="font-semibold">Presupuestos del trabajo</h2><p className="field-hint mt-2">Cada versión contiene el alcance completo. Las versiones anteriores no se suman al total.</p></div>
-       <Button variant="outline" asChild><Link href={latest?`/presupuestos/?id=${latest.id}`:`/presupuestos/?trabajo=${encodeURIComponent(job.id)}`}>{latest?'Ver costos previstos y editar presupuesto':'Estimar costos y preparar presupuesto'}</Link></Button>
-       {latest&&!job.internal_job&&<Button variant="outline" asChild><Link href={`/presupuestos/?id=${latest.id}&adicional=1`}>Agregar adicional al cliente</Link></Button>}</div>
-    {quotes.map(quote=>{const added=addedIndexes(quote);const totals=totalsFor(quote);return <Disclosure key={quote.id} className="panel p-5 mt-5" defaultOpen={quote.id===latest?.id}
-      label={<><span className="folio-link">{folio('PRE',quote.folio_number)}</span> · Versión {quote.revision} · {quote.status} · {job.internal_job?(quote.snapshot.costComplete===false?clarityLabels.missingCost:money(quote.snapshot.cost)):money(quote.snapshot.total)}</>}>
+    {deciding&&<QuoteDecision estimateId={latest.id} busy={busy} error={error}
+      versionLabel={`${folio('PRE',latest.folio_number)} · Versión ${latest.revision}`}
+      amountLabel={job.internal_job?(latest.snapshot.costComplete===false?clarityLabels.missingCost:money(latest.snapshot.cost)):money(latest.snapshot.total)}
+      onDecide={(command,payload)=>execute(command,{...payload},key=>estimateCommand(command,{...payload},key))}/>}
+    <div className={styles.toolbar}><h2 className={styles.heading}>Versiones del presupuesto</h2>
+       <div className={styles.toolbarActions}><Button variant="outline" size="sm" asChild><Link href={latest?`/presupuestos/?id=${latest.id}`:`/presupuestos/?trabajo=${encodeURIComponent(job.id)}`}>{latest?'Abrir en Presupuestos':'Estimar costos y preparar presupuesto'}</Link></Button>
+       {latest&&!job.internal_job&&<Button variant="outline" size="sm" asChild><Link href={`/presupuestos/?id=${latest.id}&adicional=1`}>Agregar adicional al cliente</Link></Button>}</div></div>
+    {quotes.map(quote=>{const added=addedIndexes(quote);const totals=totalsFor(quote);return <Disclosure key={quote.id} className={styles.version} defaultOpen={quote.id===latest?.id}
+      label={<><span className="folio-link">{folio('PRE',quote.folio_number)}</span> · Versión {quote.revision} · {job.internal_job?(quote.snapshot.costComplete===false?clarityLabels.missingCost:money(quote.snapshot.cost)):money(quote.snapshot.total)}</>}
+      hint={<Badge tone={quote.status==='Aprobado'?'green':quote.status==='Rechazado'?'red':quote.id===latest?.id?'amber':'gray'}>{quote.status!=='Borrador'?quote.status:quote.id===latest?.id?'Pendiente de decisión':'Reemplazada sin decidir'}</Badge>}>
       <div className="table-scroll mt-4"><AdaptiveTable><thead><tr><th>Partida</th><th>Cantidad</th><th>{job.internal_job?'Costo interno':'Precio'}</th><th>{clarityLabels.internalCost} (interno)</th><th>Costo real asignado (interno)</th></tr></thead>
         <tbody>{quote.snapshot.lines.map((line,index)=><tr key={index}><td>{line.description}{added.has(index)&&<> <Badge tone="amber">Adicional</Badge></>}</td><td>{line.quantity}</td>
           <td>{job.internal_job?(line.cost===null?clarityLabels.missingCost:money(line.cost)):money(line.price)}</td><td>{line.cost===null?clarityLabels.missingCost:money(line.cost)}</td>
@@ -63,23 +70,8 @@ export function CaseQuotes({file,job,onChange}:{file:CaseFile;job:CaseOrder;onCh
          <div><span>Descuento</span><strong>{money(quote.snapshot.discount)}</strong></div></>}
          {job.internal_job&&kindRows(totals.costByKind).map(row=><div key={row.label} className={styles.kindRow}><span>{row.label}</span><strong>{money(row.amount)}</strong></div>)}
          <div className="grand-total"><span>{job.internal_job?clarityLabels.internalCost:'Total'}</span><strong>{job.internal_job?(quote.snapshot.costComplete===false?clarityLabels.missingCost:money(quote.snapshot.cost)):money(quote.snapshot.total)}</strong></div></div>
-       <p className="mt-4 text-sm">{quote.reason}</p>
-       {!job.internal_job&&<div className="mt-4"><Button variant="outline" disabled={imageBusy} onClick={()=>{
-         setImageBusy(true);setImageError('');
-         void Promise.all([import('@/lib/documents/pdf'),import('@/lib/documents/quote-image')]).then(async([pdf,image])=>{
-           await image.downloadQuoteImages(pdf.quoteDocumentContent(quote),`${folio('PRE',quote.folio_number)}-V${quote.revision}`);
-         }).catch(error=>setImageError(error.message)).finally(()=>setImageBusy(false));
-       }}>{imageBusy?'Preparando imagen…':'Descargar imagen para el cliente'}</Button>
-         <p className="field-hint mt-2">La imagen para el cliente incluye solo información del cliente y precios de esta versión; no incluye costos internos ni margen. La descarga no registra envío ni aprobación.</p>
-       </div>}
-      {can('expenses.write')&&quote.id===latest?.id&&quote.status==='Borrador'&&job.status!=='Entregado'&&<Disclosure className="mt-5" label="Registrar aprobación o rechazo"><form className="operation-form" onSubmit={event=>{
-        event.preventDefault();const f=new FormData(event.currentTarget);const command=String(f.get('decision')) as 'approve'|'reject';
-        const payload={estimateId:quote.id,approverName:String(f.get('approverName')),evidence:String(f.get('evidence'))};
-        void execute(command,payload,key=>estimateCommand(command,payload,key));
-      }}><label className="form-field"><span>{clarityLabels.approver}</span><input name="approverName" required/></label>
-        <label className="form-field"><span>{clarityLabels.evidence}</span><textarea name="evidence" required/></label>
-        <label className="form-field"><span>Decisión del presupuesto</span><select aria-label="Decisión del presupuesto" name="decision"><option value="approve">Aprobar alcance</option><option value="reject">Rechazar alcance</option></select></label>
-        <Button type="submit" disabled={busy}>Guardar decisión</Button></form></Disclosure>}
+       {quote.reason&&<p className={styles.reason}>{quote.reason}</p>}
+       {!job.internal_job&&<QuoteExport quote={quote} baseName={`${folio('PRE',quote.folio_number)}-V${quote.revision}`}/>}
     </Disclosure>;})}{!quotes.length&&<p className="module-empty">Todavía no hay un presupuesto para este trabajo.</p>}
      {!job.internal_job&&(additional.lines.length>0||additional.outside.length>0)&&<section className={styles.additionalBlock} aria-label="Adicionales del trabajo">
        <h3>Adicionales</h3>
@@ -88,9 +80,9 @@ export function CaseQuotes({file,job,onChange}:{file:CaseFile;job:CaseOrder;onCh
          <li key={item.quoteId+'-'+index}><span>{item.description}</span><span className={styles.additionalAmount}>{money(item.amount)}</span>
            <small>Versión {item.revision} · {revisionState(item.status)}</small></li>)}</ul>}
        {additional.outside.map(cost=><p key={cost.costId} className={styles.outsideAdditional}>
-         <strong>Adicional autorizado fuera del presupuesto:</strong> {cost.description} · {money(cost.amount)}.
-         <span>No está incluido en el alcance aprobado; requiere una versión aprobada antes de cobrarse.</span></p>)}
+         <strong>Adicional autorizado fuera del presupuesto:</strong> {cost.description} · costo interno {money(cost.amount)}.
+         <span>Aún sin precio al cliente: defínalo en Cobros, en «Adicionales al cliente». El costo no se cobra por sí solo.</span></p>)}
      </section>}
-     {(error||imageError)&&<p role="alert" className="form-error mt-4">{error||imageError}</p>}
+     {error&&!deciding&&<p role="alert" className="form-error mt-4">{error}</p>}
   </section>;
 }
