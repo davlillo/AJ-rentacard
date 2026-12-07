@@ -37,7 +37,7 @@ export function VehiculosScreen(){
           {value==='Todos'?fleet.length:fleet.filter(v=>states.get(v.id)===value).length}</span></button>)}
     </div><div className={`search-field ${styles.search}`}><CarFront size={16}/><input aria-label="Buscar vehículo"
       placeholder="Buscar placa, modelo o línea..." value={query} onChange={e=>setQuery(e.target.value)}/></div>
-      <Button className={styles.add} disabled={!can('vehicles.write')} onClick={()=>open('vehiculo')}><Plus size={16}/>Agregar vehículo</Button></div>
+      <Button className={styles.add} disabled={!can('vehicles.write')} onClick={()=>open('vehiculo','fleet')}><Plus size={16}/>Agregar vehículo</Button></div>
     <div className="vehicle-grid">{page.items.map(v=><article className={`vehicle-card ${styles.card}`} key={v.id}>
       {source==='supabase'?<VehicleImage vehicleId={v.id} plate={v.plate} fileId={v.primaryPhotoId} editable/>:
         <div className="vehicle-image"><VehicleArt color={v.color} category={v.category} model={`${v.brand} ${v.model}`}/></div>}
