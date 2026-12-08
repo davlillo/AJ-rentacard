@@ -71,7 +71,7 @@ def main() -> None:
             state["costBclassified"] = True
             STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
         note("=== ESTADO COSTOS ===")
-        note(page.inner_text("main")[page.inner_text("main").find("Costos registrados"):][:1800])
+        note(page.inner_text("main")[page.inner_text("main").find("Gastos del trabajo"):][:1800])
         (OUT / "flow1-disposition.txt").write_text("\n".join(STEPS), encoding="utf-8")
         note("ERRORS: " + str(errors))
         context.close()
