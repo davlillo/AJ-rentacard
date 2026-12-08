@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {clientExtraQuotePayload,clientExtraStateLabels,workshopClientExtras}
+import {clientExtraQuotePayload,clientExtraStateLabels,isParentVersionConflict,parentConflictRecovery,workshopClientExtras}
   from '../src/controladores/workshop-extras';
 import type {CaseFile} from '../src/lib/supabase/cases';
 
@@ -32,6 +32,33 @@ const v1={id:'v1',order_id:'OT-10',revision:1,parent_id:null,status:'Aprobado',r
 const v2Draft={id:'v2',order_id:'OT-10',revision:2,parent_id:'v1',status:'Borrador',reason:'Extra',
   snapshot:snapshot([baseLine,extraLine(25)],0,125)};
 const v2Approved={...v2Draft,status:'Aprobado'};
+
+test('recognizes only the parent version conflict message or code',()=>{
+  assert.equal(isParentVersionConflict('Existe una versión más reciente. Actualice el pliego.'),true);
+  assert.equal(isParentVersionConflict('PARENT_VERSION_CONFLICT'),true);
+  assert.equal(isParentVersionConflict('El registro cambió. Actualice antes de guardar.'),false);
+});
+
+test('refresh after a conflict changes the parent in the next user attempt',async()=>{
+  const v2={...v1,id:'v2',revision:2,parent_id:'v1'};
+  let current=file([v1]);let refreshes=0;
+  const payload=()=>clientExtraQuotePayload(current,'OT-10',{costId:'C-10',clientUnitPrice:'25'});
+  const first=payload();
+  const error='Existe una versión más reciente. Actualice el pliego.';
+  if(parentConflictRecovery(error,false)==='automatic'){refreshes++;current=file([v1,v2]);}
+  const second=payload();
+  assert.equal(refreshes,1);
+  assert.equal(first.parentId,'v1');
+  assert.equal(second.parentId,'v2');
+  assert.notDeepEqual(first,second);
+  assert.equal(parentConflictRecovery(error,true),'manual');
+  assert.equal(parentConflictRecovery('Otro error',false),'none');
+});
+
+test('after refreshing an already created extra, the next payload is rejected',()=>{
+  assert.throws(()=>clientExtraQuotePayload(file([v1,v2Draft]),'OT-10',
+    {costId:'C-10',clientUnitPrice:'25'}),/ya tiene precio al cliente en la revisión 2/i);
+});
 
 test('The supplier cost enters as "sin precio" and never becomes collectible by itself',()=>{
   const [extra]=workshopClientExtras(file([v1]),'OT-10');

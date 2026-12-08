@@ -23,6 +23,14 @@ export const clientExtraStateLabels:Record<ClientExtraState,string>={
 
 export const clientExtraAvailableKinds:ClientExtraKind[]=['Material','Trabajo','Tercero','Indirecto'];
 
+export function isParentVersionConflict(message:string):boolean{
+  return message.includes('PARENT_VERSION_CONFLICT')||message.includes('Existe una versión más reciente. Actualice el pliego.');
+}
+
+export function parentConflictRecovery(message:string,alreadyRefreshed:boolean):'automatic'|'manual'|'none'{
+  return isParentVersionConflict(message)?(alreadyRefreshed?'manual':'automatic'):'none';
+}
+
 type QuoteLike=NonNullable<CaseFile['quotes']>[number];
 type CostLike=NonNullable<CaseFile['costs']>[number];
 type LineLike=QuoteLike['snapshot']['lines'][number];
@@ -168,5 +176,5 @@ export function clientExtraQuotePayload(file:CaseFile,orderId:string,input:Clien
   if(discountCents<0)throw new Error('Esta versión no se puede copiar sin cambiar el importe acordado. Cree la revisión desde el editor del presupuesto.');
   if(discountCents>=copiedCents+unitPriceCents)
     throw new Error('El descuento de la versión no deja un importe positivo para el adicional.');
-  return{orderId,reason,lines:[...copied,line],discount:money(discountCents/100)};
+  return{orderId,parentId:latest?.id??null,reason,lines:[...copied,line],discount:money(discountCents/100)};
 }
