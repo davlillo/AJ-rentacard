@@ -47,3 +47,39 @@
 .chat button:focus-visible, .chat a:focus-visible { outline: 2px solid #426d9b; outline-offset: 2px; }
 .srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 @media (max-width: 700px) { .conversation { padding: 18px 16px; } .message { max-width: 100%; } .composer { padding: 10px 12px; } .header h1 { font-size: 20px; } }
+/* The conversation owns the available workspace height. */
+:global(.page-content):has(.chat) { padding-bottom: 0; }
+:global(.app-main):has(.chat) > :global(.app-footer) { display: none; }
+.chat { display: flex; flex-direction: column; height: calc(100dvh - 112px); min-height: 0; max-width: none; border: 1px solid var(--border); border-radius: 14px 14px 0 0; background: white; box-shadow: 0 4px 16px #243a5510; overflow: hidden; }
+.header { flex: none; min-height: 70px; justify-content: space-between; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--border); }
+.header h1 { font-size: 18px; }
+.header p { font-size: 12px; }
+.header button { flex: none; padding: 8px 14px; border: 1px solid var(--border); border-radius: 9px; background: white; color: #344d6a; font-size: 12px; font-weight: 700; }
+.workspace, .main { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; border: 0; border-radius: 0; overflow: hidden; }
+.conversation { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 24px; }
+.welcome { width: 100%; max-width: 720px; margin: auto; }
+.welcome h2 { margin: 0 0 18px; color: #293c55; font-size: 20px; font-weight: 750; }
+.examples { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; max-width: none; }
+.examples button { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: #fff; color: #344d6a; text-align: left; transition: background 150ms, border-color 150ms; }
+.examples button:hover { background: #f4f7fb; border-color: #b9cadd; text-decoration: none; }
+.examples button > svg:first-child { flex: none; color: #6b829a; }
+.examples button > span { flex: 1; min-width: 0; line-height: 1.4; }
+.examples button > svg:last-child { flex: none; opacity: 0; transition: opacity 150ms; }
+.examples button:hover > svg:last-child, .examples button:focus-visible > svg:last-child { opacity: 1; }
+.messages { width: 100%; max-width: 900px; margin: 0 auto; }
+.bubble { border-radius: 12px; background: white; }
+.sources ul { padding: 0; list-style: none; }
+.sources a { text-decoration: none; }
+.sources a:hover { text-decoration: underline; }
+.contextLinks { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.contextLinks a { padding: 5px 9px; border: 1px solid var(--border); border-radius: 8px; background: #f6f8fb; }
+.status { padding-left: 40px; }
+.dots { display: inline-block; width: 1.4em; overflow: hidden; vertical-align: bottom; animation: dots 1.2s steps(4,end) infinite; }
+@keyframes dots { from { width: 0; } to { width: 1.4em; } }
+.notice button { color: #355f8e; text-decoration: underline; font-weight: 700; }
+.composer { position: static; flex: none; padding: 12px 20px 16px; }
+.chips button { border-radius: 9px; transition: background 150ms, border-color 150ms; }
+.form { border-radius: 12px; }
+.form textarea { height: 36px; max-height: 78px; line-height: 20px; resize: none; overflow-y: auto; }
+@media (max-width: 700px) { .chat { height: calc(100dvh - 89px); } .header { min-height: 68px; padding: 12px 16px; } .header h1 { font-size: 18px; } .conversation { padding: 18px 16px; } .examples { grid-template-columns: minmax(0,1fr); gap: 8px; } .examples button { min-height: 55px; padding: 10px 12px; } .composer { padding: 10px 12px max(12px,env(safe-area-inset-bottom)); } }
+@media (prefers-reduced-motion: reduce) { .dots { animation: none; } .examples button, .examples button > svg:last-child, .chips button { transition: none; } }
