@@ -167,9 +167,9 @@ export function WorkshopCaseScreen({file,job,onChange:onReload,receptionSlot,fil
           {/* One closing line for each kind of job: the internal one says where its costs are
               reviewed, the customer one how the collection stands. Both end in the same link. */}
           <p>{job.internal_job
-            ?'Los costos del taller y sus pagos al proveedor se revisan en la etapa «Costos reales». '
+            ?'Los costos del taller y sus pagos al proveedor se revisan en la etapa «Trabajo». '
             :`${amounts.deliveredWithBalance?'Entregado con saldo pendiente':workshopCollectionState(amounts.collectionState)}. `}
-            <button type="button" className="text-link" onClick={()=>select('collections')}>{job.internal_job?'Ver costos del trabajo →':'Ver cobros y costos del trabajo →'}</button></p>
+            <button type="button" className="text-link" onClick={()=>select(job.internal_job?'work':'collections')}>{job.internal_job?'Ver costos del trabajo →':'Ver cobros del trabajo →'}</button></p>
         </section>}
         {!financial&&<p className="inline-note mt-5">Información financiera restringida.</p>}
       </section>}
@@ -199,11 +199,11 @@ export function WorkshopCaseScreen({file,job,onChange:onReload,receptionSlot,fil
         <WorkCompletion job={job} onChange={onChange}/>
         <h2 className={styles.sectionTitle}>Tareas</h2>
         {can('tasks.read')?<TaskBoard orderId={job.id}/>:<p className="field-hint">La consulta de tareas requiere autorización.</p>}
+        {financial&&<div className="mt-5"><WorkshopCosts orderId={job.id} file={file} onChange={onChange}/></div>}
       </section>}
       {section==='collections'&&financial&&<section className="panel p-5" aria-label={job.internal_job?'Costos reales del trabajo':'Cobros de este trabajo'}>
         <h2 className={styles.sectionTitle}>{job.internal_job?'Costos reales del trabajo':'Cobros de este trabajo'}</h2>
-        {job.internal_job?<><p className="inline-note mb-4">{workshopMoneyLabels.internalNote}</p>
-          <WorkshopCosts orderId={job.id} file={file} onChange={onChange}/></>
+        {job.internal_job?<p className="inline-note mb-4">{workshopMoneyLabels.internalNote}</p>
           :<WorkshopCollections file={file} job={job} onChange={onChange} onDecide={()=>select('approval')}/>}
       </section>}
       {section==='delivery'&&<section className="panel p-5"><h2 className={styles.sectionTitle}>Entrega del vehículo</h2>

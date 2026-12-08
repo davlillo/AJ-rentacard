@@ -1,5 +1,5 @@
 'use client';
-import {Fragment,useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {Button} from '@/components/ui/button';
 import {money} from '@/controladores/finanzas';
@@ -24,6 +24,8 @@ import {ExpenseInbox} from './linked-expense';
 import {CaseCostAllocations} from './case-cost-allocations';
 import {type CaseFile} from '@/lib/supabase/cases';
 import {workshopClientExtras} from '@/controladores/workshop-extras';
+// Single source of truth for the three-state badge: presupuesto / adicional / adicional aprobado.
+import {costDivision} from '@/controladores/workshop-cost-classification';
 import styles from './workshop-costs.module.css';
 import {Disclosure} from '@/components/organisms/disclosure';
 
@@ -85,7 +87,7 @@ export function WorkshopCosts({orderId,file,onChange,onReviewQuotes,actionVarian
       if(returning)await onChange?.();
       const next=await reload();
       if(returning&&access.current.financial){
-        setNotice('Consulta actualizada. Seleccione el costo vinculado para desglosarlo; si el gasto quedó por asociar, use Vincular gasto existente.');
+        setNotice('Gastos actualizados.');
         setEntryOpen(false);
         const fresh=next.filter(cost=>!(file?.costs??[]).some(previous=>previous.id===cost.id));
         if(fresh.length===1){setSelected(fresh[0].id);setMobileDetail(true);}
@@ -112,7 +114,7 @@ export function WorkshopCosts({orderId,file,onChange,onReviewQuotes,actionVarian
     attempts.current.delete(body);
     if(!mayWrite()){sending.current=false;setBusy(false);return true;}
     setCosts(previous=>reconcileCosts(previous,[saved],orderId));setSelected(saved.id);setMobileDetail(true);
-    setNotice('Relación con el presupuesto guardada. No cambia el precio del cliente.');
+    setNotice('Clasificación guardada: no cambia el precio del cliente.');
     await changed().catch(()=>{if(mayWrite())setError('La relación ya se guardó. No vuelva a registrarla; actualice la consulta para ver el resultado.');});
     sending.current=false;setBusy(false);
     return true;
@@ -161,21 +163,21 @@ export function WorkshopCosts({orderId,file,onChange,onReviewQuotes,actionVarian
       // pending amount and retry only the failing part with the same identity.
       setError(outcome.error);
       setPending({stage:'payment',costId:outcome.costId,amount:outcome.amount,pending:outcome.pending,remaining:outcome.remaining});
-      setNotice('El costo quedó guardado y el pago al proveedor no se confirmó. No vuelva a registrar el costo.');
+      setNotice('Costo guardado, pago al proveedor sin confirmar. No lo registre otra vez.');
       await changed().catch(()=>{});
       return;
     }
     if(outcome.state==='classification-pending'){
       setError(outcome.error);
       setPending({stage:'classification',costId:outcome.costId,amount:outcome.amount,pending:outcome.pending,remaining:outcome.remaining});
-      setNotice('El costo quedó guardado, pero la relación con el presupuesto no se confirmó. Reintente solo ese paso.');
+      setNotice('Costo guardado, clasificación sin confirmar. Reintente solo ese paso.');
       await changed().catch(()=>{});
       return;
     }
     if(outcome.state==='revision-pending'){
       setError(outcome.error);
       setPending({stage:'revision',costId:outcome.costId,amount:outcome.amount,pending:outcome.pending,remaining:outcome.remaining});
-      setNotice('El costo quedó guardado, pero el adicional NO se agregó al presupuesto. Reintente solo ese paso.');
+      setNotice('Costo guardado, adicional sin agregar al presupuesto. Reintente solo ese paso.');
       await changed().catch(()=>{});
       return;
     }
@@ -210,7 +212,7 @@ export function WorkshopCosts({orderId,file,onChange,onReviewQuotes,actionVarian
       const saved=await payDirectPurchase(costId,payload,key);attempts.current.delete(body);
       if(!mayWrite())return;
       setPayments(previous=>[...previous.filter(payment=>payment.id!==saved.id),saved]);
-      form.reset();setNotice('Pago al proveedor confirmado. El costo adquirido y el precio del cliente no cambian.');
+      form.reset();setNotice('Pago al proveedor confirmado.');
       await changed().catch(()=>{if(mayWrite())setError('Pago confirmado. Actualice la consulta antes de registrar otro pago.');});
       await refresh().catch(()=>toast('Pago confirmado. Actualice el diario para ver el movimiento.'));
     }catch(error){if(mayWrite())setError((error as Error).message);}
@@ -239,8 +241,8 @@ export function WorkshopCosts({orderId,file,onChange,onReviewQuotes,actionVarian
   const currentQuotes=approvedQuotes;
   const visibleClassifications=classificationOptions(!!internal);
   const needsScope=needsApprovedScope(classification);
-  return <section className={styles.workspace} aria-label={`Costos de ${orderId}`}>
-    <header className={styles.heading}><h3>Costos registrados</h3>
+  return <section className={styles.workspace} aria-label={`Gastos del trabajo ${orderId}`}>
+    <header className={styles.heading}><h3>Gastos del trabajo</h3>
       <Dialog open={entryOpen} onOpenChange={open=>{setEntryOpen(open);if(!open){setError('');setMode('');}}}>
         <DialogTrigger asChild><Button variant={actionVariant} disabled={!writable||busy}>Registrar costo</Button></DialogTrigger>
         <DialogContent className={`${styles.dialog} max-h-[calc(100dvh-1rem)] overflow-hidden p-0`} closeDisabled={busy}>
@@ -319,61 +321,81 @@ export function WorkshopCosts({orderId,file,onChange,onReviewQuotes,actionVarian
               if(!mayWrite())return;
               const fresh=next.filter(cost=>!before.has(cost.id));
               if(fresh.length===1){setSelected(fresh[0].id);setMobileDetail(true);}
-              setEntryOpen(false);setMode('');setNotice('Vínculo guardado. Seleccione el costo para desglosar solo el importe de este trabajo.');
+              setEntryOpen(false);setMode('');setNotice('Gasto vinculado.');
             }}/></>}
           {error&&<p role="alert" className="form-error">{error}</p>}
           </div>
         </DialogContent>
       </Dialog></header>
-    {afterDelivery&&<p className="inline-note">Orden entregada: solo gerencia puede registrar ajustes con motivo. El acta original no cambia.</p>}
+    {afterDelivery&&<p className="inline-note" title="Solo gerencia registra ajustes posteriores, siempre con motivo. El acta original no cambia.">Orden entregada: los ajustes los registra gerencia.</p>}
     {notice&&<p role="status" className={styles.notice}>{notice}</p>}
     {error&&<p role="alert" className="form-error">{error}</p>}
-    {loadError&&<div role="alert" className="form-error">No se pudo actualizar la información financiera: {loadError}
-      <Button variant="outline" disabled={loading} onClick={()=>{void reload().catch(()=>{});}}>Reintentar consulta</Button></div>}
-    {loading?<p role="status">Consultando costos y pagos…</p>:<>
-      {!rows.length?<p className={styles.empty}>{loadError?'La consulta no está disponible. No se puede confirmar el total.':'Aún no hay costos registrados.'}</p>:
-        <div className="table-scroll"><table className={styles.table}>
-          <thead><tr><th>Concepto</th><th className={styles.num}>Costo interno</th>{!internal&&<th className={styles.num}>Precio extra al cliente</th>}<th>Estado</th><th><span className="sr-only">Acciones</span></th></tr></thead>
-          <tbody>{rows.map(cost=>{
-            const summary=supplierSummary(cost,payments);const direct=cost.kind==='Compra directa';
-            const expenseId=cost.expense_id??cost.linked_expense_id;
-            const extra=extras.get(cost.id);const open=active?.id===cost.id&&mobileDetail;
-            const owed=direct&&!loadError&&summary.pending!==null&&summary.pending>0;
-            return <Fragment key={cost.id}><tr className={cost.disposition==='Pendiente'?styles.pendingRow:undefined}>
-              <td data-label="Concepto"><strong>{cost.description}</strong><small>{cost.supplier||cost.kind} · {cost.occurred_at}</small></td>
-              <td data-label="Costo interno" className={styles.num}>{money(cost.amount)}</td>
-              {!internal&&<td data-label="Precio extra al cliente" className={styles.num}>{extra?.clientPrice!=null?money(extra.clientPrice):<span className={styles.muted}>—</span>}</td>}
-              <td data-label="Estado"><span className={styles.status} data-pending={cost.disposition==='Pendiente'||undefined}>{cost.disposition==='Pendiente'?'Pendiente de clasificar':cost.disposition==='Interno'?'A cargo del negocio':cost.disposition}</span>
-                {owed&&<small className={styles.owed}>Debe al proveedor {money(summary.pending!/100)}</small>}</td>
-              <td className={styles.rowActions}><Button size="sm" variant={cost.disposition==='Pendiente'?'default':'outline'} aria-expanded={open}
-                aria-controls={'cost-detail-'+cost.id} onClick={()=>{if(open){setMobileDetail(false);return;}selectCost(cost.id);}}>
-                {open?'Cerrar':cost.disposition==='Pendiente'&&writable?'Clasificar':'Detalle'}</Button></td>
-            </tr>
-            {open&&<tr className={styles.detailRow}><td colSpan={internal?4:5}>
-              <article id={'cost-detail-'+cost.id} aria-label={`Detalle de ${cost.description}`} className={styles.record}>
-                <h4 ref={detailRef} tabIndex={-1} className="sr-only">{cost.description}</h4>
-                <section className={styles.section}>
-                  {cost.disposition==='Pendiente'
-                    ?<p className={styles.pendingHead}><strong>Pendiente de clasificar</strong> · ¿Este costo está incluido en el presupuesto?</p>
-                    :<h5>¿Este costo está incluido en el presupuesto?</h5>}
-                  {cost.reason&&<p className={styles.reason}>{cost.reason}</p>}
-                  {writable&&<ClassificationForm cost={cost} quotes={currentQuotes} busy={busy||!!loadError} internal={!!internal}
-                    expanded={cost.disposition==='Pendiente'} onSubmit={submit}/>}
-                </section>
-                {direct&&<section className={styles.section}><h5>Pago al proveedor</h5>
-                  <p className={styles.paymentLine}>Pagado {loadError?'—':money(summary.paid/100)} · Pendiente {loadError||summary.pending===null?'—':money(summary.pending/100)}</p>
-                  {writable&&summary.pending!==null&&summary.pending>0&&<Disclosure label="Registrar pago al proveedor">
-                    <form className="operation-form" onSubmit={event=>{event.preventDefault();const form=event.currentTarget;const f=new FormData(form);
-                      void pay(cost.id,Object.fromEntries(['amount','date','method','account'].map(key=>[key,String(f.get(key)??'')])),form);
-                    }}><fieldset disabled={busy||!!loadError} className={styles.fields}>
-                      <label className="form-field"><span>Importe del pago (USD)</span><input name="amount" type="number" min="0.01" max={summary.pending/100} step="0.01" required/></label>
-                      <label className="form-field"><span>Fecha del pago</span><input name="date" type="date" min={cost.occurred_at} required defaultValue={new Intl.DateTimeFormat('en-CA',{timeZone:'America/El_Salvador'}).format(new Date())}/></label>
-                      <label className="form-field"><span>Medio del pago</span><select name="method"><option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option></select></label>
-                      <label className="form-field"><span>Cuenta del pago</span><input name="account" required/></label>
-                      <Button variant="outline" type="submit">Guardar pago sin duplicar costo</Button>
-                    </fieldset></form></Disclosure>}
-                </section>}
-                {/* Allocation, payments history and the original journal entry are advanced detail. */}
+    {loadError&&<div role="alert" className="form-error">No se pudieron consultar los gastos: {loadError}
+      <Button variant="outline" disabled={loading} onClick={()=>{void reload().catch(()=>{});}}>Reintentar</Button></div>}
+    {loading?<p role="status">Consultando gastos…</p>
+      :!rows.length?<div className={styles.empty}>
+        <p>{loadError?'Consulta no disponible: el total no se puede confirmar.':'Sin gastos en este trabajo.'}</p>
+        {!loadError&&<Button variant="outline" disabled={!writable||busy} onClick={()=>setEntryOpen(true)}>Registrar costo</Button>}
+      </div>
+      :<>
+        <ul className={styles.rows}>{rows.map(cost=>{
+          const summary=supplierSummary(cost,payments);const direct=cost.kind==='Compra directa';
+          const expenseId=cost.expense_id??cost.linked_expense_id;
+          const extra=extras.get(cost.id);const open=active?.id===cost.id&&mobileDetail;
+          const owed=direct&&!loadError&&summary.pending!==null&&summary.pending>0;
+          const unclassified=cost.disposition==='Pendiente';
+          // Neither 'Interno' nor 'Absorbido' is charged to the client, so the budget
+          // badge would read wrong for them: they state who pays instead.
+          const absorbed=cost.disposition==='Interno'||cost.disposition==='Absorbido';
+          // The badge is the controller's answer, never recomputed here.
+          const division=costDivision(cost,file?.allocations);
+          return <li key={cost.id} className={styles.row} data-pending={unclassified||undefined} data-open={open||undefined}>
+            <div className={styles.rowHead}>
+              <div className={styles.rowMain}>
+                <p className={styles.concept}>{cost.description}</p>
+                <p className={styles.meta}>{cost.supplier||cost.kind} · {cost.occurred_at}</p>
+                <p className={styles.tags}>
+                  {absorbed
+                    ?<span className={styles.status} data-state="internal" title="El negocio absorbe este gasto: no se cobra al cliente.">
+                      {cost.disposition==='Interno'?'A cargo del negocio':'Absorbido por el negocio'}</span>
+                    :<span className={styles.badge} data-division={division.division} title={division.hint}>{division.label}</span>}
+                  {unclassified&&<span className={styles.status} data-state="pending" title="Falta decidir su relación con el presupuesto.">Sin clasificar</span>}
+                  {!internal&&extra?.clientPrice!=null&&<span className={styles.status} data-state="client" title="Precio del adicional ya autorizado al cliente.">Cliente {money(extra.clientPrice)}</span>}
+                  {owed&&<span className={styles.status} data-state="owed" title="Saldo pendiente con el proveedor de esta compra.">Debe {money(summary.pending!/100)}</span>}
+                </p>
+              </div>
+              <div className={styles.rowSide}>
+                <b className={styles.amount} title="Costo interno del gasto">{money(cost.amount)}</b>
+                <Button size="sm" variant={unclassified?'default':'outline'} aria-expanded={open}
+                  aria-controls={'cost-detail-'+cost.id} onClick={()=>{if(open){setMobileDetail(false);return;}selectCost(cost.id);}}>
+                  {open?'Cerrar':unclassified&&writable?'Clasificar':'Detalle'}</Button>
+              </div>
+            </div>
+            {open&&<article id={'cost-detail-'+cost.id} aria-label={`Detalle de ${cost.description}`} className={styles.record}>
+              <h4 ref={detailRef} tabIndex={-1} className="sr-only">{cost.description}</h4>
+              <section className={styles.section}>
+                {unclassified
+                  ?<p className={styles.pendingHead}><strong>Pendiente de clasificar</strong> · ¿Este costo está incluido en el presupuesto?</p>
+                  :<h5>¿Este costo está incluido en el presupuesto?</h5>}
+                {cost.reason&&<p className={styles.reason}>{cost.reason}</p>}
+                {writable&&<ClassificationForm cost={cost} quotes={currentQuotes} busy={busy||!!loadError} internal={!!internal}
+                  expanded={cost.disposition==='Pendiente'} onSubmit={submit}/>}
+              </section>
+              {direct&&<section className={styles.section}><h5>Pago al proveedor</h5>
+                <p className={styles.paymentLine}>Pagado {loadError?'—':money(summary.paid/100)} · Pendiente {loadError||summary.pending===null?'—':money(summary.pending/100)}</p>
+                {writable&&summary.pending!==null&&summary.pending>0&&<Disclosure label="Registrar pago al proveedor">
+                  <form className="operation-form" onSubmit={event=>{event.preventDefault();const form=event.currentTarget;const f=new FormData(form);
+                    void pay(cost.id,Object.fromEntries(['amount','date','method','account'].map(key=>[key,String(f.get(key)??'')])),form);
+                  }}><fieldset disabled={busy||!!loadError} className={styles.fields}>
+                    <label className="form-field"><span>Importe del pago (USD)</span><input name="amount" type="number" min="0.01" max={summary.pending/100} step="0.01" required/></label>
+                    <label className="form-field"><span>Fecha del pago</span><input name="date" type="date" min={cost.occurred_at} required defaultValue={new Intl.DateTimeFormat('en-CA',{timeZone:'America/El_Salvador'}).format(new Date())}/></label>
+                    <label className="form-field"><span>Medio del pago</span><select name="method"><option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option></select></label>
+                    <label className="form-field"><span>Cuenta del pago</span><input name="account" required/></label>
+                    <Button variant="outline" type="submit">Guardar pago sin duplicar costo</Button>
+                  </fieldset></form></Disclosure>}
+              </section>}
+              {/* Allocation, payments history and the original journal entry are advanced detail. */}
+              <section className={styles.section}>
                 <Disclosure label="Desglose y movimientos" hint="Opcional · reparto del costo y origen en el diario">
                   {file&&!afterDelivery?<CaseCostAllocations file={file} cost={cost} onChange={changed}/>:
                     <><p className="field-hint">{afterDelivery?'El desglose se conserva como parte del trabajo entregado.':'Actualice el expediente para consultar y editar el desglose.'}</p>
@@ -384,11 +406,12 @@ export function WorkshopCosts({orderId,file,onChange,onReviewQuotes,actionVarian
                   {!direct&&<p className="field-hint">El pago corresponde al gasto original del diario.</p>}
                   <p className="field-hint">{cost.source_reference?`Referencia ${cost.source_reference} · `:''}Identificador {cost.id}</p>
                 </Disclosure>
-              </article></td></tr>}
-            </Fragment>;})}</tbody>
-          {!loadError&&<tfoot><tr><th scope="row">Total de costos</th><td className={styles.num}><strong>{money(rows.reduce((sum,cost)=>sum+Math.round(Number(cost.amount)*100),0)/100)}</strong></td><td colSpan={internal?2:3}/></tr></tfoot>}
-        </table></div>}
-    </>}
+              </section>
+            </article>}
+          </li>;})}</ul>
+        {!loadError&&<p className={styles.total}><span>Total de gastos</span>
+          <strong>{money(rows.reduce((sum,cost)=>sum+Math.round(Number(cost.amount)*100),0)/100)}</strong></p>}
+      </>}
   </section>;
 }
 

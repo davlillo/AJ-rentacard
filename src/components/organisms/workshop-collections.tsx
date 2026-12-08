@@ -13,7 +13,6 @@ import {workshopCollections,workshopReconciliationAlarm} from '@/controladores/w
 import {supplierCredit} from '@/controladores/workshop-cost-entry';
 import {workshopAmountText,workshopCollectionState,workshopMoneyLabels,workshopReceivableOverview} from '@/controladores/workshop-money-language';
 import {ReceiptForm} from './linked-receipt';
-import {WorkshopCosts} from './workshop-costs';
 import {Disclosure} from './disclosure';
 import {ClientExtras} from './client-extras';
 import styles from './workshop-collections.module.css';
@@ -113,12 +112,9 @@ function CollectionsWorkspace({file,job,onChange,onDecide}:Props){
       </div>}
       {job&&<ClientExtras file={file} job={job} onChange={onChange} onDecide={()=>onDecide?.()}
         onIssue={canIssue?()=>open('issue'):undefined}/>}
-      {/* The shop bookkeeping (supplier costs and what was paid to them) stays one click away. */}
-      <Disclosure className={styles.secondary} label={workshopMoneyLabels.costsHeading} hint={costsHint}>
-        <section className={styles.costs} aria-label={workshopMoneyLabels.costsHeading}>
-          <WorkshopCosts orderId={job!.id} file={file} onChange={onChange} actionVariant="outline"/>
-        </section>
-      </Disclosure>
+      <section className={styles.secondary} aria-label={workshopMoneyLabels.costsHeading}>
+        <h4>{workshopMoneyLabels.costsHeading}</h4><p>{costsHint}</p>
+      </section>
       <Disclosure className={styles.history} label="Documentos y cobros" hint={historyHint}>
         <div className={styles.historyGrid}>
           <section><h4>Documentos de este trabajo</h4>

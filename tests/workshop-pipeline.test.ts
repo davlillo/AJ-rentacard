@@ -189,7 +189,7 @@ test('Money keeps cost, price, cash, scoped collections and advances distinct wi
 });
 test('All historical section URLs remain navigation aliases',()=>{
   // The task board and the old removed stage now land in the restored work stage;
-  // the real costs keep landing in collections.
+  // historical links keep their existing navigation targets.
   for(const [legacy,current] of Object.entries({'Recepción':'diagnosis','Diagnóstico':'diagnosis',
     'Ingreso y diagnóstico':'diagnosis','Presupuestos':'budget','Costos y presupuesto':'budget',
     'Aprobación':'approval','Costos':'collections','Trabajo y costos reales':'collections',

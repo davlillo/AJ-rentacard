@@ -83,13 +83,15 @@ test('The approval stage still sends and approves inline and never renders empty
   assert.match(approval,/Crear el presupuesto del trabajo/);
 });
 
-test('The work stage owns the tasks and the real costs stay apart, never in the customer money',()=>{
+test('The work stage owns tasks and costs while collections keeps customer money separate',()=>{
   const screen=read(SCREEN);
   assert.match(screen,/\{section==='work'&&/);
   assert.match(screen,/<TaskBoard orderId=\{job\.id\}\/>/);
   const collections=block(screen,"{section==='collections'","{section==='delivery'");
-  // Customer jobs read the shop money next to the customer money; internal jobs only the shop money.
-  assert.match(collections,/<WorkshopCosts/);
+  const work=block(screen,"{section==='work'","{section==='collections'");
+  assert.match(work,/<WorkshopCosts/);
+  assert.doesNotMatch(collections,/<WorkshopCosts/);
+  assert.doesNotMatch(read(COLLECTIONS),/<WorkshopCosts/);
   assert.match(collections,/<WorkshopCollections/);
   assert.match(collections,/internal_job/);
   // The costs stay the same component and the same command entry.
@@ -135,7 +137,7 @@ test('Trabajo is a stage with the task board and the responsible name stays a pl
 
 test('The internal summary points at the real costs stage, never at a customer collection',()=>{
   const screen=read(SCREEN);
-  assert.match(screen,/se revisan en la etapa «Costos reales»/);
+  assert.match(screen,/se revisan en la etapa «Trabajo»/);
   assert.match(screen,/Ver costos del trabajo →/);
 });
 
