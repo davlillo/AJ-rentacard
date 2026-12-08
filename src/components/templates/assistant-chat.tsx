@@ -80,8 +80,8 @@ export function AssistantChat() {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(input); }
   }
 
-  return <section className={styles.chat} aria-labelledby="assistant-title">
-    <header className={styles.header}><div><h1 id="assistant-title">Consultas</h1><p>Preguntá por taller, gastos, caja o cobros</p></div><button type="button" onClick={reset} disabled={loading}>Nueva</button></header>
+  return <section className={styles.chat} aria-label="Consultas">
+    <div className={styles.header}><button type="button" onClick={reset} disabled={loading}>Nueva</button></div>
     <div className={styles.workspace}>
       <div className={styles.main}>
         <div className={styles.conversation} ref={scrollArea}>
