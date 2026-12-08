@@ -20,7 +20,7 @@ test('Alquileres and Calendario remain separate navigation modules with orders.r
   const shell=source('src/components/templates/operational-shell.tsx');
   assert.match(shell,/href:'\/alquileres',label:'Alquileres'.*permission:'orders.read'/);
   assert.match(shell,/href:'\/calendario',label:'Calendario'.*permission:'orders.read'/);
-  assert.equal((shell.match(/label:'[^']+',icon:/g)??[]).length,9);
+  assert.equal((shell.match(/label:'[^']+',icon:/g)??[]).length,10);
   assert.match(shell,/path==='\/calendario'\?'Calendario':isRentalPath\(path\)/);
   const gate=source('src/components/templates/operational-route-gate.tsx');
   for(const path of ['/alquileres','/alquileres/folio','/calendario','/vehiculos/reservas','/vehiculos/alquiler']){
