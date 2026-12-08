@@ -5,7 +5,7 @@
   border-color: #c5d2e2;
   box-shadow: 0 4px 18px #243c5a08;
 }
-.contextTabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 12px; }
+.contextTabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 12px; scroll-margin-top: 96px; }
 .contextBack { display: block; margin-top: 12px; }
 .contextTabs button { min-height: 44px; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; text-align: left; cursor: pointer; }
 .contextTabs button[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); }

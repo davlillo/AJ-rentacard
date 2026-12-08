@@ -1,0 +1,6 @@
+import * as XLSX from 'xlsx';
+import type {QuoteVersion} from '@/lib/supabase/estimates';
+import {sheet,dateCell,filename} from './excel';
+export function exportPresupuestos(quotes:QuoteVersion[],date:string){const workbook=XLSX.utils.book_new();
+ XLSX.utils.book_append_sheet(workbook,sheet(['Folio','Versión','Estado','Fecha','Cliente','Trabajo ID','Costo interno','Precio cliente','Margen'],quotes.map(q=>[q.folio_number??q.id,q.revision,q.status,dateCell(q.created_at),q.customer_snapshot?.name??'',q.order_id,q.snapshot.costComplete===false?null:Number(q.snapshot.cost),Number(q.snapshot.total),q.snapshot.margin==null?null:Number(q.snapshot.margin)]),[3],[6,7,8]),'Versiones');
+ XLSX.utils.book_append_sheet(workbook,sheet(['Folio','Versión','Estado','Descripción','Tipo','Cantidad','Costo unitario','Costo interno','Precio unitario','Precio cliente','Margen'],quotes.flatMap(q=>q.snapshot.lines.map(l=>[q.folio_number??q.id,q.revision,q.status,l.description,l.kind,Number(l.quantity),l.unitCost==null?null:Number(l.unitCost),l.cost==null?null:Number(l.cost),Number(l.unitPrice),Number(l.price),l.cost==null?null:Number(l.price)-Number(l.cost)])),[],[6,7,8,9,10]),'Líneas');return {workbook,filename:filename('presupuestos',date)};}

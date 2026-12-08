@@ -1,4 +1,5 @@
 import type {DocumentContent} from './pdf';
+import {quoteKindGroups} from './quote-groups';
 
 const ink='#26354a',muted='#65758a',red='#d72439',paper='#f5f7fa';
 const dollars=(value:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(value);
@@ -29,7 +30,7 @@ export async function createQuoteImages(content:DocumentContent):Promise<Blob[]>
     rectangle(0,0,612,792,'#fff');rectangle(0,0,612,100,ink);
     rectangle(36,28,4,44,red);text('AJ',49,59,29,'#fff','left',true);
     text('RENT A CAR',101,47,12,'#fff','left',true);text('Rentas y taller',102,66,9,'#cbd5e1');
-    text('PRESUPUESTO DE SERVICIO',576,40,10,'#cbd5e1','right');text(content.reference,576,64,10,'#fff','right');
+    text((quote!.title??'Presupuesto de servicio').toUpperCase(),576,40,10,'#cbd5e1','right');text(content.reference,576,64,10,'#fff','right');
     text(new Date(content.createdAt).toLocaleDateString('es-SV',{timeZone:'America/El_Salvador'}),36,126,10,muted);
     text(quote!.status.toUpperCase(),576,126,10,red,'right',true);y=151;
   }
@@ -47,19 +48,34 @@ export async function createQuoteImages(content:DocumentContent):Promise<Blob[]>
   for(let index=0;index<Math.max(...identities.map(rows=>rows.length));index++){
     text(identities[0][index]??'',36,y,10,muted);text(identities[1][index]??'',316,y,10,muted);y+=15;
   }
-  y+=22;columns();
-  for(const item of quote.lines){
-    const description=wrap(item.description,285,10.5);let first=true;
-    while(description.length){
-      if(y+31>690){start();columns();}
-      const count=Math.min(description.length,Math.max(1,Math.floor((690-y-14)/15)));
-      const chunk=description.splice(0,count);const height=Math.max(32,chunk.length*15+14);
-      chunk.forEach((line,index)=>text(line,47,y+19+index*15,10.5));
-      if(first){text(String(item.quantity),375,y+19,10.5,ink,'right');text(dollars(item.unitPrice),478,y+19,10.5,ink,'right');text(dollars(item.amount),565,y+19,10.5,ink,'right');first=false;}
-      y+=height;rectangle(36,y,540,.6,'#e3e8ef');
-    }
+  y+=22;
+  // Same split as the PDF: parts and labor in their own block, each with its subtotal.
+  const grouping=quoteKindGroups(quote.lines);
+  function groupHeader(group:{label:string;subtotal:number}){
+    if(grouping.split){rectangle(36,y,540,24,paper);text(group.label.toUpperCase(),47,y+17,9,muted);
+      text(dollars(group.subtotal),565,y+17,9,muted,'right');y+=24;}
+    columns();
   }
-  if(y>550)start();else y+=25;
+  for(const group of grouping.groups){
+    if(grouping.split&&y+40>690)start();
+    groupHeader(group);
+    for(const item of group.lines){
+      const description=wrap(item.description,285,10.5);let first=true;
+      while(description.length){
+        if(y+31>690){start();groupHeader(group);}
+        const count=Math.min(description.length,Math.max(1,Math.floor((690-y-14)/15)));
+        const chunk=description.splice(0,count);const height=Math.max(32,chunk.length*15+14);
+        chunk.forEach((line,index)=>text(line,47,y+19+index*15,10.5));
+        if(first){text(String(item.quantity),375,y+19,10.5,ink,'right');text(dollars(item.unitPrice),478,y+19,10.5,ink,'right');text(dollars(item.amount),565,y+19,10.5,ink,'right');first=false;}
+        y+=height;rectangle(36,y,540,.6,'#e3e8ef');
+      }
+    }
+    if(grouping.split)y+=6;
+  }
+  if(y>(grouping.split?480:550))start();else y+=25;
+  if(grouping.split)for(const group of grouping.groups){
+    text(group.label,360,y,11,muted);text(dollars(group.subtotal),565,y,11,ink,'right');y+=19;
+  }
   text('Subtotal',360,y,11,muted);text(dollars(quote.subtotal),565,y,11,ink,'right');y+=26;
   text('Descuento',360,y,11,muted);text(dollars(quote.discount),565,y,11,ink,'right');y+=18;
   rectangle(346,y,230,60,ink);text('TOTAL · USD',360,y+22,10,'#cbd5e1');text(dollars(quote.total),565,y+46,22,'#fff','right',true);
@@ -74,7 +90,7 @@ export async function createQuoteImages(content:DocumentContent):Promise<Blob[]>
       else{context.font=`${item.bold?'700':'400'} ${item.size}px Manrope, sans-serif`;context.textAlign=item.align;context.fillText(item.value,item.x,item.y);}
     }
     context.fillStyle=muted;context.font='400 9px Manrope, sans-serif';context.textAlign='left';
-    context.fillText('AJ RENT A CAR · Presupuesto de servicio',36,758);context.textAlign='right';context.fillText(`${index+1} / ${pages.length}`,576,758);
+    context.fillText(`AJ RENT A CAR · ${quote!.title??'Presupuesto de servicio'}`,36,758);context.textAlign='right';context.fillText(`${index+1} / ${pages.length}`,576,758);
     images.push(await new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('No se pudo generar la imagen.')),'image/png')));
   }
   canvas.width=0;canvas.height=0;

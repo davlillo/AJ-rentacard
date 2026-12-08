@@ -50,6 +50,9 @@ def protect(route):
         route.fulfill(json={'id': USER, 'email': 'fixture@example.invalid'})
     elif '/rest/v1/rpc/' in url.path:
         body = request.post_data_json
+        if resource == 'session_permissions':
+            route.fulfill(status=404, json={'code': 'PGRST202', 'message': 'batch unavailable; use canonical per-permission checks'})
+            return
         if resource in ['has_permission', 'has_task_access']:
             route.fulfill(json=body.get('permission', 'tasks.read') not in DENIED)
         elif resource in ['execute_command', 'receive_workshop_vehicle']:
@@ -79,7 +82,8 @@ def protect(route):
 
 
 def intake(page):
-    page.get_by_role('button', name='Nueva entrada', exact=True).click()
+    page.get_by_role('link', name='Nueva entrada', exact=True).click()
+    page.wait_for_url('**/taller/nuevo/')
     dialog = page.get_by_test_id('workshop-intake')
     expect(dialog).to_be_visible()
     return dialog
@@ -159,7 +163,8 @@ def main():
                 expect(dialog.get_by_label('Motivo del ingreso')).to_have_value('Preserve diagnosis draft')
                 fit(page)
                 dialog.screenshot(path=str(ROOT / f'intake-{width}.png'))
-                page.keyboard.press('Escape')
+                page.get_by_role('link', name='Volver a los folios').click()
+                page.wait_for_url('**/taller/')
                 expect(dialog).to_have_count(0)
             page.set_viewport_size({'width': 1440, 'height': 1000})
             # Existing-version conflict: refresh/reselect is explicit and preserves remaining draft.
@@ -214,7 +219,8 @@ def main():
             assert COMMANDS[-1]['command'] == 'receive_vehicle'
             assert COMMANDS[-1]['payload']['customerId'] is None
             assert COMMANDS[-1]['payload']['internalJob'] is True
-            page.keyboard.press('Escape')
+            page.get_by_role('link', name='Volver a los folios').click()
+            page.wait_for_url('**/taller/')
             # New customer vehicle is submitted only through the atomic quick-intake command.
             dialog = intake(page)
             dialog.get_by_label('Cliente del trabajo').select_option('customer-a')
@@ -229,7 +235,8 @@ def main():
             assert COMMANDS[-1]['payload']['vehicleId'] is None
             assert COMMANDS[-1]['payload']['newVehicle']['plate'] == 'NEW-CLIENT'
             assert COMMANDS[-1]['payload']['internalJob'] is False
-            page.keyboard.press('Escape')
+            page.get_by_role('link', name='Volver a los folios').click()
+            page.wait_for_url('**/taller/')
             # Shared non-workshop vehicle registration retains the original canonical payload.
             page.get_by_role('button', name='Registrar vehículo de cliente', exact=True).click()
             registration = page.get_by_role('dialog', name='Registrar vehículo', exact=True)
@@ -256,8 +263,9 @@ def main():
             DENIED.add('orders.write')
             page.evaluate("window.dispatchEvent(new Event('focus'))")
             expect(dialog.get_by_role('button', name='Continuar', exact=True)).to_be_disabled()
-            page.keyboard.press('Escape')
-            expect(page.get_by_role('button', name='Nueva entrada', exact=True)).to_be_disabled()
+            page.get_by_role('link', name='Volver a los folios').click()
+            page.wait_for_url('**/taller/')
+            expect(page.locator('button').filter(has_text='Nueva entrada')).to_be_disabled()
             assert not BLOCKED, BLOCKED
             assert not ERRORS, ERRORS
         except Exception:

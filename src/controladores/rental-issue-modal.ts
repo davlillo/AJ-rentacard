@@ -10,8 +10,13 @@ import {money} from '@/controladores/finanzas';
 export const rentalIssueTitle='Emitir importe a cobrar';
 export const rentalIssueConsequence='Registra el documento de cobro de este período. No recibe dinero ni cancela la deuda pendiente.';
 export const rentalIssueDatesDisclosure='Modificar las fechas del período';
-export const rentalIssueReasonHint='Explique el acuerdo del período, por ejemplo: se emite el total acordado de los días del período.';
-export const rentalIssueEmptyPeriod='Este alquiler no tiene una fecha final acordada. Use la extensión del alquiler para acordar la fecha de devolución.';
+// The server requires a non-empty reason for every documented period, but the operator has nothing
+// to decide here: the period, its dates and its amount are already on the form. The reason is
+// derived from those same facts so the record stays readable without asking for prose.
+export const rentalIssuePeriodReason=(startsOn:string,endsOn:string)=>
+  startsOn&&endsOn?`Período acordado del alquiler emitido · ${startsOn} al ${endsOn}`:
+    'Período acordado del alquiler emitido';
+export const rentalIssueEmptyPeriod='No hay un período documentable con las fechas actuales. Revise las fechas de entrega y devolución del folio.';
 
 // A document of an inspection extra is not the rental period: it is a receivable of its own and it
 // must never shrink the amount the operator still has to issue for the period.
@@ -29,10 +34,18 @@ export function rentalExtraDocumentIds(documents:{id:string;source_key?:string|n
   return (documents??[]).filter(document=>isRentalExtraDocument(document)).map(document=>document.id);
 }
 
-export interface RentalIssuePeriod{startsOn:string;endsOn:string;contractualStart:string;contractualEnd:string;days:number|null;}
+export interface RentalIssuePeriod{startsOn:string;endsOn:string;contractualStart:string;contractualEnd:string;days:number|null;
+  // How the interval was derived and why it cannot be documented, if so. An open-ended rental
+  // that was already returned has no contractual end: its consumed interval comes from the actual
+  // departure/return inspections, never from extending the rental or from the clock.
+  basis:'contractual'|'actual';blocker:'missing-return'|'invalid-evidence'|'already-documented'|null;}
+export interface RentalIssueEvidence{actual_departure_at?:string|null;actual_return_at?:string|null;
+  rental_state?:string;now?:number;}
 export interface RentalIssueFacts{
   customer:string;vehicle:string;period:RentalIssuePeriod;
   agreedTotal:number|null;pending:number;pendingToEmit:number;dailyRate:number|null;
+  // True when the agreement has no total yet: the form must say "Por definir", never "$0.00".
+  amountUndefined:boolean;
 }
 export interface RentalIssuePrefill{startsOn:string;endsOn:string;amount:string;date:string;dueOn:string;}
 export interface RentalIssueAttempt{body:string;key:string;}
@@ -53,15 +66,60 @@ export const rentalIssueDays=(startsOn:string,endsOn:string)=>{if(!startsOn||!en
 // documented period) and reaches the agreed return day. The return day is used as it is, because a
 // rental delivered and returned on the same day occupies exactly one day and subtracting one would
 // put the end before the start.
-export function rentalIssuePeriod(booking:{starts_at:string;ends_at:string;open_ended?:boolean},
-  documented:{starts_on:string;ends_on:string}[]):RentalIssuePeriod{
+export function rentalIssuePeriod(booking:{starts_at:string;ends_at:string;open_ended?:boolean;rental_state?:string;
+  actual_departure_at?:string|null;actual_return_at?:string|null},
+  documented:{starts_on:string;ends_on:string}[],evidence:RentalIssueEvidence={}):RentalIssuePeriod{
   const contractualStart=rentalLocalDate(booking.starts_at);
   const contractualEnd=booking.open_ended?'':rentalIssueEnd(rentalLocalDate(booking.starts_at),
     rentalLocalDate(booking.ends_at));
   const documentedEnd=documented.reduce((latest,period)=>period.ends_on>latest?period.ends_on:latest,'');
-  const startsOn=documentedEnd?rentalAddDays(documentedEnd,1):contractualStart;
-  const endsOn=contractualEnd;
-  return{startsOn,endsOn,contractualStart,contractualEnd,days:rentalIssueDays(startsOn,endsOn)};
+  const state=evidence.rental_state??booking.rental_state??'';
+  const returned=['Devuelto','Cerrado'].includes(state);
+  const actualDeparture=evidence.actual_departure_at??booking.actual_departure_at;
+  const actualReturn=evidence.actual_return_at??booking.actual_return_at;
+  // A closed contractual range keeps its agreed dates. An open-ended rental has no agreed end, so
+  // the already consumed interval is read from the persisted inspections instead of asking for an
+  // extension that the server would reject after the return.
+  if(!booking.open_ended){
+    const startsOn=documentedEnd?rentalAddDays(documentedEnd,1):contractualStart;
+    const endsOn=contractualEnd;
+    return{startsOn,endsOn,contractualStart,contractualEnd,days:rentalIssueDays(startsOn,endsOn),
+      basis:'contractual',blocker:startsOn&&endsOn&&startsOn>endsOn?'already-documented':null};
+  }
+  const actualStart=actualDeparture?rentalLocalDate(actualDeparture):'';
+  const baseStart=actualStart&&actualStart>contractualStart?actualStart:contractualStart;
+  const actualEnd=returned&&actualReturn?rentalLocalDate(actualReturn):'';
+  if(returned&&!actualEnd)
+    return{startsOn:documentedEnd?rentalAddDays(documentedEnd,1):baseStart,endsOn:'',contractualStart,
+      contractualEnd,days:null,basis:'actual',blocker:'missing-return'};
+  // Still out: the consumed interval reaches today. This never invents a final amount: the operator
+  // still types the agreed amount of the period.
+  let endsOn=actualEnd;
+  if(!returned){
+    const now=typeof evidence.now==='number'?evidence.now:Date.now();
+    endsOn=rentalLocalDate(new Date(now).toISOString());
+  }
+  let startsOn=documentedEnd?rentalAddDays(documentedEnd,1):baseStart;
+  if(endsOn&&startsOn>endsOn)
+    return{startsOn,endsOn:'',contractualStart,contractualEnd,days:null,basis:'actual',
+      blocker:documentedEnd?'already-documented':'invalid-evidence'};
+  if(!endsOn||!startsOn||startsOn<contractualStart)
+    return{startsOn,endsOn:'',contractualStart,contractualEnd,days:null,basis:'actual',blocker:'invalid-evidence'};
+  return{startsOn,endsOn,contractualStart,contractualEnd,days:rentalIssueDays(startsOn,endsOn),
+    basis:'actual',blocker:null};
+}
+
+// The precise correction for a period that could not be derived. It never suggests extending a
+// returned rental: that path is closed by the server and was the dead end reported by the operator.
+export function rentalIssueBlockerMessage(period:RentalIssuePeriod):string{
+  if(!period.blocker)return '';
+  if(period.blocker==='missing-return')
+    return 'El alquiler figura devuelto sin una fecha real de devolución. Registre o corrija la inspección de devolución en el folio.';
+  if(period.blocker==='invalid-evidence')
+    return 'La fecha real de devolución es anterior a la entrega. Corrija las fechas de la inspección de devolución.';
+  if(period.blocker==='already-documented')
+    return 'Los días consumidos ya están cubiertos por un período documentado. Revise los importes emitidos en Cobros antes de emitir otro.';
+  return rentalIssueEmptyPeriod;
 }
 
 export const rentalIssueCustomerName=(booking:{customer_snapshot?:{name?:string}|null}|null|undefined)=>
@@ -77,7 +135,8 @@ export function rentalIssueFacts(booking:{customer_snapshot?:{name?:string}|null
   period:RentalIssuePeriod,accounts:{agreed:number|null;pending:number;pendingToEmit:number},
   dailyRate:number|null):RentalIssueFacts{
   return{customer:rentalIssueCustomerName(booking),vehicle:rentalIssueVehicleLabel(vehicle),period,
-    agreedTotal:accounts.agreed,pending:accounts.pending,pendingToEmit:accounts.pendingToEmit,dailyRate};
+    agreedTotal:accounts.agreed,pending:accounts.pending,pendingToEmit:accounts.pendingToEmit,dailyRate,
+    amountUndefined:accounts.agreed===null};
 }
 
 // The values the modal starts with: the agreed period, the amount that is pending to be issued,

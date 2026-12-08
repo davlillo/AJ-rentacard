@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import {useSearchParams} from 'next/navigation';
 import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
-import {RefreshCw} from 'lucide-react';
+import {ChevronLeft,ChevronRight,RefreshCw} from 'lucide-react';
 import {useBusiness} from '@/hooks/use-business';
 import {PageHeading} from '@/components/molecules/page-heading';
 import {Button} from '@/components/ui/button';
@@ -11,10 +11,10 @@ import {RegistryDetails} from '@/components/organisms/registry-details';
 import {WorkshopStageProgress} from '@/components/organisms/workshop-stage-progress';
 import {WorkshopCosts} from '@/components/organisms/workshop-costs';
 import {WorkshopDeliveryReview} from '@/components/organisms/workshop-delivery';
-import {WorkshopCollections,WorkshopIssueForm} from '@/components/organisms/workshop-collections';
+import {WorkshopCollections} from '@/components/organisms/workshop-collections';
 import {CaseQuotes} from '@/components/organisms/case-quotes';
 import {BudgetEditor,type BudgetEditorSeed} from '@/components/templates/operational-estimates';
-import {workshopPipeline,resolvedSection,workshopMoney,workshopSection,type WorkshopSection} from '@/controladores/workshop-pipeline';
+import {adjacentWorkshopStages,workshopPipeline,resolvedSection,workshopMoney,workshopSection,type WorkshopSection} from '@/controladores/workshop-pipeline';
 import {workshopMoneyLabels,workshopCollectionState} from '@/controladores/workshop-money-language';
 import {stageAdvance,typingInFolio} from '@/controladores/stage-advance';
 import {money} from '@/controladores/finanzas';
@@ -22,8 +22,11 @@ import {folio} from '@/controladores/folios';
 import {clarityLabels,RE_APPROVAL_NOTICE,needsClientApproval} from '@/controladores/budget-clarity';
 import {executeTaskCommand,normalizeResponsibleName,responsibleNameMaxLength,responsibleNameMigrationMessage,workshopAssignees,
   type WorkshopAssignee} from '@/lib/supabase/tasks';
-import {orderHref,vehicleHref,type CaseFile,type CaseOrder} from '@/lib/supabase/cases';
-import styles from './workshop-case-screen.module.css';import {TaskBoard} from '@/components/organisms/task-board';
+import {vehicleHref,type CaseFile,type CaseOrder} from '@/lib/supabase/cases';
+import styles from './workshop-case-screen.module.css';
+import {Disclosure} from '@/components/organisms/disclosure';
+import {TaskBoard} from '@/components/organisms/task-board';
+import {WorkCompletion} from '@/components/organisms/work-completion';
 
 
 export function WorkshopCaseScreen({file,job,onChange:onReload,receptionSlot,filesSlot,error}:{
@@ -38,11 +41,14 @@ export function WorkshopCaseScreen({file,job,onChange:onReload,receptionSlot,fil
   useEffect(()=>{setSection(resolvedSection(workshopSection(requested),job));},[requested]);
   const financial=file.financialAccess&&can('expenses.read');
   const pipeline=workshopPipeline(file,job,financial);const amounts=financial?workshopMoney(file,job.id):null;
+  // The step before and after the open stage: navigation only, never a saved state.
+  const adjacent=adjacentWorkshopStages(pipeline.stages,section);
   // After a successful action the folio moves to the stage that now applies and says so.
   // The circles stay as navigation and a manual pick is respected until the next action.
   const [actionReload,setActionReload]=useState(0);const [advanceNotice,setAdvanceNotice]=useState('');
   const sequence=useRef(0);const manualAt=useRef(0);const actionAt=useRef(0);
-  const previousCurrent=useRef<WorkshopSection|null>(null);const pipelineRef=useRef(pipeline);
+  // `undefined` = not observed yet: the first render is a load, never an advance.
+  const previousCurrent=useRef<WorkshopSection|null|undefined>(undefined);const pipelineRef=useRef(pipeline);
   const folioRef=useRef<HTMLDivElement>(null);
   pipelineRef.current=pipeline;
   function sectionLabel(key:WorkshopSection):string{
@@ -55,13 +61,26 @@ export function WorkshopCaseScreen({file,job,onChange:onReload,receptionSlot,fil
     actionAt.current=++sequence.current;previousCurrent.current=pipelineRef.current.current;
     await onReload();setActionReload(value=>value+1);
   },[onReload]);
+  // Only a completed action reload may move the view; defer while a folio field has focus.
   useEffect(()=>{
-    if(!actionReload)return;
-    const decision=stageAdvance({previous:previousCurrent.current,current:pipeline.current,confirmed:true,
-      dirty:typingInFolio(folioRef.current),manual:manualAt.current>actionAt.current});
-    if(decision.advance&&decision.stage){
-      setSection(decision.stage);setAdvanceNotice(`Avanzó a: ${sectionLabel(decision.stage)}`);
-    }
+    const observed=previousCurrent.current;
+    if(observed===undefined){previousCurrent.current=pipeline.current;return;}
+    if(actionReload===0)return;
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    const advance=()=>{
+      const decision=stageAdvance({previous:observed,current:pipeline.current,confirmed:true,
+        dirty:typingInFolio(folioRef.current),manual:manualAt.current>actionAt.current,selected:section});
+      if(decision.reason==='form-dirty')return;
+      previousCurrent.current=pipeline.current;
+      if(decision.advance&&decision.stage){
+        setSection(decision.stage);setAdvanceNotice(`Avanzó a: ${sectionLabel(decision.stage)}`);
+      }
+    };
+    const root=folioRef.current;
+    const onFocusOut=()=>{timer=setTimeout(advance,0);};
+    advance();
+    root?.addEventListener('focusout',onFocusOut);
+    return()=>{root?.removeEventListener('focusout',onFocusOut);if(timer)clearTimeout(timer);};
   },[actionReload]);
   // The price that governs the job is the approved scope; a newer draft never replaces it.
   const approvedScope=pipeline.approved?Number(pipeline.approved.snapshot.total):null;
@@ -91,6 +110,8 @@ export function WorkshopCaseScreen({file,job,onChange:onReload,receptionSlot,fil
   }
   async function savedBudget(){setSeed(null);await onChange();}
   const restricted=['budget','approval','collections'].includes(section)&&!financial;
+  // While the client has not decided, the later stages say why they cannot move on and where to decide.
+  const awaitingDecision=!job.internal_job&&pipeline.current==='approval'&&['work','collections','delivery'].includes(section);
   return <div className={`vehicle-case ${styles.screen}`} data-testid="workshop-case" ref={folioRef}>
     <nav aria-label="Ubicación del expediente" className="mb-5"><Link href="/taller">Taller</Link> / <Link href={vehicleHref(car.id)}>{car.plate||`${car.brand} ${car.model}`}</Link> / {folio('OT',job.id)}</nav>
     <PageHeading eyebrow={job.internal_job?'MANTENIMIENTO INTERNO':'TRABAJO DE CLIENTE'}
@@ -102,12 +123,27 @@ export function WorkshopCaseScreen({file,job,onChange:onReload,receptionSlot,fil
       }}><RefreshCw size={15} className={refreshing?'animate-spin':''}/>{refreshing?'Actualizando…':'Actualizar expediente'}</Button>}/>
     <div className={styles.identity}><span>{job.internal_job?'Mantenimiento interno · no es venta':'Trabajo para cliente'}</span>
       <span>{car.in_rental_fleet?'Incluido en flota de alquiler':'Fuera de flota de alquiler'}</span><span>Propiedad: {car.ownership}</span></div>
+    {/* Step navigation sits above the pipeline, where the eye already is when choosing a stage. */}
+    <nav aria-label="Etapas del trabajo" className={styles.stageNav}>
+      {adjacent.previous?<Button variant="ghost" size="sm" aria-label={`Etapa anterior: ${sectionLabel(adjacent.previous)}`}
+        onClick={()=>select(adjacent.previous!)}><ChevronLeft size={16} aria-hidden="true"/>Anterior</Button>:<span/>}
+      {adjacent.next&&<Button variant="ghost" size="sm" aria-label={`Etapa siguiente: ${sectionLabel(adjacent.next)}`}
+        onClick={()=>select(adjacent.next!)}>Siguiente<ChevronRight size={16} aria-hidden="true"/></Button>}
+    </nav>
     <WorkshopStageProgress pipeline={pipeline} onSelect={select} selected={section}
-      utilities={[{key:'summary',label:'Resumen',place:'start'},{key:'tasks',label:'Tareas',place:'end'},{key:'documents',label:'Fotos y documentos',place:'end'}]}/>
+      utilities={[{key:'summary',label:'Resumen',place:'start'},{key:'documents',label:'Fotos y documentos',place:'end'}]}/>
     {advanceNotice&&<p className={styles.advanceNotice} role="status">{advanceNotice}</p>}
+    {awaitingDecision&&<p className={styles.blocker} role="status"><strong>Falta la decisión del cliente.</strong>
+      {' '}{pipeline.latest?`${folio('PRE',pipeline.latest.folio_number)} · Versión ${pipeline.latest.revision} espera aprobación o rechazo.`:'El presupuesto espera aprobación o rechazo.'}
+      {' '}<button type="button" className="text-link" onClick={()=>select('approval')}>Registrar decisión →</button></p>}
     {restricted?<p className="inline-note">Información financiera restringida. Puede continuar con el diagnóstico autorizado.</p>:<>
       {section==='summary'&&<section className="panel p-5">
         <div className="case-overview"><VehicleImage vehicleId={car.id} plate={car.plate} fileId={cover} size="detail" editable onChange={onChange}/>
+          <div className={styles.next}><strong>{pipeline.current?'Qué sigue':'Trabajo entregado'}</strong>
+            <p>{pipeline.current?`Continúe en la etapa «${sectionLabel(pipeline.current)}».`:'No queda ninguna etapa pendiente de este trabajo.'}</p>
+            {pipeline.current&&<Button variant="outline" onClick={()=>select(pipeline.current!)}>Abrir «{sectionLabel(pipeline.current)}»</Button>}</div>
+        </div>
+        <Disclosure className="mt-5" label="Datos del vehículo y la recepción" hint="Titular, línea, kilometraje y pendientes">
           <dl className="detail-list"><div><dt>Vehículo</dt><dd>{car.brand} {car.model} · {car.year} · {car.plate}</dd></div>
             <div><dt>Cliente / destino</dt><dd>{job.internal_job?'Mantenimiento interno':data.customers.find(customer=>customer.id===job.customer_id)?.name??'Sin acceso al cliente'}</dd></div>
             <div><dt>Titular registral</dt><dd>{car.registered_holder||'Pendiente de registrar'}</dd></div>
@@ -115,14 +151,10 @@ export function WorkshopCaseScreen({file,job,onChange:onReload,receptionSlot,fil
             <div><dt>Kilometraje actual</dt><dd>{car.unverified_fields?.includes('km')?'Por confirmar':`${car.km.toLocaleString()} km`}</dd></div>
             <div><dt>Recepción física</dt><dd>{job.status==='Presupuesto'?'Aún no se ha recibido':new Date(job.occurred_at).toLocaleString('es-SV',{timeZone:'America/El_Salvador'})}</dd></div>
             <div><dt>Datos de recepción pendientes</dt><dd>{job.pending_fields.join(', ')||'Ninguno'}</dd></div>
-          </dl></div>
-        {can('vehicles.write')&&<RegistryDetails vehicle={car} onChange={onChange}/>}
-        <div className={styles.next}><strong>{pipeline.current?'Siguiente revisión recomendada':'Trabajo entregado'}</strong>
-          <p>{pipeline.description}</p>{pipeline.current&&<Button variant="outline" onClick={()=>select(pipeline.current!)}>Abrir fase recomendada</Button>}</div>
+          </dl>
+          {can('vehicles.write')&&<RegistryDetails vehicle={car} onChange={onChange}/>}
+        </Disclosure>
         {amounts&&<section className={styles.money} aria-label="Importes de este trabajo"><h2>Importes de este trabajo</h2>
-          <p>{job.internal_job
-            ?'Los costos del taller y sus pagos al proveedor se revisan en la etapa «Costos reales».'
-            :'Lo que el cliente debe de este trabajo. Los costos del taller y sus pagos al proveedor se revisan en la etapa «Cobros».'}</p>
           <dl>
             {!job.internal_job&&<><div><dt>Precio del presupuesto · cliente</dt><dd>{scopePrice===null?'Sin presupuesto':money(scopePrice)}</dd><small>{scopeNote}</small></div>
               <div><dt>Importe a cobrar · emitido</dt><dd>{money(amounts.charged)}</dd></div>
@@ -132,9 +164,12 @@ export function WorkshopCaseScreen({file,job,onChange:onReload,receptionSlot,fil
             {job.internal_job&&<div><dt>Costo presupuestado</dt><dd>{scopeQuote?money(scopeQuote.snapshot.cost):'Sin estimación'}</dd><small>{scopeNote}</small></div>}
           </dl>
           {pendingScope&&<p className="field-hint mt-3">Revisión pendiente de decisión · {money(pendingScope)}: no cambia lo acordado ni lo que se cobra.</p>}
-          {!job.internal_job&&<p>{amounts.deliveredWithBalance?'Entregado con saldo pendiente':workshopCollectionState(amounts.collectionState)}.
-            {' '}Los cobros se administran por separado; pagar no confirma trabajo ni entrega.</p>}
-          <p className="field-hint mt-3"><button type="button" className="text-link" onClick={()=>select('collections')}>{job.internal_job?'Ver costos del trabajo →':'Ver cobros y costos del trabajo →'}</button></p>
+          {/* One closing line for each kind of job: the internal one says where its costs are
+              reviewed, the customer one how the collection stands. Both end in the same link. */}
+          <p>{job.internal_job
+            ?'Los costos del taller y sus pagos al proveedor se revisan en la etapa «Trabajo». '
+            :`${amounts.deliveredWithBalance?'Entregado con saldo pendiente':workshopCollectionState(amounts.collectionState)}. `}
+            <button type="button" className="text-link" onClick={()=>select(job.internal_job?'work':'collections')}>{job.internal_job?'Ver costos del trabajo →':'Ver cobros del trabajo →'}</button></p>
         </section>}
         {!financial&&<p className="inline-note mt-5">Información financiera restringida.</p>}
       </section>}
@@ -151,40 +186,34 @@ export function WorkshopCaseScreen({file,job,onChange:onReload,receptionSlot,fil
         <div className="mt-4"><Button variant={seed?'outline':undefined} disabled={!can('expenses.write')} onClick={()=>{
           if(seed){setSeed(null);return;}startEditor();
         }}>{seed?'Cerrar el editor del presupuesto':pipeline.latest?'Editar el presupuesto del trabajo':'Crear el presupuesto del trabajo'}</Button></div>
-        {seed&&<BudgetEditor orderId={job.id} seed={seed} onChange={onChange} onSaved={savedBudget} onClosed={()=>setSeed(null)}/>}
+        {seed&&<BudgetEditor orderId={job.id} seed={seed} caseFile={file} onChange={onChange} onSaved={savedBudget} onClosed={()=>setSeed(null)}/>}
       </section>}
       {section==='approval'&&<section className="panel p-5"><h2 className="font-semibold mb-4">Aprobación del cliente</h2>
-        {decided&&!job.internal_job&&job.status!=='Entregado'&&<section className={styles.issueCard} aria-label="Emitir importe a cobrar">
-          <h3>Emitir importe a cobrar</h3>
-          <p>Trabajo acordado aprobado: <strong>{approvedScope===null?'Sin importe':money(approvedScope)}</strong></p>
-          <p>Registra el documento de cobro. No recibe dinero ni cambia el costo.</p>
-          {amounts&&amounts.unbilled>0?<WorkshopIssueForm file={file} job={job} onChange={onChange}/>
-            :<p className="field-hint">El alcance aprobado ya tiene su documento de cobro emitido.{' '}
-              <button type="button" className="text-link" onClick={()=>select('collections')}>Ver cobros →</button></p>}
-        </section>}
+        {decided&&!job.internal_job&&job.status!=='Entregado'&&<p className="inline-note mb-4">Decisión registrada. El importe a cobrar se emite en la etapa Cobros.{' '}
+          <button type="button" className="text-link" onClick={()=>select('collections')}>Ir a Cobros →</button></p>}
         {pipeline.latest?<CaseQuotes file={file} job={job} onChange={onChange}/>
           :<><p className="field-hint">Todavía no hay un presupuesto que el cliente pueda decidir.</p>
             <div className="mt-4"><Button onClick={()=>{select('budget');startEditor();}}>Crear el presupuesto del trabajo</Button></div></>}
       </section>}
-      {section==='collections'&&financial&&<section className="panel p-5">
-        <h2 className="font-semibold mb-4">{job.internal_job?'Costos reales del trabajo':'Cobros de este trabajo'}</h2>
-        {!job.internal_job&&pipeline.current==='approval'&&<p className="inline-note mb-4">El alcance vigente sigue siendo el aprobado; la última revisión espera su decisión. <button type="button" className="text-link" onClick={()=>select('approval')}>Revisar aprobación →</button></p>}
-        {job.internal_job?<><p className="inline-note mb-4">{workshopMoneyLabels.internalNote}</p>
-          <WorkshopCosts orderId={job.id} file={file} onChange={onChange}/></>
-          :<WorkshopCollections file={file} job={job} onChange={onChange}/>}
+      {section==='work'&&<section className="panel p-5">
+        <WorkCompletion job={job} onChange={onChange}/>
+        <h2 className={styles.sectionTitle}>Tareas</h2>
+        {can('tasks.read')?<TaskBoard orderId={job.id}/>:<p className="field-hint">La consulta de tareas requiere autorización.</p>}
+        {financial&&<div className="mt-5"><WorkshopCosts orderId={job.id} file={file} onChange={onChange}/></div>}
       </section>}
-      {section==='delivery'&&<section className="panel p-5"><h2 className="font-semibold mb-4">Entrega revisada</h2>
-        {car.in_rental_fleet&&<p className="inline-note mb-4">La entrega de taller no confirma limpieza ni disponibilidad para renta. <Link href="/vehiculos/bloqueos">Revise la liberación en Bloqueos.</Link></p>}
+      {section==='collections'&&financial&&<section className="panel p-5" aria-label={job.internal_job?'Costos reales del trabajo':'Cobros de este trabajo'}>
+        <h2 className={styles.sectionTitle}>{job.internal_job?'Costos reales del trabajo':'Cobros de este trabajo'}</h2>
+        {job.internal_job?<p className="inline-note mb-4">{workshopMoneyLabels.internalNote}</p>
+          :<WorkshopCollections file={file} job={job} onChange={onChange} onDecide={()=>select('approval')}/>}
+      </section>}
+      {section==='delivery'&&<section className="panel p-5"><h2 className={styles.sectionTitle}>Entrega del vehículo</h2>
+        {car.in_rental_fleet&&<p className="field-hint mb-4">Vehículo de flota: después de entregar, libérelo en <Link href="/vehiculos/bloqueos">Bloqueos</Link>.</p>}
         {financial&&can('expenses.write')?<WorkshopDeliveryReview orderId={job.id} onChange={onChange}
           quoteLabels={Object.fromEntries((file.quotes??[]).map(quote=>[quote.id,`${folio('PRE',quote.folio_number)} · Versión ${quote.revision}`]))}/>:<p>La revisión final requiere autorización financiera. Estado del trabajo: {job.status}.</p>}
       </section>}
-      {section==='tasks'&&<section className="panel p-5"><h2 className="font-semibold">Tareas del trabajo</h2>
-        <p className="field-hint mt-2">Seguimiento opcional: las tareas abiertas no impiden entregar el vehículo.</p>
-        {can('tasks.read')?<div className="mt-4"><TaskBoard orderId={job.id}/></div>:<p className="mt-4">La consulta de tareas requiere autorización.</p>}</section>}
       {section==='documents'&&filesSlot}
     </>}
     {(error||refreshError)&&<p role="alert" className="form-error mt-4">{error||refreshError}</p>}
-    <Link className="text-link mt-5 inline-block" href={orderHref(job.id)+'&seccion='+encodeURIComponent('Resumen')}>Enlace al resumen del folio</Link>
   </div>;
 }
 
@@ -229,7 +258,7 @@ function JobResponsible({orderId}:{orderId:string}){
       reason:'Responsable del trabajo',...(value?{responsibleName:value}:{})}
       :{orderId,description:'Responsable del trabajo',assignedTo:staff[0]?.id??'',
         ...(value?{responsibleName:value}:{})};
-    if(!task&&!payload.assignedTo){setError('No hay una cuenta de seguimiento autorizada.');return;}
+    if(!task&&!payload.assignedTo){setError('No hay una cuenta autorizada para registrar el responsable.');return;}
     const command=task?'assign':'create';
     const body=JSON.stringify({command,payload});
     if(attempt.current?.body!==body)attempt.current={body,key:crypto.randomUUID()};
@@ -247,7 +276,6 @@ function JobResponsible({orderId}:{orderId:string}){
       <input aria-label="Responsable del trabajo" maxLength={responsibleNameMaxLength} disabled={busy||!nameAvailable}
         value={name} onChange={event=>setName(event.target.value)}
         placeholder="Escriba el nombre de quien hace el trabajo"/></label>
-    <p className="field-hint">Es un nombre escrito. La cuenta de seguimiento de los permisos y cronómetros no cambia.</p>
     {!nameAvailable&&<p className="inline-note" role="status">{responsibleNameMigrationMessage}</p>}
     {error&&<p role="alert" className="form-error">{error}</p>}
     <Button type="submit" variant="outline" disabled={busy}>{busy?'Guardando…':'Guardar responsable'}</Button>

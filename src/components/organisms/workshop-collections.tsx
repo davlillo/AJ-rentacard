@@ -13,11 +13,13 @@ import {workshopCollections,workshopReconciliationAlarm} from '@/controladores/w
 import {supplierCredit} from '@/controladores/workshop-cost-entry';
 import {workshopAmountText,workshopCollectionState,workshopMoneyLabels,workshopReceivableOverview} from '@/controladores/workshop-money-language';
 import {ReceiptForm} from './linked-receipt';
-import {WorkshopCosts} from './workshop-costs';
 import {Disclosure} from './disclosure';
+import {ClientExtras} from './client-extras';
 import styles from './workshop-collections.module.css';
 
-type Props={file:CaseFile;job?:CaseOrder;onChange:()=>Promise<void>};
+type Props={file:CaseFile;job?:CaseOrder;onChange:()=>Promise<void>;
+  /** Opens the approval stage, where the client decision of a pending extra is recorded. */
+  onDecide?:()=>void};
 export function WorkshopCollections(props:Props){
   const {can}=useBusiness();
   // Unmount the entire private workspace synchronously, including forms and cached receipt history.
@@ -25,8 +27,8 @@ export function WorkshopCollections(props:Props){
   return <CollectionsWorkspace {...props}/>;
 }
 
-function CollectionsWorkspace({file,job,onChange}:Props){
-  const {can,data}=useBusiness();
+function CollectionsWorkspace({file,job,onChange,onDecide}:Props){
+  const {can}=useBusiness();
   const summary=workshopCollections(file,job?.id);
   // Plain wording over the canonical facts: the approved scope, what was invoiced, what
   // was collected and what is still pending. Nothing is issued, approved or settled here.
@@ -50,16 +52,30 @@ function CollectionsWorkspace({file,job,onChange}:Props){
   const documents=file.documents??[];
   const individual=documents.filter(document=>!document.grouped&&Number(document.scope_balance)>0);
   const advances=(file.advances??[]).filter(payment=>Number(payment.available_amount)>0);
-  const customer=data.customers.find(customer=>customer.id===job?.customer_id);
+  // A job with no shop costs says so, instead of two zeros that read as missing data.
+  const costsHint=!credit.known?'Costos del proveedor sin confirmar'
+    :!credit.lines.length?'Sin costos registrados'
+    :`${workshopMoneyLabels.paidToSupplier}: ${money(paidToSupplier/100)} · ${workshopMoneyLabels.pendingWithSupplier}: ${money(pendingWithSupplier/100)}`;
+  // What the block holds, in words, so it need not be opened to be understood.
+  const applied=(file.applications??[]).length;
+  const historyHint=!documents.length&&!applied?'Sin documentos ni cobros registrados'
+    :`${documents.length} ${documents.length===1?'documento de cobro':'documentos de cobro'} · ${applied} ${applied===1?'cobro registrado':'cobros registrados'}`;
   function open(next:'new'|'existing'|'issue'){setEditor(next);
     requestAnimationFrame(()=>editorRef.current?.focus());
   }
   if(job?.internal_job)return <p className="inline-note">{workshopMoneyLabels.internalNote}</p>;
+  // One primary action for the actual state: issue what is approved and not yet issued; otherwise
+  // collect an issued balance. A settled job offers no money action; before anything is issued an
+  // advance stays possible, but only as a secondary action.
+  const issueFirst=canIssue;
+  const unissued=summary.charged===0;
+  const collectFirst=!issueFirst&&individual.length>0;
+  const settled=!unissued&&individual.length===0&&overview.pending.value<=0&&!canIssue;
+  const offerAdvance=!settled&&individual.length===0&&job?.status!=='Entregado';
   return <section className={styles.workspace} aria-label="Cobros del trabajo">
     <header className={styles.heading}>
-      <div><p className={styles.eyebrow}>Estado de cobro</p><h3>{job?.service??'Este trabajo'}</h3>
-        <p>{customer?.name??'Cliente del trabajo'} · {job?.id}</p></div>
-      <span className={styles.status}>{summary.known?workshopCollectionState(summary.collectionState):'Saldo sin confirmar'}</span>
+      <h3 className="sr-only">{workshopMoneyLabels.receivableHeading}</h3>
+      <span className={styles.status} data-state={summary.known?summary.collectionState:'unknown'}>{summary.known?workshopCollectionState(summary.collectionState):'Saldo sin confirmar'}</span>
     </header>
     {!summary.known?<div role="status" className={styles.notice}>
       No se pudo confirmar el estado financiero. Actualice antes de registrar movimientos.
@@ -67,61 +83,39 @@ function CollectionsWorkspace({file,job,onChange}:Props){
       {documents.some(document=>document.grouped)&&<p>Documento compartido con otros trabajos. El saldo de este trabajo no está desglosado.
         {' '}<Link href="/cobros">Ver documento y registrar cobro en Cobros →</Link></p>}
     </div>:<>
-      <section className={styles.receivable} aria-label={workshopMoneyLabels.receivableHeading}>
-        <h4>{workshopMoneyLabels.receivableHeading}</h4>
-        <p className={styles.groupNote}>{workshopMoneyLabels.receivableNote}</p>
-        <section className={styles.agreed} aria-label={workshopMoneyLabels.agreedHeading}>
-          <h5>{overview.agreed.label}</h5>
-          <p className={styles.agreedValue}>{workshopAmountText(overview.agreed,money)}</p>
-          <p>{overview.agreed.note}</p>
-          <p className={styles.additional}>{overview.additionalNote}</p>
-        </section>
-        <dl className={styles.summary} aria-label="Resumen de cobros">
-          <div className={styles.pending}><dt>{overview.pending.label}</dt><dd>{money(overview.pending.value)}</dd><small>{overview.pending.note}</small></div>
-          <div><dt>{overview.issued.label}</dt><dd>{money(overview.issued.value)}</dd><small>{overview.issued.note}</small></div>
-          <div><dt>{overview.collected.label}</dt><dd>{money(overview.collected.value)}</dd><small>{overview.collected.note}</small></div>
-          <div><dt>{overview.advance.label}</dt><dd>{money(overview.advance.value)}</dd><small>{overview.advance.note}</small></div>
-        </dl>
-        {alarm?<p className={styles.alarm} data-testid="reconciliation-alarm">{alarm.text}</p>:
-          !overview.notInvoiced.available&&<p className={styles.agreement}>{overview.notInvoiced.label}: <strong>{workshopAmountText(overview.notInvoiced,money)}</strong>
-            <span>{overview.notInvoiced.note}</span></p>}
-        {inconsistent&&<p className={styles.notice}>El vehículo figura como propio de AJ, pero el trabajo tiene cliente. Revise el tipo de ingreso antes de emitir importes a cobrar. No se ha reclasificado el expediente.</p>}
-        {writable&&(!inconsistent||documents.length>0)&&<div className={styles.actions}>
-          <Button disabled={busy||receiptBusy} onClick={()=>open('new')}>{individual.length?'Registrar cobro':'Registrar anticipo'}</Button>
-          {advances.length>0&&individual.length>0&&<Button variant="outline" disabled={busy||receiptBusy} onClick={()=>open('existing')}>Usar anticipo disponible</Button>}
-          {canIssue&&<Button variant="outline" disabled={busy||receiptBusy} onClick={()=>open('issue')}>{workshopMoneyLabels.prepareAction}</Button>}
-        </div>}
-      </section>
-      {!documents.length&&<p className={styles.notice}>Aún no hay importe facturado al cliente para este trabajo. Un anticipo registra dinero recibido sin inventar deuda.</p>}
+      <dl className={styles.summary} aria-label="Resumen de cobros">
+        <div><dt title={overview.agreed.label}>Acordado</dt><dd>{workshopAmountText(overview.agreed,money)}</dd></div>
+        <div className={issueFirst?styles.attention:undefined}><dt title={overview.notInvoiced.label}>Por emitir</dt><dd>{workshopAmountText(overview.notInvoiced,money)}</dd></div>
+        <div className={!unissued&&overview.pending.value>0?styles.pending:undefined}><dt title={overview.pending.label}>Por cobrar</dt>
+          <dd>{unissued?<span className={styles.muted}>Nada emitido</span>:money(overview.pending.value)}</dd></div>
+        <div><dt title={overview.collected.label}>Cobrado</dt><dd>{money(overview.collected.value)}</dd>
+          {overview.advance.value>0&&<small>{overview.advance.label}: {money(overview.advance.value)}</small>}</div>
+      </dl>
+      {alarm?<p className={styles.alarm} data-testid="reconciliation-alarm">{alarm.text}</p>:
+        !overview.notInvoiced.available&&<p className={styles.agreement}>{overview.notInvoiced.label}: <strong>{workshopAmountText(overview.notInvoiced,money)}</strong>
+          <span>{overview.notInvoiced.note}</span></p>}
+      {inconsistent&&<p className={styles.notice}>El vehículo figura como propio de AJ, pero el trabajo tiene cliente. Revise el tipo de ingreso antes de emitir importes a cobrar.</p>}
+      {writable&&(!inconsistent||documents.length>0)&&(issueFirst||collectFirst||offerAdvance)&&<div className={styles.actions}>
+        {issueFirst&&<Button disabled={busy||receiptBusy} onClick={()=>open('issue')}>{workshopMoneyLabels.prepareAction} · {money(summary.unbilled)}</Button>}
+        {individual.length>0&&<Button variant={collectFirst?'default':'outline'} disabled={busy||receiptBusy} onClick={()=>open('new')}>Registrar cobro</Button>}
+        {offerAdvance&&<Button variant="outline" disabled={busy||receiptBusy} onClick={()=>open('new')}>Registrar anticipo</Button>}
+        {advances.length>0&&individual.length>0&&<Button variant="outline" disabled={busy||receiptBusy} onClick={()=>open('existing')}>Usar anticipo disponible</Button>}
+      </div>}
       {editor&&writable&&<div ref={editorRef} tabIndex={-1} className={styles.editor}>
         <div className={styles.editorHeading}><h4>{editor==='issue'?workshopMoneyLabels.prepareAction:editor==='existing'?'Usar anticipo disponible':'Registrar dinero recibido'}</h4>
-          <Button variant="outline" disabled={busy||receiptBusy} onClick={()=>setEditor(undefined)}>Cerrar editor</Button></div>
+          <Button variant="ghost" size="sm" disabled={busy||receiptBusy} onClick={()=>setEditor(undefined)}>Cerrar</Button></div>
         {editor==='issue'?<WorkshopIssueForm file={file} job={job!} onChange={onChange} onIssued={()=>setEditor(undefined)}/>
           :<ReceiptForm key={editor} customerId={job!.customer_id!} orderId={job!.id}
           onChange={onChange} onSaved={()=>setEditor(undefined)} onBusyChange={setReceiptBusy} revision={summary.revision}
           workshopContext={{mode:editor,documents:individual.map(document=>({id:document.id,balance:Number(document.scope_balance)})),advanceIds:advances.map(payment=>payment.id)}}
           presentation="embedded"/>}
       </div>}
-      <section className={styles.costs} aria-label={workshopMoneyLabels.costsHeading}>
-        <h4>{workshopMoneyLabels.costsHeading}</h4>
-        <section className={styles.supplier} aria-label={workshopMoneyLabels.pendingWithSupplier}>
-          <p className={styles.supplierNote}>{workshopMoneyLabels.costsNote}</p>
-          {credit.known&&credit.lines.some(line=>line.pending>0)&&<ul className={styles.supplierList}>
-            {credit.lines.filter(line=>line.pending>0).map(line=><li key={line.costId}>
-              <strong>{line.description}</strong>
-              <span>{line.supplier} · Costo {money(line.amount/100)} · Pagado {money(line.paid/100)} · Pendiente {money(line.pending/100)}</span>
-            </li>)}
-          </ul>}
-        </section>
-        <dl className={styles.costsTotals}>
-          <div><dt>{workshopMoneyLabels.paidToSupplier}</dt><dd>{money(paidToSupplier/100)}</dd>
-            <small>{workshopMoneyLabels.paidToSupplierNote}</small></div>
-          <div><dt>{workshopMoneyLabels.pendingWithSupplier}</dt><dd>{credit.known?money(pendingWithSupplier/100):'Sin confirmar'}</dd>
-            <small>{workshopMoneyLabels.pendingWithSupplierNote}</small></div>
-        </dl>
-        <WorkshopCosts orderId={job!.id} file={file} onChange={onChange} actionVariant="outline"/>
+      {job&&<ClientExtras file={file} job={job} onChange={onChange} onDecide={()=>onDecide?.()}
+        onIssue={canIssue?()=>open('issue'):undefined}/>}
+      <section className={styles.secondary} aria-label={workshopMoneyLabels.costsHeading}>
+        <h4>{workshopMoneyLabels.costsHeading}</h4><p>{costsHint}</p>
       </section>
-      <Disclosure className={styles.history} label="Documentos y movimientos" defaultOpen>
+      <Disclosure className={styles.history} label="Documentos y cobros" hint={historyHint}>
         <div className={styles.historyGrid}>
           <section><h4>Documentos de este trabajo</h4>
             {!documents.length&&<p>No hay importes facturados al cliente.</p>}

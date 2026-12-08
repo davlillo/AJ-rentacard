@@ -79,7 +79,30 @@ export function rentalWorkflow(booking:Reservation,commitments:Commitment[]):Ren
     description:'El vehículo fue devuelto y ya está liberado. Los saldos pendientes se cobran por separado.'}:
     {label:'Devuelto · pendiente de liberar',tone:'amber',step:2,action:'clean',
        description:conflict?'Hay un compromiso de este alquiler en conflicto. Revise y reprograma el bloqueo antes de liberar el vehículo.':
-         'La devolución ya se registró. La entrega y la liberación del vehículo se confirman desde el expediente del vehículo.'};
+         'La devolución ya se registró. Confirme aquí mismo la liberación del vehículo para reincorporarlo a la flota.'};
+}
+
+// The register also reads the server payment status of the reservation. Releasing the vehicle is
+// not the same as closing the money: a returned folio whose agreed charge was never issued keeps
+// an explicit Cuentas label instead of claiming it is finished. When the status is unknown (the
+// read failed or the user cannot see it) the operational label is returned unchanged.
+export function rentalRegisterWorkflow(booking:Reservation,commitments:Commitment[],
+  paymentStatus?:string|null):RentalWorkflow{
+  const flow=rentalWorkflow(booking,commitments);
+  if(flow.label!=='Alquiler finalizado')return flow;
+  if(paymentStatus==='Pagado')return flow;
+  if(paymentStatus==='Sin cargos'){
+    // Nothing was issued. An explicit zero-rate agreement has nothing to collect; an open-ended
+    // rental (no agreed total) or a positive agreement still owes its collection document.
+    if(booking.open_ended||Number(booking.total)>0)
+      return{label:'Devuelto · pendiente de cuentas',tone:'amber',step:3,action:null,
+        description:'La devolución está liberada, pero el importe acordado todavía no se emitió en Cuentas.'};
+    return flow;
+  }
+  if(paymentStatus==='Parcial'||paymentStatus==='Pendiente')
+    return{label:'Devuelto · pendiente de cuentas',tone:'amber',step:3,action:null,
+      description:'La devolución está liberada y queda un importe por cobrar en Cuentas.'};
+  return flow;
 }
 
 export function groupVehicleRentals(reservations:Reservation[],commitments:Commitment[]):{

@@ -36,6 +36,8 @@ const messages:Record<string,string>={
   ACKNOWLEDGE_PENDING_RECEPTION:'Confirme que revisó los datos de recepción aún pendientes. No se completarán automáticamente.',
   DELIVERY_ADJUSTMENT_REQUIRES_MANAGEMENT:'Solo gerencia puede registrar ajustes posteriores a la entrega.',
   DELIVERED_ORDER_REQUIRED:'El ajuste requiere una orden entregada con acta registrada.',
+  INVALID_WORK_COMPLETION:'No se pudo identificar el trabajo a finalizar.',
+  ORDER_NOT_FOUND:'El trabajo de taller no existe o no está autorizado.',
 };
 export async function workshopRpc<T>(name:string,args:Record<string,unknown>):Promise<T>{
   const {data,error}=await createSupabaseBrowserClient().rpc(name,args);
@@ -73,6 +75,7 @@ export async function timeCommand(command:TimeCommand,payload:Record<string,unkn
 export interface DeliveryChecklist {
   orderId:string;version:number;status:string;pendingFields:string[];costs:WorkshopCost[];pendingCosts:number;
   openTasks:{id:string;description:string;status:string}[];openTimers:TaskTimer[];pendingEstimate:string|null;
+  unbilledEstimate:boolean;
   approvedEstimateId:string|null;estimatedUnpaid:number;balancePolicy:string;
 }
 export interface WorkshopDelivery {
@@ -80,5 +83,13 @@ export interface WorkshopDelivery {
   checklist:DeliveryChecklist;responsible_id:string;created_at:string;
 }
 export async function deliveryChecklist(orderId:string):Promise<DeliveryChecklist>{return workshopRpc('workshop_delivery_checklist',{order_id:orderId});}
+export interface WorkCompletion {status:string;version:number;}
+// Explicit persisted completion of the Work stage. It is not inferred from payment,
+// tasks or a local state; only this command (or the delivery act) closes the stage.
+export async function completeWorkshopWork(
+  payload:{orderId:string;expectedVersion:number;note?:string},key:string,
+):Promise<WorkCompletion>{
+  return workshopRpc('complete_workshop_work',{payload,idempotency_key:key});
+}
 export async function deliverOrder(payload:Record<string,unknown>,key:string):Promise<WorkshopDelivery>{return workshopRpc('deliver_workshop_order',{payload,idempotency_key:key});}
 export async function loadDelivery(orderId:string):Promise<WorkshopDelivery|undefined>{return(await readRows<WorkshopDelivery>('workshop_deliveries','*')).find(delivery=>delivery.order_id===orderId);}

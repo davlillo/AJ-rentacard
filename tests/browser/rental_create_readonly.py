@@ -44,11 +44,17 @@ def protect(route):
     if '/auth/v1/' in url.path:
         route.fulfill(json={'user': {'id': USER, 'email': 'fixture@example.invalid'}})
     elif '/rest/v1/rpc/' in url.path:
+        if resource == 'session_permissions':
+            route.fulfill(status=404, json={'code': 'PGRST202', 'message': 'batch unavailable; use canonical per-permission checks'})
+            return
         if resource in ['has_permission', 'has_task_access']:
             permission = request.post_data_json.get('permission') if resource == 'has_permission' else 'tasks.read'
             route.fulfill(json=permission not in mode['denied'])
         elif resource == 'reservation_payment_summary':
             route.fulfill(json={})
+        elif resource == 'receivables_at':
+            # The folio list now reads issued receivables (read-only) to separate agreed from issued.
+            route.fulfill(json=[])
         elif resource == 'execute_reservation_command':
             body = request.post_data_json
             assert body['command'] in ['create', 'confirm'], 'No billing, payment or inspection allowed'
@@ -85,7 +91,8 @@ def protect(route):
         records = {'customers': customers, 'vehicles': [vehicle], 'reservations': [booking],
                    'rental_inspections': [], 'vehicle_commitments': [], 'reservation_evidence': [],
                    'customer_aliases': [], 'work_orders': [], 'expenses': [], 'workshop_tasks': [],
-                   'vehicle_files': []}
+                   'vehicle_files': [], 'customer_payments': [], 'payment_applications': [],
+                   'payment_refunds': [], 'billing_documents': []}
         if resource not in records:
             blocked.append(resource)
             route.abort()

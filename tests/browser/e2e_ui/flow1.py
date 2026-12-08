@@ -58,7 +58,8 @@ def main() -> None:
         page.goto(f"{BASE}/taller")
         page.wait_for_load_state("networkidle")
         if not state.get("orderId"):
-            page.get_by_role("button", name="Nueva entrada").click()
+            page.get_by_role("link", name="Nueva entrada").click()
+            page.wait_for_url('**/taller/nuevo/')
             page.wait_for_timeout(800)
             page.get_by_label("Cliente del trabajo").select_option(label="PRUEBA UI taller")
             page.wait_for_timeout(300)

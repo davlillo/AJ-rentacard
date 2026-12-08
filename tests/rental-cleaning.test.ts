@@ -19,7 +19,7 @@ test('the release review uses an explicit confirmed intent and both optimistic v
   const source=readFileSync(release,'utf8');
   assert.ok(source.includes('review_return_cleaning'));
   assert.ok(source.includes('expectedVehicleVersion'));
-  assert.ok(source.includes('Confirmar entrega y liberar el vehículo'));
+  assert.ok(source.includes('Liberar vehículo'));
   // The wording is about availability, never about a cleaning module.
   assert.doesNotMatch(source,/limpieza/i);
 });

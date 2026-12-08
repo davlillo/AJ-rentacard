@@ -3,27 +3,34 @@ import fontkit from '@pdf-lib/fontkit';
 import type {QuoteVersion} from '@/lib/supabase/estimates';
 import {folio} from '@/controladores/folios';
 import {drawQuotePdf,type PrintedQuote} from './quote-layout';
+import {quoteScopeProjection,type QuoteExportScope} from './quote-scope';
 
-export interface DocumentContent {title:string;reference:string;createdAt:string;sections:{heading:string;lines:string[]}[];quote?:PrintedQuote;}
+export interface DocumentContent {title:string;reference:string;createdAt:string;sections:{heading:string;lines:string[]}[];
+  scope?:QuoteExportScope;quote?:PrintedQuote;}
 const dollars=(value:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(value);
 
-export function quoteDocumentContent(quote:QuoteVersion):DocumentContent{
+export {quoteScopeAvailability,quoteScopeFileSuffix,quoteScopeLabels,quoteScopeTitles,type QuoteExportScope}
+  from './quote-scope';
+
+export function quoteDocumentContent(quote:QuoteVersion,scope:QuoteExportScope='full'):DocumentContent{
   // Whitelist client-visible values: never serialize the internal calculation or cost fields.
-  return{title:'Presupuesto de servicio',reference:`${folio('PRE',quote.folio_number)} · Versión ${quote.revision}`,
-    createdAt:quote.created_at,quote:{customer:quote.customer_snapshot.name,document:quote.customer_snapshot.document,
+  // A category scope is the same projection filtered by the saved line kind; the full
+  // scope keeps the stored totals exactly as before.
+  const projection=quoteScopeProjection(quote,scope);
+  return{title:projection.title,scope,reference:`${folio('PRE',quote.folio_number)} · Versión ${quote.revision}`,
+    createdAt:quote.created_at,quote:{title:projection.title,customer:quote.customer_snapshot.name,
+      document:quote.customer_snapshot.document,
       vehicle:`${quote.vehicle_snapshot.brand} ${quote.vehicle_snapshot.model} ${quote.vehicle_snapshot.year??''}`.trim(),
       plate:quote.vehicle_snapshot.plate||'Placa sin registrar',status:quote.status,
-      lines:quote.snapshot.lines.map(l=>({description:l.description,quantity:l.quantity,
-        unitPrice:Number(l.unitPrice??l.price/l.quantity),amount:l.price})),
-      subtotal:quote.snapshot.subtotal,discount:quote.snapshot.discount,total:quote.snapshot.total},sections:[
+      lines:projection.lines,subtotal:projection.subtotal,discount:projection.discount,total:projection.total},sections:[
       {heading:'Cliente y vehículo',lines:[quote.customer_snapshot.name,
         `Documento: ${quote.customer_snapshot.document||'Sin registrar'}`,
         `Vehículo: ${quote.vehicle_snapshot.brand} ${quote.vehicle_snapshot.model} ${quote.vehicle_snapshot.year} - ${quote.vehicle_snapshot.plate||'Placa sin registrar'}`,
         `Versión ${quote.revision} - Estado: ${quote.status}`]},
-      {heading:'Alcance de esta versión',lines:quote.snapshot.lines.map(line=>
-        `${line.quantity} x ${line.description}${quote.snapshot.method==='commercial'?` - ${dollars(line.price)}`:''}`)},
-      {heading:'Propuesta comercial',lines:[`Subtotal: ${dollars(quote.snapshot.subtotal)}`,
-        `Descuento: ${dollars(quote.snapshot.discount)}`,`Total antes de impuestos: ${dollars(quote.snapshot.total)}`,
+      {heading:'Alcance de esta versión',lines:projection.lines.map(line=>
+        `${line.quantity} x ${line.description}${quote.snapshot.method==='commercial'?` - ${dollars(line.amount)}`:''}`)},
+      {heading:'Propuesta comercial',lines:[`Subtotal: ${dollars(projection.subtotal)}`,
+        `Descuento: ${dollars(projection.discount)}`,`Total antes de impuestos: ${dollars(projection.total)}`,
         'El tratamiento de impuestos debe validarse antes de emitir documentos fiscales.']},
     ]};
 }

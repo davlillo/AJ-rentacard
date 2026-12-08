@@ -2,7 +2,7 @@ import {createSupabaseBrowserClient} from './client';
 import {readRows} from './business';
 import type {Customer} from '@/types';
 
-export interface Receivable {id:string;customer_id:string;current_customer_id:string;customer_snapshot:Customer;reservation_id:string|null;order_id:string|null;description:string;amount:number;balance:number;due_on:string;days_overdue:number;aging_bucket:string;grouped?:boolean;external_reference?:string;folio_number?:number;}
+export interface Receivable {id:string;customer_id:string;current_customer_id:string;customer_snapshot:Customer;reservation_id:string|null;order_id:string|null;description:string;amount:number;balance:number;due_on:string;days_overdue:number;aging_bucket:string;grouped?:boolean;external_reference?:string;folio_number?:number;issued_on?:string;created_at?:string;}
 export interface CustomerPayment {id:string;customer_id:string;amount:number;paid_on:string;method:string;account:string;reference:string;folio_number?:number;}
 export interface PaymentApplication {id:string;payment_id:string;document_id:string;amount:number;kind:string;effective_on:string;reason:string;created_by:string;}
 export interface PaymentRefund {id:string;payment_id:string;document_id:string|null;amount:number;refunded_on:string;reason:string;}
@@ -30,6 +30,11 @@ export async function loadBilling(cutoff:string){
     billingRpc<Receivable[]>('receivables_at',{cutoff}),readRows<CustomerPayment>('customer_payments','*'),
     readRows<PaymentApplication>('payment_applications','*'),readRows<PaymentRefund>('payment_refunds','*')]);
   return{documents,payments,applications,refunds};
+}
+// The list only needs the issued documents; reading payments and applications would be three
+// extra requests for amounts it never shows.
+export async function loadReceivables(cutoff:string):Promise<Receivable[]>{
+  return billingRpc<Receivable[]>('receivables_at',{cutoff});
 }
 export type BillingCommand='issue'|'pay'|'apply'|'refund'|'credit';
 export async function billingCommand(command:BillingCommand,payload:Record<string,unknown>,key:string):Promise<{id:string}>{

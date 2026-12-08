@@ -179,8 +179,8 @@ test('The workshop cost entry shows one entry with the three answers and no mech
 
 test('The collections section keeps the customer receivable first and states the supplier credit apart',()=>{
   const source=readFileSync(new URL('../src/components/organisms/workshop-collections.tsx',import.meta.url),'utf8');
-  const receivable=source.indexOf('Resumen de cobros');
-  const supplier=source.indexOf('workshopMoneyLabels.pendingWithSupplier');
+  const receivable=source.indexOf('aria-label="Resumen de cobros"');
+  const supplier=source.indexOf('aria-label={workshopMoneyLabels.costsHeading}');
   assert.ok(receivable>0&&supplier>receivable,'the supplier credit comes after the customer receivable');
   assert.match(source,/supplierCredit/);
   assert.match(source,/workshopMoneyLabels.costsHeading/);

@@ -12,7 +12,7 @@ from showcase_acceptance import assert_fits
 
 APP = 'http://127.0.0.1:3030'
 ROOT = Path('test-results/polish')
-READS = {'has_permission', 'has_task_access', 'vehicle_case_file', 'rental_case_file', 'vehicle_file_content',
+READS = {'has_permission', 'has_task_access', 'session_permissions', 'vehicle_case_file', 'rental_case_file', 'vehicle_file_content',
          'receivables_at', 'reservation_payment_summary', 'rental_paid_through', 'cash_diary',
          'workshop_assignees', 'workshop_expense_inbox', 'rental_alternatives', 'customer_document_list'}
 
@@ -143,8 +143,9 @@ def main():
             go(page, 'taller/')
             clients = page.locator('details').filter(has_text='Vehículos de clientes del taller').first
             assert clients.evaluate('(element) => element.open')
-            page.get_by_role('button', name='Nueva entrada', exact=True).click()
-            dialog = page.get_by_role('dialog')
+            page.get_by_role('link', name='Nueva entrada', exact=True).click()
+            page.wait_for_url('**/taller/nuevo/')
+            dialog = page.get_by_test_id('workshop-intake')
             # The intake is a three step wizard: client, vehicle, folio. Each step is reached
             # with its own advance control before the fields of the next step become visible.
             expect(dialog.get_by_label('Cliente del trabajo', exact=True)).to_be_visible()

@@ -20,12 +20,12 @@ export function RentalContracts({booking,open=false,summary='Contratos versionad
   async function submit(command:'version'|'accept',payload:Record<string,unknown>){const body=JSON.stringify({command,payload});
     if(attempt.current?.body!==body)attempt.current={body,key:crypto.randomUUID()};await contractCommand(command,payload,attempt.current.key);await reload();attempt.current=null;}
   return <Disclosure label={summary} hint={hint} defaultOpen={open}>
-    <p className="field-hint">Las condiciones acordadas con el cliente y su aceptación. Guardar una versión congela partes, vehículo, intervalo, precio y condiciones;
-      no se inventa una plantilla legal ni una firma. Guardar una versión o registrar una aceptación no cobra nada y no entrega el vehículo.</p>
+    <p className="field-hint">Guarde las condiciones acordadas y la aceptación del cliente. Cada versión conserva los datos del cliente, el vehículo, las fechas y el precio de ese momento. Guardar una versión o registrar una aceptación no cobra nada y no entrega el vehículo.</p>
+    {!contracts.length&&<p className="mt-4">Aún no hay un contrato guardado. Escriba las condiciones para conservar lo acordado con el cliente.</p>}
     <form className="operation-form" onSubmit={event=>{event.preventDefault();const f=new FormData(event.currentTarget);void run(async()=>{
       await submit('version',{reservationId:booking.id,parentId:contracts[0]?.id??null,conditions:String(f.get('conditions')),reason:String(f.get('reason'))});
     });}}><label className="form-field"><span>Condiciones completas del contrato</span><textarea name="conditions" required/></label>
-      <label className="form-field"><span>Motivo de versión contractual</span><input name="reason" required/></label><Button type="submit" disabled={busy}>Guardar versión de contrato</Button>
+      <label className="form-field"><span>Motivo para guardar esta versión</span><input name="reason" required/></label><Button type="submit" disabled={busy}>Guardar versión de contrato</Button>
     </form>
     {contracts.map(contract=>{const acceptance=acceptances.find(a=>a.contract_id===contract.id);return <article className="inline-note mt-4" key={contract.id}>
       <strong>Contrato V{contract.revision} · {contract.booking_snapshot.customer_snapshot.name}</strong><p>{contract.conditions}</p>

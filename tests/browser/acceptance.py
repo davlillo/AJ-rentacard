@@ -95,8 +95,9 @@ def main() -> None:
             print("PASS: vehicle registration", flush=True)
 
             go("/taller")
-            page.get_by_role("button", name="Nueva entrada", exact=True).click()
-            dialog = page.get_by_role("dialog")
+            page.get_by_role("link", name="Nueva entrada", exact=True).click()
+            page.wait_for_url('**/taller/nuevo/')
+            dialog = page.get_by_test_id("workshop-intake")
             dialog.get_by_label("Cliente", exact=True).select_option(label=source_name)
             vehicle_option = dialog.get_by_label("Vehículo", exact=True).locator("option").filter(has_text=plate)
             dialog.get_by_label("Vehículo", exact=True).select_option(value=vehicle_option.get_attribute("value"))

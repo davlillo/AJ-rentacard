@@ -24,6 +24,11 @@ interface ReceiptProps {
     advanceIds:string[];
   };
 }
+// The reference of a receipt is bookkeeping, not a decision: the operator already stated the date,
+// the method, the receiving account and the amount. The server stores whatever reference arrives
+// (it defaults it to an empty string), so a canonical one keeps the cash diary readable without
+// asking for a line the operator has to invent.
+export const receiptReference=(date:string)=>`Cobro ${date}`.trim();
 export function ReceiptForm(props:ReceiptProps){
   const {can}=useBusiness();
   if(props.workshopContext&&!can('expenses.read'))return <p className="inline-note">Información financiera restringida.</p>;
@@ -80,9 +85,10 @@ function ReceiptEditor({customerId:initialCustomer,orderId,reservationId,payment
       event.preventDefault();if(guarded&&(stale||recordsRevision!==revision||
         (workshopContext?.mode==='existing'&&!selectedPayment)||(workshopContext?.mode==='new'&&!!paymentId)))return;
       const f=new FormData(event.currentTarget);
-      const payload={customerId,amount,date:String(f.get('date')),
+      const date=String(f.get('date'));
+      const payload={customerId,amount,date,
         ...(scopedOrder?{orderId:scopedOrder}:scopedRental?{reservationId:scopedRental}:{}),
-        ...(target!=='advance'?{documentId:target}:{}),...(paymentId?{paymentId}:{method:String(f.get('method')),account:String(f.get('account')),reference:String(f.get('reference'))})};
+        ...(target!=='advance'?{documentId:target}:{}),...(paymentId?{paymentId}:{method:String(f.get('method')),account:String(f.get('account')),reference:receiptReference(date)})};
       void execute('money.receipt',payload,key=>recordLinkedReceipt(payload,key)).then(async saved=>{
         if(saved&&alive.current){setAmount('');if(onSaved)onSaved();else{setTarget('choose');await reload().catch(e=>setLoadError(e.message));}}
       });
@@ -114,8 +120,7 @@ function ReceiptEditor({customerId:initialCustomer,orderId,reservationId,payment
         max={Number.isFinite(maximum)?maximum:undefined} value={amount} onChange={event=>setAmount(event.target.value)}/></label>
         <label className="form-field"><span>{paymentId||workshopContext?.mode==='existing'?'Fecha de aplicación':'Fecha del cobro'}</span><input name="date" type="date" required max={localToday()} defaultValue={localToday()}/></label></div>
       {!paymentId&&workshopContext?.mode!=='existing'&&<><div className="form-grid"><label className="form-field"><span>Medio de pago</span><select aria-label="Medio de pago" name="method" required={!!workshopContext}><option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option></select></label>
-        <label className="form-field"><span>Cuenta o caja receptora</span><input name="account" required/></label></div>
-        <label className="form-field"><span>Referencia del pago</span><input name="reference" required/></label></>}
+        <label className="form-field"><span>Cuenta o caja receptora</span><input name="account" required/></label></div></>}
       {error&&<p role="alert" className="form-error">{error}</p>}
       {workshopContext&&document&&<p className={styles.receiptNotice}>Saldo de este trabajo en {folio('CAR',document.folio_number)}: {money(document.balance)}
         {Number(amount)>0&&Number(amount)<=maximum&&<> · Después de aplicar: {money(Number(document.balance)-Number(amount))}</>}</p>}

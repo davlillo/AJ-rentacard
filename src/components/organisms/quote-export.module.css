@@ -1,0 +1,19 @@
+.export { display: grid; gap: 10px; margin-top: 18px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: #fafbfd; min-width: 0; }
+.title { margin: 0; font-size: 13px; font-weight: 750; color: #1f3556; }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+/* A segmented control built from native radios: keyboard arrows, one tab stop. */
+.scopes { display: inline-flex; flex-wrap: wrap; gap: 2px; margin: 0; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: #edf1f6; min-width: 0; }
+.scope { position: relative; display: inline-flex; align-items: center; min-height: 36px; padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 650; color: #4d6080; cursor: pointer; transition: background-color .15s, color .15s; }
+.scope input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.scope:has(input:checked) { background: #fff; color: #1f3556; box-shadow: 0 1px 3px #1c304b1f; }
+.scope:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: 1px; }
+.scope[data-disabled] { color: #a3aebd; cursor: not-allowed; }
+.scope[data-disabled] input { cursor: not-allowed; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.hint { margin: 0; font-size: 12px; color: var(--muted-foreground); }
+@media (max-width: 560px) {
+  .scopes { display: grid; grid-template-columns: 1fr; width: 100%; }
+  .actions { width: 100%; }
+  .actions > button { flex: 1 1 0; }
+}
+@media (prefers-reduced-motion: reduce) { .scope { transition: none; } }

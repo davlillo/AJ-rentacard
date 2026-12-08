@@ -12,6 +12,7 @@ import {rentalWorkflow,rentalDateTime,rentalSectionHref,type RentalSection} from
 import type {Reservation,Commitment} from '@/lib/supabase/reservations';
 import type {CaseFile} from '@/lib/supabase/cases';
 import {ReceiptDialog} from './linked-receipt';
+import {rentalDepartureReadiness} from '@/controladores/rental-departure';
 import {rentalElapsed,rentalAccounts,rentalLifecycle,rentalMoneyEvidence,rentalPendingSentence} from '@/controladores/rental-lifecycle';
 
 export function RentalProgress({booking,commitments}:{booking:Reservation;commitments:Commitment[]}){
@@ -37,8 +38,12 @@ export function RentalDates({booking}:{booking:Reservation}){
     {booking.actual_return_at&&<div><dt>Devolución real</dt><dd>{rentalDateTime(booking.actual_return_at)}</dd></div>}</dl>;
 }
 
-export function RentalOperation({file,onSection,onConfirm,onFinish,busy=false,title='Operación del alquiler'}:{
-  file:CaseFile;onChange:()=>Promise<void>;onSection?:(section:RentalSection)=>void;onConfirm?:()=>void;onFinish?:()=>void;busy?:boolean;title?:string;
+export function RentalOperation({file,onSection,onConfirm,onFinish,onExtend,busy=false,title='Operación del alquiler',compact=false}:{
+  file:CaseFile;onChange:()=>Promise<void>;onSection?:(section:RentalSection)=>void;onConfirm?:()=>void;onFinish?:()=>void;
+  /** Opens the extension of the final date, the next action when the planned interval already ended. */
+  onExtend?:()=>void;busy?:boolean;title?:string;
+  /** The folio already shows the agreement facts: keep only money at a glance and the next action. */
+  compact?:boolean;
 }){
   const {can}=useBusiness();
   const [now,setNow]=useState(()=>Date.now());
@@ -50,6 +55,33 @@ export function RentalOperation({file,onSection,onConfirm,onFinish,busy=false,ti
   const next=flow.action==='confirm'?{label:'Confirmar reserva',section:'Resumen' as const}:
     flow.action==='depart'?{label:'Entregar vehículo',section:'Salida y devolución' as const}:
     flow.action==='return'?{label:'Terminar alquiler',section:'Salida y devolución' as const}:null;
+  const financial=file.financialAccess&&can('expenses.read');
+  // The handover names its real blocker before the operator tries it: the server keeps every guard.
+  const departure=flow.action==='depart'?rentalDepartureReadiness(booking,file.vehicle,now):null;
+  const blocked=departure&&!departure.ready?departure:null;
+  const departureAction=blocked&&can('orders.write')?(blocked.action==='correct-end'&&onExtend?
+    <Button disabled={busy} onClick={onExtend}><ClipboardCheck size={16}/>Extender fecha final</Button>:
+    blocked.action==='review-vehicle'&&onSection?<Button disabled={busy} onClick={()=>onSection('Salida y devolución')}>
+      <CarFront size={16}/>Revisar vehículo</Button>:
+    <Button disabled><ClipboardCheck size={16}/>Entregar vehículo</Button>):null;
+  const departureNote=blocked?<p className="rental-action-note" role="status"><CarFront size={15}/>{blocked.message}</p>:null;
+  const primary=next&&can('orders.write')&&(onSection?<Button disabled={busy} onClick={()=>{if(flow.action==='confirm'&&onConfirm)onConfirm();else if(flow.action==='return'&&onFinish)onFinish();else onSection(next.section);}}><ClipboardCheck size={16}/>{next.label}</Button>:
+    <Button asChild><Link href={rentalSectionHref(booking.id,next.section)}><ClipboardCheck size={16}/>{next.label}</Link></Button>);
+  if(compact)return <section className="panel rental-operation rental-operation-compact" aria-label={`Siguiente paso · ${folio('ALQ',booking.folio_number)}`}>
+    <header><div><span className="section-kicker">Siguiente paso</span>
+      <h2>{next?next.label:flow.label}</h2></div></header>
+    {financial&&accounts&&<dl className="operation-amounts rental-money">
+      <div><dt>Lo acordado</dt><dd>{accounts.agreed==null?'Sin total acordado':money(accounts.agreed)}</dd></div>
+      <div><dt>Emitido al cliente</dt><dd>{money(accounts.charged)}</dd></div>
+      <div><dt>Cobros aplicados</dt><dd className="amount-paid">{money(accounts.paid)}</dd></div>
+      <div className="amount-outstanding"><dt>Lo pendiente</dt><dd>{money(accounts.pending)}</dd>
+        <small>{rentalPendingSentence(accounts)}</small></div>
+    </dl>}
+    {financial&&amount.advances>0&&<p className="rental-advance">Anticipo disponible: <strong>{money(amount.advances)}</strong>.</p>}
+    <div className="rental-actions">{departureAction??primary}
+      {financial&&onSection&&<button className="text-link" onClick={()=>onSection('Cuentas')}>Ver cuentas →</button>}</div>
+    {departureNote??(flow.action==='depart'&&<p className="rental-action-note"><CarFront size={15}/>Requiere la inspección de entrega.</p>)}
+  </section>;
   return <section className="panel rental-operation" aria-label={`${title} · ${folio('ALQ',booking.folio_number)}`}>
     <header><div><span className="section-kicker">{title}</span><h2>{folio('ALQ',booking.folio_number)} · {booking.customer_snapshot.name}</h2></div>
       {!onSection&&<Link className="text-link" href={rentalSectionHref(booking.id)}>Abrir alquiler <ArrowUpRight size={14}/></Link>}</header>
@@ -77,14 +109,14 @@ export function RentalOperation({file,onSection,onConfirm,onFinish,busy=false,ti
           <Link className="text-link" href={rentalSectionHref(booking.id,'Cuentas')}>Emitir importe a cobrar →</Link>}</p>}
       {amount.advances>0&&<p className="rental-advance">Anticipo disponible: <strong>{money(amount.advances)}</strong>. Ya está recibido; puede aplicarlo a los importes emitidos.</p>}</>}
     <div className="rental-actions">
-      {next&&can('orders.write')&&(onSection?<Button disabled={busy} onClick={()=>{if(flow.action==='confirm'&&onConfirm)onConfirm();else if(flow.action==='return'&&onFinish)onFinish();else onSection(next.section);}}><ClipboardCheck size={16}/>{next.label}</Button>:
-        <Button asChild><Link href={rentalSectionHref(booking.id,next.section)}><ClipboardCheck size={16}/>{next.label}</Link></Button>)}
+      {departureAction??(next&&can('orders.write')&&(onSection?<Button disabled={busy} onClick={()=>{if(flow.action==='confirm'&&onConfirm)onConfirm();else if(flow.action==='return'&&onFinish)onFinish();else onSection(next.section);}}><ClipboardCheck size={16}/>{next.label}</Button>:
+        <Button asChild><Link href={rentalSectionHref(booking.id,next.section)}><ClipboardCheck size={16}/>{next.label}</Link></Button>))}
       {file.financialAccess&&can('expenses.read')&&(onSection?<button className="text-link" onClick={()=>onSection('Cuentas')}>Ver cobros →</button>:
         <Link className="text-link" href={rentalSectionHref(booking.id,'Cuentas')}>Ver cobros →</Link>)}
     </div>
-    {flow.action==='depart'&&<p className="rental-action-note"><CarFront size={15}/>La entrega requiere inspección, fechas vigentes y vehículo listo. Una reserva futura no inicia el alquiler.</p>}
-    {flow.action==='return'&&<p className="rental-action-note">La devolución termina el uso del vehículo; no registra un pago ni elimina el saldo.</p>}
-    {flow.action==='clean'&&<p className="rental-action-note"><CarFront size={15}/>El vehículo ya fue devuelto. Confirme la entrega y la liberación en este folio, en la etapa Devolución o en el Cierre del alquiler.</p>}
+    {departureNote??(flow.action==='depart'&&<p className="rental-action-note"><CarFront size={15}/>Requiere la inspección de entrega.</p>)}
+    {flow.action==='return'&&<p className="rental-action-note">La devolución no registra pagos ni elimina el saldo.</p>}
+    {flow.action==='clean'&&<p className="rental-action-note"><CarFront size={15}/>El vehículo ya fue devuelto. Libérelo en este folio, en la etapa Devolución o en el Cierre.</p>}
   </section>;
 }
 

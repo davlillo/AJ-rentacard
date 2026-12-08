@@ -7,3 +7,6 @@ out
 .venv
 test-results
 __pycache__
+.playwright-mcp
+.serena
+docs/ultimaspruebas.md

@@ -13,9 +13,22 @@ import styles from './workshop-intake.module.css';
 
 const emptyVehicle={plate:'',brand:'',model:'',year:'',color:'',category:'Sedán'};
 
+// The same intake flow serves two surfaces. Opened from a vehicle file it stays a dialog over
+// that file; «Nueva entrada» in Taller opens it as its own clean screen. One form, one command,
+// one set of checks: only the frame around it changes.
 export function WorkshopIntake(){
-  const {data,modal,can,command,close,refresh}=useBusiness();
-  const initial=data.vehicles.find(car=>car.id===modal.id);
+  const {modal,close}=useBusiness();
+  return <IntakeFlow vehicleId={modal.id} onClose={close} chrome="dialog"/>;
+}
+
+export function WorkshopIntakeScreen({vehicleId,onLeave}:{vehicleId?:string;onLeave:()=>void}){
+  return <IntakeFlow vehicleId={vehicleId} onClose={onLeave} chrome="page"/>;
+}
+
+function IntakeFlow({vehicleId,onClose,chrome}:{vehicleId?:string;onClose:()=>void;chrome:'dialog'|'page'}){
+  const {data,can,command,refresh}=useBusiness();
+  const close=onClose;
+  const initial=data.vehicles.find(car=>car.id===vehicleId);
   const [draft,setDraft]=useState<IntakeDraft>({
     internalJob:!!initial?.inRentalFleet,customerId:'',vehicleId:initial?.id??'',
     service:'',area:'Mecánica',due:'',newVehicle:null,
@@ -61,12 +74,16 @@ export function WorkshopIntake(){
     }catch(cause){setError((cause as Error).message);}
     finally{setBusy(false);}
   }
-  return <>
-    <Dialog open onOpenChange={open=>!open&&!busy&&!registering&&close()}>
-      <DialogContent className={styles.dialog} closeDisabled={busy||registering} data-testid="workshop-intake">
+  const dialog=chrome==='dialog';
+  const Title=dialog?DialogTitle:'h1';
+  const Intro=dialog?DialogDescription:'p';
+  const registration=registering&&<CustomerRegistrationDialog onClose={()=>setRegistering(false)} onSaved={id=>{
+    setCreatedCustomer({id,name:'Cliente recién registrado'});set({customerId:id});setRegistering(false);
+  }}/>;
+  const body=<>
         <header className={styles.header}><span className={styles.eyebrow}>TALLER / NUEVA ENTRADA</span>
-          <DialogTitle className={styles.title}>{orderId?'Folio creado':'Primero, identifiquemos la entrada'}</DialogTitle>
-          <DialogDescription>Cliente y vehículo → folio independiente → diagnóstico del trabajo.</DialogDescription>
+          <Title className={styles.title}>{orderId?'Folio creado':'Primero, identifiquemos la entrada'}</Title>
+          <Intro>Cliente y vehículo → folio independiente → diagnóstico del trabajo.</Intro>
         </header>
         <ol className={styles.steps} aria-label="Progreso de la entrada">
           {steps.map((label,index)=><li key={label} data-complete={progress>index} aria-current={!orderId&&step===index?'step':undefined}>
@@ -76,7 +93,7 @@ export function WorkshopIntake(){
         </ol>
         {orderId?<section className={styles.success} role="status"><ClipboardCheck size={32}/>
           <h2>{folio('OT',orderId)}</h2><p>La entrada quedó registrada. Continúe con la recepción y el diagnóstico en el folio.</p>
-          <Button asChild><Link href={orderHref(orderId)} onClick={close}>Abrir folio OT</Link></Button>
+          <Button asChild><Link href={orderHref(orderId)} onClick={dialog?close:undefined}>Abrir folio OT</Link></Button>
         </section>:<form onSubmit={event=>{event.preventDefault();if(step<2)setStep(step+1);else void submit();}}>
           <fieldset disabled={busy||locked} className={styles.fields}>
             <section hidden={step!==0}>
@@ -141,17 +158,24 @@ export function WorkshopIntake(){
             }catch{setError('No se pudo actualizar. Sus datos se conservan.');}finally{setBusy(false);}
           }}>Actualizar vehículo y revisar</Button>}
           <footer className={styles.footer}>
-            <Button type="button" variant="outline" disabled={busy} onClick={()=>step>0&&!locked?setStep(step-1):close()}>{step>0&&!locked?'Atrás':'Cerrar'}</Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={()=>step>0&&!locked?setStep(step-1):close()}>{step>0&&!locked?'Atrás':dialog?'Cerrar':'Volver'}</Button>
             <Button type="submit" disabled={busy||!can('orders.write')||
               (!locked&&(step===0?!identityReady:step===1?!vehicleReady:!draft.service.trim()||!vehicleReady||!identityReady))}>
               {busy?'Guardando…':locked?'Reintentar misma entrada':step===2?'Crear folio OT':'Continuar'}
             </Button>
           </footer>
         </form>}
+  </>;
+  if(!dialog)return <>
+    <section className={styles.screen} data-testid="workshop-intake" aria-busy={busy}>{body}</section>
+    {registration}
+  </>;
+  return <>
+    <Dialog open onOpenChange={open=>!open&&!busy&&!registering&&close()}>
+      <DialogContent className={styles.dialog} closeDisabled={busy||registering} data-testid="workshop-intake">
+        {body}
       </DialogContent>
     </Dialog>
-    {registering&&<CustomerRegistrationDialog onClose={()=>setRegistering(false)} onSaved={id=>{
-      setCreatedCustomer({id,name:'Cliente recién registrado'});set({customerId:id});setRegistering(false);
-    }}/>}
+    {registration}
   </>;
 }

@@ -11,14 +11,15 @@ import {RentalContracts} from '@/components/organisms/rental-contracts';
 import {RentalPeriods} from '@/components/organisms/rental-periods';
 import {CaseFiles} from './vehicle-case-screen';
 import {loadRentalCase,vehicleHref,type CaseFile} from '@/lib/supabase/cases';
-import {reservationCommand,salvadorDateTime,type Reservation,type ReservationEvidence,type ReservationCommand} from '@/lib/supabase/reservations';
+import {reservationCommand,salvadorDateTime,type Reservation,type ReservationCommand,type ReservationEvidence} from '@/lib/supabase/reservations';
 import {readRows} from '@/lib/supabase/business';
 import {money} from '@/controladores/finanzas';
 import {folio} from '@/controladores/folios';
-import {RentalOperation,RentalCollection,RentalDates} from '@/components/organisms/rental-operation';
+import {RentalOperation,RentalDates} from '@/components/organisms/rental-operation';
 import {VehicleReleaseReview} from '@/components/organisms/vehicle-release-review';
 import {RentalStageProgress} from '@/components/organisms/rental-stage-progress';
 import {RentalAccounts,RentalBillingDetail} from '@/components/organisms/rental-accounts';
+import {rentalAccountsDecision} from '@/controladores/rental-accounts-state';
 import {rentalDateTime,rentalSection,rentalSectionStage,rentalWorkflow,type RentalSection} from '@/controladores/rental-workflow';
 import {rentalExtensionPreview,type RentalExtensionPreview} from '@/controladores/rental-extension-preview';
 import {rentalElapsed,rentalLifecycle,rentalMoneyEvidence,rentalStages} from '@/controladores/rental-lifecycle';
@@ -26,6 +27,7 @@ import {stageAdvance,typingInFolio} from '@/controladores/stage-advance';
 import {Disclosure} from '@/components/organisms/disclosure';
 import {rentalDocument,type RentalDocumentFacts} from '@/lib/documents/rental-document';
 import {RentalDocumentExport} from '@/components/organisms/rental-document-export';
+import {RentalCancel} from '@/components/organisms/rental-cancel';
 import styles from './rental-case-screen.module.css';
 
 export function RentalCaseScreen(){const id=useSearchParams().get('id')??'';return <RentalContent key={id} id={id}/>;}
@@ -99,10 +101,18 @@ function RentalContent({id}:{id:string}){
   const evidence=rentalMoneyEvidence(visibleFile,booking,null);
   const lifecycle=rentalLifecycle(booking,flow,evidence);
   const accounts=lifecycle.accounts;
+  // The vehicle side may be finished while the accounts are not: the folio then says so, with the
+  // same words as the rental register, instead of "Alquiler finalizado".
+  const stateLabel=flow.label==='Alquiler finalizado'&&lifecycle.current!==4?'Devuelto · pendiente de cuentas':flow.label;
   const shown=stage??currentStage??0;
   // The closing stage states the status once: operational closure, the pending amount and,
   // while the vehicle is retained, that the release is confirmed from the vehicle dossier.
-  const pendingNote=financialAccess&&accounts?(accounts.pending>0?`Pendiente por cobrar: ${money(accounts.pending)}.`:'Sin saldo pendiente por cobrar.'):'Requiere acceso a los importes para ver el saldo.';
+  // The closing stage states the same accounts decision as Cuentas: an undefined amount is never
+  // "sin saldo", and only a trusted completion reads as settled.
+  const accountsDecision=rentalAccountsDecision({accounts:financialAccess?accounts:null,booking,
+    advances:(file.advances??[]).filter(payment=>Number(payment.available_amount)>0).length,
+    writable:can('expenses.write'),ordersWrite:can('orders.write')});
+  const pendingNote=financialAccess&&accounts?accountsDecision.status:'Requiere acceso a los importes para ver el saldo.';
   const elapsed=rentalElapsed(booking,Date.now());
   const duration=booking.open_ended?'Sin duración definida (alquiler sin fin)':
     elapsed.plannedDays===null?'Por definir':`${elapsed.plannedDays} ${elapsed.plannedDays===1?'día':'días'}`;
@@ -113,12 +123,14 @@ function RentalContent({id}:{id:string}){
     issuedAmount:evidence?evidence.charged:null,appliedAmount:evidence?evidence.paid:null,pendingAmount:evidence?evidence.balance:null,
     openEnded:!!booking.open_ended,statusLabel:booking.rental_state,createdAt:booking.created_at};
   // The operation carries the next action, so it stays where the rental still waits for one.
-  const operation=<RentalOperation file={visibleFile} onChange={reload} onSection={goToSection} busy={busy}
-    onFinish={()=>setFinishReview(true)}
+  // On the agreement stage the facts are already on screen: the card keeps only the
+  // money at a glance and the next action, without repeating dates or explanations.
+  const operation=<RentalOperation file={visibleFile} onChange={reload} onSection={goToSection} busy={busy} compact={shown===0}
+    onFinish={()=>setFinishReview(true)} onExtend={()=>{setStage(1);setOpenExtension(true);}}
     onConfirm={()=>{void mutate('confirm',{reservationId:id,expectedVersion:booking.version});}}/>;
   return <div className={styles.folio} ref={folioRef}><nav aria-label="Ubicación del alquiler" className="mb-5"><Link href="/alquileres/">Alquileres</Link> / {folio('ALQ',booking.folio_number)} · <Link href={vehicleHref(car.id)}>{car.plate}</Link></nav>
     <PageHeading eyebrow="FOLIO DEL ALQUILER" title={`${folio('ALQ',booking.folio_number)} · ${car.plate}`}
-      description={`${booking.customer_snapshot.name} · ${rentalWorkflow(booking,file.commitments).label}`}
+      description={`${booking.customer_snapshot.name} · ${stateLabel}`}
       actions={<Button variant="outline" disabled={busy} onClick={()=>{void readAndRefresh().catch(error=>setLoadError(error.message));}}>Actualizar alquiler</Button>}/>
     <RentalStageProgress booking={booking} commitments={file.commitments} evidence={evidence}
       shown={shown} onReturnToCurrent={()=>pickStage(null)} onSelect={index=>pickStage(index)}/>
@@ -127,38 +139,31 @@ function RentalContent({id}:{id:string}){
       <section className={styles.agreement} aria-label="Acuerdo del alquiler">
         <header className={styles.agreementHeader}>
           <div><span className="section-kicker">ACUERDO DEL ALQUILER</span>
-            <h2>Acuerdo del alquiler</h2>
-            <p>Lo pactado con el cliente: quién alquila, qué vehículo, cuándo se entrega y devuelve, y cuánto se acordó.</p></div>
-          <span className={styles.agreementState}>{flow.label}</span>
+            <h2>Acuerdo del alquiler</h2></div>
+          <span className={styles.agreementState} aria-label={`Estado del alquiler: ${stateLabel}`}>{stateLabel}</span>
         </header>
+        {/* The facts of what was agreed carry the agreement on their own. The state of the
+            rental is the pill above; the next action is the single primary button below. */}
         <dl className={styles.agreementFacts}>
           <div><dt>Cliente</dt><dd>{booking.customer_snapshot.name}</dd></div>
           <div><dt>Vehículo</dt><dd>{car.brand} {car.model} · {car.plate}</dd></div>
+          <div><dt>Estado del vehículo</dt><dd>{car.status}</dd></div>
           <div><dt>Entrega prevista</dt><dd>{rentalDateTime(booking.starts_at)}</dd></div>
           <div><dt>Devolución prevista</dt><dd>{booking.open_ended?'Sin fecha final definida':rentalDateTime(booking.ends_at)}</dd></div>
           <div><dt>Duración</dt><dd>{duration}</dd></div>
           <div><dt>Tarifa diaria</dt><dd>{money(booking.daily_rate)}</dd></div>
-          <div><dt>Total acordado</dt><dd>{booking.open_ended?'Sin total final acordado; documentar por períodos':money(booking.total)}</dd></div>
-          <div><dt>Estado del alquiler</dt><dd>{flow.label}</dd></div>
-          <div><dt>Estado del vehículo</dt><dd>{car.status}</dd></div>
+          <div className={styles.agreementTotal}><dt>Total acordado</dt><dd>{booking.open_ended?'Sin total final acordado; documentar por períodos':money(booking.total)}</dd></div>
         </dl>
-        <div className={styles.clientDocument}>
-          <h3>Descargar el detalle para el cliente</h3>
-          <p>Este es el documento informativo que el cliente recibe antes de que se le entregue el vehículo.
-            Se genera en este dispositivo: no emite importes a cobrar, no registra cobros y no guarda nada en el servidor.</p>
-          <RentalDocumentExport document={rentalDocument(documentFacts)}/>
+        <div className={styles.agreementFooter}>
+          <Disclosure className={styles.optionalBlock} label="Descargar el detalle para el cliente"
+            hint="Opcional · documento informativo antes de que se le entregue el vehículo">
+            <RentalDocumentExport document={rentalDocument(documentFacts)}/>
+          </Disclosure>
+          {booking.status!=='Cancelada'&&booking.rental_state==='Preparado'&&can('orders.write')&&
+            <RentalCancel key={'cancel:'+booking.id} busy={busy} error={error} onConfirm={reason=>mutate('cancel',
+              {reservationId:id,expectedVersion:booking.version,reason})}/>}
         </div>
-        <p className="inline-note mt-4">Pagar un período no libera el carro ni cancela la reserva. El alquiler sin fin acordado mantiene ocupación abierta.</p>
-        <RentalAgreements key={'agreements:'+booking.id} booking={booking} onChange={reload}
-          primary={booking.status!=='Borrador'}/>
-        {booking.status!=='Cancelada'&&booking.rental_state==='Preparado'&&can('orders.write')&&
-          <section className={styles.openBlock} aria-label="Cancelar reserva no entregada">
-            <h3 className={styles.openBlockTitle}>Cancelar reserva no entregada</h3>
-            <form className="operation-form" onSubmit={event=>{event.preventDefault();const f=new FormData(event.currentTarget);
-              void mutate('cancel',{reservationId:id,expectedVersion:booking.version,reason:String(f.get('reason'))});
-            }}><label className="form-field"><span>Motivo de cancelación operativa</span><input name="reason" required/></label>
-              <Button type="submit" variant="outline" disabled={busy}>Cancelar sin borrar deuda ni recibos</Button></form>
-          </section>}
+        <RentalNotes key={'notes:'+booking.id} reservationId={booking.id}/>
       </section>
       {(booking.status!=='Confirmada'||booking.rental_state==='Preparado')&&operation}
     </>}
@@ -171,45 +176,47 @@ function RentalContent({id}:{id:string}){
       </section>
     </>}
     {shown===2&&<section className="panel p-5" aria-label="Devolución del vehículo">
-      <RentalInspectionReview booking={booking} onChange={reload}/>
+      <RentalInspectionReview booking={booking} onChange={reload} vehicle={car}
+        onExtend={()=>{setStage(1);setOpenExtension(true);}}/>
       {['Devuelto','Cerrado'].includes(booking.rental_state)&&
         <div className="mt-5"><VehicleReleaseReview file={visibleFile} booking={booking} onChange={reload}/></div>}
     </section>}
     {shown===3&&<RentalAccounts file={visibleFile} booking={booking} onChange={reload}
       onOpenExtension={()=>{setStage(1);setOpenExtension(true);}}
-      collectionSlot={financialAccess&&can('expenses.write')?<RentalCollection file={visibleFile} onChange={reload}/>:null}/>}
+      onOpenClosing={()=>pickStage(4)}/>}
     {shown===4&&<>
       <section className="panel p-5" aria-label="Cierre del alquiler">
         <h2 className="font-semibold">Cierre del alquiler</h2>
-        <p className="field-hint mt-3">{flow.action==='clean'
-          ?`El alquiler quedó cerrado operativamente y el vehículo sigue retenido. ${pendingNote} Confirme abajo la entrega y la liberación del vehículo.`
-          :`El alquiler está cerrado operativamente. ${pendingNote}`}</p>
-        {['Devuelto','Cerrado'].includes(booking.rental_state)&&<div className={styles.releaseAction}>
-          <VehicleReleaseReview file={visibleFile} booking={booking} onChange={reload}/>
-        </div>}
-        <dl className={styles.agreementFacts}>
-          <div><dt>Folio</dt><dd>{folio('ALQ',booking.folio_number)}</dd></div>
-          <div><dt>Cliente</dt><dd>{booking.customer_snapshot.name}</dd></div>
-          <div><dt>Vehículo</dt><dd>{car.brand} {car.model} · {car.plate}</dd></div>
-          <div><dt>Entrega</dt><dd>{booking.actual_departure_at?rentalDateTime(booking.actual_departure_at):rentalDateTime(booking.starts_at)}</dd></div>
-          <div><dt>Devolución</dt><dd>{booking.actual_return_at?rentalDateTime(booking.actual_return_at):'Sin registro'}</dd></div>
-          <div><dt>Total acordado</dt><dd>{booking.open_ended?'Sin total final acordado':money(booking.total)}</dd></div>
-          <div><dt>Estado del vehículo</dt><dd>{car.status}</dd></div>
-          <div><dt>Pendiente por cobrar</dt><dd>{accounts?money(accounts.pending):'Requiere acceso a los importes'}</dd></div>
-        </dl>
+        <p className="field-hint mt-3">{pendingNote}</p>
+        <div className={styles.closing}>
+          {['Devuelto','Cerrado'].includes(booking.rental_state)&&<div className={styles.releaseAction}>
+            <VehicleReleaseReview file={visibleFile} booking={booking} onChange={reload}/>
+          </div>}
+          <dl className={styles.agreementFacts}>
+            <div><dt>Folio</dt><dd>{folio('ALQ',booking.folio_number)}</dd></div>
+            <div><dt>Cliente</dt><dd>{booking.customer_snapshot.name?.trim()&&booking.customer_snapshot.name.trim()!=='-'?booking.customer_snapshot.name:'Sin registro'}</dd></div>
+            <div><dt>Vehículo</dt><dd>{[car.brand,car.model,car.plate].filter(value=>value?.trim()&&value.trim()!=='-').join(' · ')||'Sin registro'}</dd></div>
+            <div><dt>Entrega</dt><dd>{booking.actual_departure_at?rentalDateTime(booking.actual_departure_at):'Sin registro'}</dd></div>
+            <div><dt>Devolución</dt><dd>{booking.actual_return_at?rentalDateTime(booking.actual_return_at):'Sin registro'}</dd></div>
+            <div><dt>Total acordado</dt><dd>{booking.open_ended?'Por definir':booking.total==null?'Sin registro':money(booking.total)}</dd></div>
+            <div><dt>Estado del vehículo</dt><dd>{car.status?.trim()&&car.status.trim()!=='-'?car.status:'Sin registro'}</dd></div>
+            <div><dt>Pendiente por cobrar</dt><dd>{accounts?(accountsDecision.mode==='undefined-amount'?'Por definir':money(accounts.pending)):'Requiere acceso a los importes'}</dd></div>
+          </dl>
+        </div>
       </section>
       {financialAccess&&<Disclosure className={styles.optionalBlock} label="Gastos de este alquiler"
-        hint="Opcional · registre un gasto solo si pagó algo de este alquiler">
+        hint="Registre lo que pagó por este alquiler para consultar sus gastos.">
         {(file.expenses??[]).map(e=><p className="inline-note mt-4" key={e.id}>{e.date} · {e.id} · {e.concept} · {money(e.scope_amount??e.amount)}</p>)}
-        {!file.expenses?.length&&<p className="mt-4">No hay gastos asignados a este alquiler.</p>}
+        {!file.expenses?.length&&<p className="mt-4">Aún no hay gastos registrados. Agregue un gasto para llevar cuenta de lo pagado por este alquiler.</p>}
         {can('expenses.write')&&<Button className="mt-4" variant="outline" onClick={()=>open('gasto',`reservation:${id}`)}>Registrar gasto en este alquiler</Button>}
       </Disclosure>}
       <div className={styles.closingFiles}>
-        <Disclosure className={styles.optionalBlock} label="Fotos y documentos" hint="Opcional · guarde fotos o soportes">
+        <Disclosure className={styles.optionalBlock} label="Fotos y documentos" hint="Guarde fotos de entrega y devolución y otros documentos de este alquiler.">
+          {!file.files.length&&<p className="mt-4">Agregue fotos o documentos para conservar un registro del alquiler.</p>}
           <CaseFiles file={file} reservationId={id} onChange={reload}/>
         </Disclosure>
       </div>
-      <RentalContracts booking={booking} summary="Contrato del alquiler" hint="Opcional · condiciones y aceptación del contrato"/>
+      <RentalContracts booking={booking} summary="Contrato del alquiler" hint="Guarde las condiciones acordadas y registre la aceptación del cliente."/>
     </>}
     {(error||loadError)&&<p role="alert" className="form-error mt-4">{error||loadError}</p>}
   </div>;
@@ -293,19 +300,19 @@ function RentalExtension({booking,onChange,onCharges,open=false,onOpenChange}:{
   </Disclosure>;
 }
 
-function RentalAgreements({booking,onChange,primary=false}:{booking:Reservation;onChange:()=>Promise<void>;primary?:boolean}){
-  const {can}=useBusiness();const [notes,setNotes]=useState<ReservationEvidence[]>([]);const [loadError,setLoadError]=useState('');
-  const reload=useCallback(async()=>{setNotes((await readRows<ReservationEvidence>('reservation_evidence','*')).filter(note=>note.reservation_id===booking.id));},[booking.id]);
-  const {busy,error,execute}=useCaseAction(async()=>{await reload();await onChange();});
-  useEffect(()=>{void reload().catch(error=>setLoadError(error.message));},[reload]);
-  return <section className={styles.openBlock} aria-label="Acuerdos y observaciones del folio">
-    <h3 className={styles.openBlockTitle}>Acuerdos y observaciones del folio</h3>
-    {notes.map(note=><article className="inline-note mt-4" key={note.id}><p>{note.body}</p><small>{rentalDateTime(note.created_at)}</small></article>)}
-    {can('orders.write')&&<form className="operation-form" onSubmit={event=>{event.preventDefault();const form=event.currentTarget;const body=String(new FormData(form).get('body'));
-      const payload={reservationId:booking.id,body};
-      void execute('reservation.evidence',payload,key=>reservationCommand('evidence',payload,key)).then(ok=>{if(ok)form.reset();});
-    }}><label className="form-field"><span>Acuerdo u observaciones de la reserva</span><textarea name="body" required maxLength={20000}/></label>
-      <Button type="submit" variant={primary?undefined:'outline'} disabled={busy}>Guardar acuerdo u observaciones</Button></form>}
-    {(error||loadError)&&<p className="form-error" role="alert">{error||loadError}</p>}
-  </section>;
+// Observations recorded on the folio before the inline form was retired. They stay
+// readable, never editable here, behind a secondary disclosure that only appears when
+// the folio actually has some, so no historical record is hidden.
+function RentalNotes({reservationId}:{reservationId:string}){
+  const [notes,setNotes]=useState<ReservationEvidence[]>([]);const [loadError,setLoadError]=useState('');
+  useEffect(()=>{let active=true;
+    void readRows<ReservationEvidence>('reservation_evidence','*').then(rows=>{if(active)setNotes(rows
+      .filter(note=>note.reservation_id===reservationId).sort((a,b)=>b.created_at.localeCompare(a.created_at)));})
+      .catch(error=>{if(active)setLoadError(error.message);});
+    return()=>{active=false;};},[reservationId]);
+  if(loadError)return <p className="field-hint" role="status">No se pudieron cargar las observaciones registradas: {loadError}</p>;
+  if(!notes.length)return null;
+  return <Disclosure className={styles.optionalBlock} label={`Observaciones registradas (${notes.length})`} hint="Solo lectura · historial del folio">
+    <ul className={styles.notes}>{notes.map(note=><li key={note.id}><p>{note.body}</p><small>{rentalDateTime(note.created_at)}</small></li>)}</ul>
+  </Disclosure>;
 }

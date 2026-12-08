@@ -117,6 +117,9 @@ def main():
                 return
             requests.append(rpc)
             payload = request.post_data_json
+            if rpc == 'session_permissions' and not mode['finance_allowed']:
+                route.fulfill(status=404, json={'code': 'PGRST202', 'message': 'restricted fixture uses per-permission checks'})
+                return
             if rpc == 'has_permission' and payload['permission'] in ['expenses.read', 'expenses.write'] and not mode['finance_allowed']:
                 route.fulfill(json=False)
                 return

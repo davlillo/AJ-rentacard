@@ -52,6 +52,20 @@ export async function caseRpc<T>(name:string,args:Record<string,unknown>):Promis
 export function loadCase(vehicleId:string,orderId?:string):Promise<CaseFile>{
   return caseRpc('vehicle_case_file',{vehicle_id:vehicleId,order_id:orderId??null});
 }
+export interface CollectionCaseFiles {rentals:Record<string,CaseFile>;orders:Record<string,CaseFile>;}
+// One authorized request for the visible collection cards instead of one case RPC per card. On a
+// database without the batch migration it falls back to the existing per-card reads, so a rollout
+// of the app before the SQL keeps working (slower, never less authorized).
+export async function loadCollectionCaseFiles(rentalIds:string[],orderIds:string[]):Promise<CollectionCaseFiles>{
+  const {data,error}=await createSupabaseBrowserClient().rpc('collection_case_files',{rental_ids:rentalIds,order_ids:orderIds});
+  if(!error)return data as CollectionCaseFiles;
+  if(error.code!=='PGRST202'&&error.code!=='42883')throw new Error(messages[error.message]??'No se completó la operación. Revise los datos y actualice antes de reintentar.');
+  const rentals=await Promise.all(rentalIds.map(async id=>[id,await loadRentalCase(id)] as const));
+  const orders=await Promise.all(orderIds.map(async id=>{
+    const vehicle=await findOrderVehicle(id);return [id,await loadCase(vehicle,id)] as const;
+  }));
+  return{rentals:Object.fromEntries(rentals),orders:Object.fromEntries(orders)};
+}
 export async function findOrderVehicle(orderId:string):Promise<string>{
   const {data,error}=await createSupabaseBrowserClient().from('work_orders').select('vehicle_id').eq('id',orderId).maybeSingle();
   if(error||!data)throw new Error('El ingreso no existe o no está autorizado para esta sesión.');

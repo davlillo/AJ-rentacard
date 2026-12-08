@@ -23,16 +23,17 @@ function block(source:string,start:string,end:string):string{
   return source.slice(from,to);
 }
 
-test('After an approval decision the approval stage offers the issuance inline',()=>{
-  const approval=block(read(SCREEN),"{section==='approval'","{section==='collections'");
-  assert.match(approval,/Emitir importe a cobrar/);
-  assert.match(approval,/No recibe dinero ni cambia el costo\./);
-  // It reuses the shared issuance form component; no second bill_scope call site.
-  assert.match(approval,/<WorkshopIssueForm/);
-  // The approved total is shown as the reference of the issuance.
-  assert.match(approval,/approvedScope/);
-  // The card comes before the quote tables so it is never buried below them.
-  assert.ok(approval.indexOf('issueCard')<approval.indexOf('<CaseQuotes'),'the issuance card must precede the quote list');
+test('After an approval decision the folio points the issuance to the collections stage',()=>{
+  const approval=block(read(SCREEN),"{section==='approval'","{section==='work'");
+  // Approval keeps only its primary action: the client decision.
+  assert.match(approval,/Ir a Cobros/);
+  assert.equal(/Emitir importe a cobrar/.test(approval),false);
+  assert.equal(/<WorkshopIssueForm/.test(approval),false);
+  // The shared issuance form lives in the collections stage, where the amount is issued.
+  const collections=read(COLLECTIONS);
+  assert.match(collections,/export function WorkshopIssueForm/);
+  assert.match(collections,/<WorkshopIssueForm/);
+  assert.match(collections,/prepareAction/);
   // The quote list no longer carries its own issuance control.
   assert.equal(read('src/components/organisms/case-quotes.tsx').includes("'bill_scope'"),false);
 });
@@ -67,12 +68,14 @@ test('The delivery review names each blocker with its resolving stage',()=>{
   const delivery=read(DELIVERY);
   assert.match(delivery,/deliveryPendingCost/);
   assert.match(delivery,/clasificar en/);
-  assert.match(delivery,/seccion='\+encodeURIComponent\('Costos'\)/);
+  // Every link resolves through one helper that encodes the section of the folio.
+  assert.match(delivery,/const href=\(section:string\)=>orderHref\(orderId\)\+'&seccion='\+encodeURIComponent\(section\)/);
+  assert.match(delivery,/href\('Costos'\)/);
   // The undecided revision points at the stage where the decision happens.
-  assert.match(delivery,/encodeURIComponent\('Aprobación del cliente'\)/);
+  assert.match(delivery,/href\('Aprobación del cliente'\)/);
   // Open tasks are named, not just counted.
   assert.match(delivery,/openTasks\.map/);
-  assert.match(delivery,/encodeURIComponent\('Tareas'\)/);
+  assert.match(delivery,/href\('Tareas'\)/);
   assert.match(delivery,/>Costos del trabajo<\/Link>/);
   assert.match(delivery,/>revisar en Tareas<\/Link>/);
 });

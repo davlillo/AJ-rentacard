@@ -4,7 +4,7 @@ import type {RentalWorkflow} from './rental-workflow';
 import {rentalStages} from './rental-workflow';
 import {money} from './finanzas';
 import {operationMoney} from './operation-money';
-import {rentalExtraDocumentIds,rentalPeriodCharge,type RentalPeriodDocument} from './rental-issue-modal';
+import {rentalExtraDocumentIds,rentalIssuePeriodReason,rentalPeriodCharge,type RentalPeriodDocument} from './rental-issue-modal';
 
 const dayMs=86400000;
 export {rentalStages};
@@ -25,6 +25,10 @@ export interface RentalAccounts {
   // The part of the agreed amount that the folio already carries: the documents of the period of
   // the rental, or the money already received when no document of the period exists yet.
   covered:number;
+  // Whether the folio can assert completion from money facts. A return alone is not a settlement:
+  // an open-ended rental has no agreed total and a folio with nothing issued still owes its
+  // document, so both stay false even when the arithmetic pending happens to be zero.
+  completionTrusted:boolean;
 }
 
 // Without the current financial access there is no money evidence at all.
@@ -38,8 +42,12 @@ export function rentalMoneyEvidence(file:CaseFile,booking:Reservation,estimate:n
   const periodCharged=rentalPeriodCharge(documents);
   const periodPaid=(file.applications??[]).filter(application=>!extraDocuments.has(application.document_id))
     .reduce((sum,application)=>sum+(application.kind==='Aplicacion'?1:-1)*Number(application.scope_amount),0);
+  // The agreed total is a persisted fact. A missing or unreadable value is unknown, never zero:
+  // defaulting it to zero is what made a returned rental look settled without any document.
+  const total=booking.total===null||booking.total===undefined?null:Number(booking.total);
+  const agreed=booking.open_ended||total===null||!Number.isFinite(total)?null:total;
   return{charged:totals.charged,balance:totals.balance,paid:totals.paid,advances:totals.advances,
-    agreed:booking.open_ended?null:Number(booking.total)||0,estimate,periodCharged,periodPaid};
+    agreed,estimate,periodCharged,periodPaid};
 }
 
 export function rentalAccounts(evidence:RentalMoneyEvidence|null):RentalAccounts|null{
@@ -65,8 +73,15 @@ export function rentalAccounts(evidence:RentalMoneyEvidence|null):RentalAccounts
   const pending=Math.round((pendingIssued+pendingToEmit)*100)/100;
   const unissued=pendingToEmit;
   // A receivable exists only when a document was issued and it still carries a balance.
+  const settled=charged>0&&balance<=0;
+  // Completion is trusted only when there is no pending amount and the evidence proves the
+  // agreement is closed: an issued document with no balance, or an explicit zero agreement.
+  // An open-ended rental (agreed===null) or a folio with nothing issued is not settled by a
+  // return, even though its pending amount is zero by construction.
+  const overIssued=agreed!==null&&Math.round((covered-agreed)*100)>0;
+  const completionTrusted=!overIssued&&pending<=0&&(settled||agreed===0);
   return{agreed,estimate:evidence.estimate,charged,paid,balance,advances:evidence.advances,
-    unissued,issued:charged>0,settled:charged>0&&balance<=0,pending,pendingIssued,pendingToEmit,covered};
+    unissued,issued:charged>0,settled,pending,pendingIssued,pendingToEmit,covered,completionTrusted};
 }
 
 // The next step is described with the exact meaning of each amount.
@@ -95,6 +110,8 @@ export function rentalPendingSentence(accounts:RentalAccounts):string{
       'El importe está acordado con el cliente, pero el documento de cobro todavía no se le emitió.';
   if(accounts.agreed===null)
     return 'Este alquiler no tiene un total acordado: el pendiente viene solo de los documentos de cobro emitidos.';
+  if(accounts.agreed!==null&&accounts.covered>accounts.agreed)
+    return 'El documento no tiene saldo pendiente, pero el importe emitido supera lo acordado. Revise el acuerdo y los documentos en Cuentas.';
   return 'No hay importe pendiente: lo acordado ya fue emitido y cobrado.';
 }
 // Plain words for the operator: what was agreed, what was already issued and what is still to be
@@ -122,7 +139,7 @@ export function reconciliationAlarm(agreed:number|null|undefined,issued:number|n
     ?(issuedAmount>0
       ?`Facturado ${money(issuedAmount)} de ${money(agreedAmount)} acordados · faltan ${money(difference)} por emitir.`
       :`Todavía no se emitió ningún importe: de ${money(agreedAmount)} acordados · faltan ${money(difference)} por emitir.`)
-    :`Facturado ${money(issuedAmount)} de ${money(agreedAmount)} acordados · hay ${money(-difference)} de diferencia por revisar.`;
+    :`Facturado ${money(issuedAmount)} de ${money(agreedAmount)} acordados · supera lo acordado por ${money(-difference)}. Revise el acuerdo y los documentos en Cuentas.`;
   return{agreed:agreedAmount,issued:issuedAmount,difference,text};
 }
 // The alarm of a rental: the agreed total of the contract against what the period already
@@ -139,15 +156,42 @@ export function rentalLifecycle(booking:Reservation,_workflow:RentalWorkflow,evi
   const returned=booking.status==='Confirmada'&&['Devuelto','Cerrado'].includes(booking.rental_state);
   // The displayed stage is derived, never persisted: the vehicle state gives the first steps and
   // the money gives the last ones. A rental that still owes money never reads as finished, and
-  // without money evidence the settlement cannot be asserted either.
+  // neither does one whose money facts are missing: returning the vehicle is not a settlement.
+  // Completion is reached only through `completionTrusted`, never because a missing agreed total
+  // or an unissued charge produced a zero pending amount.
   const current=booking.status==='Cancelada'?null:booking.status==='Borrador'?0:
-    booking.rental_state==='Preparado'?0:returned?(accounts&&accounts.pending<=0?4:3):2;
+    booking.rental_state==='Preparado'?0:returned?(accounts?.completionTrusted?4:3):2;
   const stages=rentalStages.map((label,index)=>({label,
     complete:current!==null&&index<current,current:current!==null&&index===current}));
   return{current,currentIndex:current,accounts,stages};
 }
 
-function timestamp(value:string|undefined|null):number{
+// The order of the rental register: what still needs the operator's hands comes first and what is
+// already over sinks to the end. The rank reads the same derived workflow the row already shows, so
+// the list never disagrees with the status beside it. Inside a rank the newest delivery leads and
+// the oldest sinks, and the id breaks a tie, so the order is stable across reloads and paginates
+// without jumping. The date is the persisted rental timestamp, never the folio number.
+export const rentalRegisterRanks=['Reserva sin confirmar','Reserva confirmada','Alquiler en curso',
+  'Devuelto · pendiente de liberar','Devuelto · pendiente de cuentas','Alquiler finalizado','Reserva cancelada'] as const;
+export function rentalRegisterRank(workflow:{label:string}):number{
+  const rank=rentalRegisterRanks.indexOf(workflow.label as typeof rentalRegisterRanks[number]);
+  // An unknown label is still active work: it sorts before the finished ranks, never after them.
+  return rank===-1?rentalRegisterRanks.indexOf('Alquiler en curso'):rank;
+}
+export function compareRentalRegister<T extends {starts_at:string;id:string}>(
+  a:T,b:T,workflow:(booking:T)=>{label:string}):number{
+  const rank=rentalRegisterRank(workflow(a))-rentalRegisterRank(workflow(b));
+  if(rank!==0)return rank;
+  // A delivery date that cannot be read is not a date: it sorts last inside its rank instead of
+  // pretending to be the epoch and jumping to the front.
+  const left=timestamp(a.starts_at),right=timestamp(b.starts_at);
+  const known=Number(Number.isFinite(right))-Number(Number.isFinite(left));
+  if(known!==0)return known;
+  if(Number.isFinite(left)&&Number.isFinite(right)&&left!==right)return right-left;
+  return a.id.localeCompare(b.id);
+}
+
+export function timestamp(value:string|undefined|null):number{
   if(!value)return NaN;
   const date=value.slice(0,10);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return NaN;
@@ -187,16 +231,22 @@ export function rentalAgreementTotals(startsAt:string,endsAt:string|null,rate:nu
   return{days,total};
 }
 
-export interface PeriodInput {startsOn:string;endsOn:string;date:string;dueOn:string;amount:string;reason:string;}
+// The reason of a period is not a decision of the operator: the period, its dates and its amount
+// already say what was agreed. The server still requires a non-empty reason for every documented
+// period, so when the caller does not carry one it is derived from the same dates of the period.
+export interface PeriodInput {startsOn:string;endsOn:string;date:string;dueOn:string;amount:string;reason?:string;}
 export function reviewRentalPeriod(booking:Reservation,input:PeriodInput,periods:{starts_on:string;ends_on:string}[]){
   if([input.startsOn,input.endsOn,input.date,input.dueOn].some(value=>
     !/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(timestamp(value)))||
     input.startsOn>input.endsOn||input.dueOn<input.date)throw new Error('Revise las fechas del período y del importe a cobrar.');
   if(!/^\d+(\.\d{1,2})?$/.test(input.amount)||!Number.isFinite(Number(input.amount))||Number(input.amount)<=0)
     throw new Error('Revise el importe positivo con hasta dos decimales.');
-  if(!input.reason.trim())throw new Error('Indique el acuerdo del período.');
+  // An explicit reason that is blank is still a mistake of the caller; an absent one is resolved
+  // from the dates of the period, so the form never has to ask for prose it cannot improve.
+  if(input.reason!==undefined&&!input.reason.trim())throw new Error('Indique el acuerdo del período.');
+  const reason=input.reason?.trim()||rentalIssuePeriodReason(input.startsOn,input.endsOn);
   if(periods.some(period=>input.startsOn<=period.ends_on&&input.endsOn>=period.starts_on))
     throw new Error('El período se superpone con días ya documentados. Revise los importes ya documentados.');
   return Object.freeze({payload:Object.freeze({reservationId:booking.id,expectedVersion:booking.version,
-    startsOn:input.startsOn,endsOn:input.endsOn,date:input.date,dueOn:input.dueOn,amount:input.amount,reason:input.reason.trim()})});
+    startsOn:input.startsOn,endsOn:input.endsOn,date:input.date,dueOn:input.dueOn,amount:input.amount,reason})});
 }

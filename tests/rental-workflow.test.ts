@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {rentalDateTime,rentalWorkflow,groupVehicleRentals,rentalSection,rentalSectionHref} from '../src/controladores/rental-workflow';
+import {rentalDateTime,rentalWorkflow,rentalRegisterWorkflow,groupVehicleRentals,rentalSection,rentalSectionHref} from '../src/controladores/rental-workflow';
+import {rentalRegisterRank} from '../src/controladores/rental-lifecycle';
 import {operationMoney} from '../src/controladores/operation-money';
 import type {Reservation,Commitment} from '../src/lib/supabase/reservations';
 import type {CaseFile} from '../src/lib/supabase/cases';
@@ -31,6 +32,27 @@ test('return is not complete until its own cleaning is explicitly reviewed',()=>
   assert.equal(rentalWorkflow(reviewed,[{...cleaning,active:false,reason:'Readiness reviewed'}]).label,'Alquiler finalizado');
   assert.equal(rentalWorkflow(reviewed,[{...cleaning,active:false,reason:'Readiness reviewed',ends_at:'2099-01-01T00:00:00Z'}]).step,2);
   assert.equal(rentalWorkflow(reviewed,[{...cleaning,active:false,reason:'Readiness reviewed',ends_at:'2026-11-04T00:00:00Z'}]).step,2);
+});
+
+test('the register keeps a returned folio in Cuentas until the money is settled',()=>{
+  const returned={...booking,rental_state:'Devuelto',actual_return_at:'2026-11-05T20:00:00Z',total:55} as Reservation;
+  const reviewed=[{...cleaning,active:false,reason:'Readiness reviewed'}];
+  assert.equal(rentalRegisterWorkflow(returned,reviewed,'Pagado').label,'Alquiler finalizado');
+  assert.equal(rentalRegisterWorkflow(returned,reviewed,'Parcial').label,'Devuelto · pendiente de cuentas');
+  assert.equal(rentalRegisterWorkflow(returned,reviewed,'Pendiente').label,'Devuelto · pendiente de cuentas');
+  assert.equal(rentalRegisterWorkflow(returned,reviewed,'Sin cargos').label,'Devuelto · pendiente de cuentas');
+  // An open-ended rental has no agreed total, so "Sin cargos" is missing facts, never completion.
+  assert.equal(rentalRegisterWorkflow({...returned,open_ended:true,total:0},reviewed,'Sin cargos').label,
+    'Devuelto · pendiente de cuentas');
+  // A genuinely zero-rate agreement has nothing to collect.
+  assert.equal(rentalRegisterWorkflow({...returned,total:0,daily_rate:0},reviewed,'Sin cargos').label,
+    'Alquiler finalizado');
+  // Unknown payment status keeps the operational label instead of inventing a money claim.
+  assert.equal(rentalRegisterWorkflow(returned,reviewed,undefined).label,'Alquiler finalizado');
+  // Every other stage is untouched.
+  assert.equal(rentalRegisterWorkflow({...booking,rental_state:'Entregado'},[],'Pendiente').label,'Alquiler en curso');
+  assert.ok(rentalRegisterRank({label:'Devuelto · pendiente de cuentas'})>rentalRegisterRank({label:'Devuelto · pendiente de liberar'}));
+  assert.ok(rentalRegisterRank({label:'Alquiler finalizado'})>rentalRegisterRank({label:'Devuelto · pendiente de cuentas'}));
 });
 
 test('an inactive conflict or generated cleaning schedule is never completion evidence',()=>{

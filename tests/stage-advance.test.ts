@@ -90,34 +90,37 @@ test('the disclosure is a real button with an expanded state and a rotating chev
   assert.match(css,/\.trigger:focus-visible/);
 });
 
-test('the short always-relevant blocks are shown open with a heading',()=>{
+test('the agreement stage has no inline notes form and cancels only through a confirmation dialog',()=>{
   const text=source(RENTAL);
-  // Agreements and observations: no interaction required.
-  assert.match(text,/aria-label="Acuerdos y observaciones del folio"/);
-  assert.match(text,/<h3 className=\{styles\.openBlockTitle\}>Acuerdos y observaciones del folio<\/h3>/);
-  assert.match(text,/aria-label="Cancelar reserva no entregada"/);
-  assert.match(text,/<h3 className=\{styles\.openBlockTitle\}>Cancelar reserva no entregada<\/h3>/);
-  assert.match(source(RENTAL_CSS),/\.openBlock \{/);
+  assert.equal(text.includes('Acuerdos y observaciones del folio'),false);
+  assert.equal(text.includes("reservationCommand('evidence'"),false);
+  // The cancellation lives in its own presentational organism, mounted by the folio.
+  assert.match(text,/import \{RentalCancel\} from '@\/components\/organisms\/rental-cancel'/);
+  const cancel=source('src/components/organisms/rental-cancel.tsx');
+  // One discreet trigger; the reason is asked inside the dialog and nothing runs until confirmed.
+  assert.match(cancel,/<DialogTrigger asChild><Button type="button" variant="ghost"/);
+  assert.match(cancel,/Cancelar reserva<\/Button><\/DialogTrigger>/);
+  assert.match(cancel,/<textarea id=\{fieldId\} name="reason" required/);
+  assert.match(cancel,/disabled=\{busy\|\|!reason\.trim\(\)\}/);
+  // The same guarded command and the same guards as before.
+  assert.match(text,/booking\.status!=='Cancelada'&&booking\.rental_state==='Preparado'&&can\('orders\.write'\)/);
+  assert.match(text,/mutate\('cancel',\s*\{reservationId:id,expectedVersion:booking\.version,reason\}\)/);
+  assert.match(source('src/components/organisms/rental-cancel.module.css'),/\.cancelTrigger \{/);
 });
 
 test('the optional blocks keep their hint inside the styled disclosure',()=>{
   const text=source(RENTAL);
-  assert.match(text,/<Disclosure className=\{styles\.optionalBlock\} label="Gastos de este alquiler"\s*hint="Opcional · registre un gasto solo si pagó algo de este alquiler">/);
-  assert.match(text,/<Disclosure className=\{styles\.optionalBlock\} label="Fotos y documentos" hint="Opcional · guarde fotos o soportes">/);
+  assert.match(text,/<Disclosure className=\{styles\.optionalBlock\} label="Gastos de este alquiler"\s*hint="Registre lo que pagó por este alquiler para consultar sus gastos\.">/);
+  assert.match(text,/<Disclosure className=\{styles\.optionalBlock\} label="Fotos y documentos"\s*hint="Guarde fotos de entrega y devolución y otros documentos de este alquiler\.">/);
   assert.match(text,/label="Extender o acordar la fecha de devolución"/);
-  // The workshop history keeps its own disclosure.
-  assert.match(source(COLLECTIONS),/<Disclosure className=\{styles\.history\} label="Documentos y movimientos" defaultOpen>/);
+  // The workshop history keeps its own disclosure, collapsed: the summary leads the stage.
+  assert.match(source(COLLECTIONS),/<Disclosure className=\{styles\.history\} label="Documentos y cobros" hint=/);
 });
 
 test('every form, field and submit handler inside the moved blocks is unchanged',()=>{
   const text=source(RENTAL);
-  // The cancel form: same field, same payload, same guard.
-  assert.match(text,/<input name="reason" required\/>/);
-  assert.match(text,/mutate\('cancel',\{reservationId:id,expectedVersion:booking\.version,reason:String\(f\.get\('reason'\)\)\}\)/);
-  assert.match(text,/booking\.status!=='Cancelada'&&booking\.rental_state==='Preparado'&&can\('orders\.write'\)/);
-  // The agreements form: same textarea, same command and payload.
-  assert.match(text,/<textarea name="body" required maxLength=\{20000\}\/>/);
-  assert.match(text,/execute\('reservation\.evidence',payload,key=>reservationCommand\('evidence',payload,key\)\)/);
+  // The cancellation moved into its confirmation dialog; its command and guard are covered
+  // by the agreement-stage test above. The inline agreements form was removed on request.
   // The extension form keeps its fields and its confirmation command.
   assert.match(text,/<input name="endsAt" type="datetime-local" required/);
   assert.match(text,/<textarea name="extensionReason" aria-label="Motivo del cambio de fecha" required/);
@@ -136,10 +139,18 @@ test('the automatic advance is wired to the successful reload of each folio',()=
   // The manual circles still navigate and reset the notice.
   assert.match(rental,/onSelect=\{index=>pickStage\(index\)\}/);
   const workshop=source(WORKSHOP);
-  assert.match(workshop,/stageAdvance\(\{previous:previousCurrent\.current,current:pipeline\.current,confirmed:true,/);
+  assert.match(workshop,/const observed=previousCurrent\.current;/);
+  assert.match(workshop,/if\(actionReload===0\)return;/);
+  assert.match(workshop,/stageAdvance\(\{previous:observed,current:pipeline\.current,confirmed:true,/);
   assert.match(workshop,/previousCurrent\.current=pipelineRef\.current\.current;/);
   assert.match(workshop,/role="status">\{advanceNotice\}/);
   assert.match(workshop,/function select\(next:WorkshopSection\)\{manualAt\.current=\+\+sequence\.current;/);
   // The circles keep working: the progress component still receives onSelect.
   assert.match(workshop,/<WorkshopStageProgress pipeline=\{pipeline\} onSelect=\{select\} selected=\{section\}/);
+});
+
+test('a confirmed workshop action returns from a manually selected section even when the derived stage stays unchanged',()=>{
+  assert.deepEqual(stageAdvance({previous:'work',current:'work',selected:'approval',confirmed:true,dirty:false,manual:false}),
+    {advance:true,stage:'work',reason:'advanced'});
+  assert.equal(stageAdvance({previous:'work',current:'work',selected:'approval',confirmed:true,dirty:true,manual:false}).advance,false);
 });

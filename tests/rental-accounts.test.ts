@@ -56,8 +56,9 @@ test('the money decides only the last stage of the flow',()=>{
   assert.equal(rentalLifecycle(booking,flow,evidence()).current,3);
   // Without money evidence the settlement cannot be asserted either.
   assert.equal(rentalLifecycle(booking,flow,null).current,3);
-  // Nothing agreed and nothing issued means nothing pending: then the rental can be finished.
-  assert.equal(rentalLifecycle(booking,flow,evidence({charged:0,balance:0,paid:0,agreed:null})).current,4);
+  // Nothing agreed (open-ended/missing total) and nothing issued are missing facts, not a zero
+  // debt: the rental stays in Cuentas until a document or an explicit zero agreement exists.
+  assert.equal(rentalLifecycle(booking,flow,evidence({charged:0,balance:0,paid:0,agreed:null})).current,3);
   const active={...booking,rental_state:'Entregado'} as Reservation;
   assert.equal(rentalLifecycle(active,rentalWorkflow(active,[]),evidence({charged:0,balance:0,paid:0})).current,2);
 });
@@ -213,10 +214,11 @@ test('the issuing action of Cuentas opens a modal instead of expanding a form in
   assert.doesNotMatch(source,/aria-expanded/);
   // The action opens the issuing modal with the facts the section already shows.
   assert.match(source,/<Dialog open=\{issuing\} onOpenChange=\{setIssuing\}>/);
-  assert.match(source,/<DialogTrigger asChild><Button>Emitir importe a cobrar<\/Button><\/DialogTrigger>/);
+  // The decision's primary action ("Definir importe del alquiler" or "Emitir importe") opens it.
+  assert.match(source,/if\(action\.key==='define-amount'\|\|action\.key==='issue-amount'\)setIssuing\(true\);/);
   assert.match(source,/<RentalIssueModal open=\{issuing\} booking=\{booking\} vehicle=\{file\.vehicle\}/);
   assert.match(source,/agreed=\{accounts\?accounts\.agreed:null\}/);
-  assert.match(source,/pending=\{pending\}/);
+  assert.match(source,/pending=\{decision\.pending\}/);
   assert.match(source,/pendingToEmit=\{accounts\?accounts\.pendingToEmit:0\}/);
   // The period form keeps its other use: the extension action of Resumen.
   const periods=readFileSync('src/components/organisms/rental-periods.tsx','utf8');

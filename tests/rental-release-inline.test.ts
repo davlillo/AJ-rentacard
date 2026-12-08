@@ -51,5 +51,5 @@ test('the inline review keeps the canonical command, payload and guards',()=>{
 
 test('the operation note points at the folio stages, not the dossier',()=>{
   assert.ok(!operation.includes('vehicleHref'),'the operation no longer links to the dossier for the release');
-  assert.ok(operation.includes('Confirme la entrega y la liberación en este folio'));
+  assert.ok(operation.includes('Libérelo en este folio'));
 });

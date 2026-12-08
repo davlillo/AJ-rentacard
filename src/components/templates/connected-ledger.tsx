@@ -1,5 +1,7 @@
 'use client';
 import Link from 'next/link';
+import * as XLSX from 'xlsx';
+import {exportDiario} from '@/lib/exports/diario';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {ArrowDownLeft,ArrowUpRight,ArrowLeftRight,BookOpen,Download,Link2,Plus,RefreshCw,Search,Wallet,X} from 'lucide-react';
 import {useBusiness} from '@/hooks/use-business';
@@ -13,7 +15,6 @@ import {ReceiptDialog} from '@/components/organisms/linked-receipt';
 import {MoneyOperationSelect} from '@/components/organisms/money-operation-select';
 import {money} from '@/controladores/finanzas';
 import {rentalLabel,workLabel} from '@/controladores/linked-money';
-import {exportCSV} from '@/controladores/reportes';
 import {folio} from '@/controladores/folios';
 import {loadDiary,recordCashEntry,type CashDiary,type DiaryRow,type DiaryLink} from '@/lib/supabase/diary';
 import {localToday} from '@/lib/supabase/billing';
@@ -111,8 +112,7 @@ export function ConnectedLedger(){
         <div className={styles.dateFilters}><label className="form-field"><span>Desde</span><input type="date" required value={from} onChange={e=>setFrom(e.target.value)}/></label>
           <label className="form-field"><span>Hasta</span><input type="date" required value={to} onChange={e=>setTo(e.target.value)}/></label></div>
         <div className={styles.searchbar}><label className={styles.search}><Search size={16}/><input aria-label="Buscar en el diario" placeholder="Concepto, folio, cliente o placa" value={query} onChange={e=>setQuery(e.target.value)}/></label>
-          <Button variant="outline" disabled={loading||!rows.length} onClick={()=>exportCSV('diario-vinculado',rows.map(row=>({folio:row.id,fecha:row.date,tipo:row.kind,concepto:row.concept,
-            importe:row.amount,entrada:row.inflow,salida:row.outflow,cuenta:row.account,vinculos:row.links?.map(l=>`${linkText(l)}: ${l.amount}`).join(' | ')})))}><Download size={14}/>Exportar vista</Button></div>
+          <Button variant="outline" disabled={!can('expenses.read')||loading||!!loadError} onClick={()=>{const result=exportDiario(rows,localToday());XLSX.writeFile(result.workbook,result.filename);}}><Download size={14}/>Exportar Excel</Button></div>
         <nav className={styles.tabs} aria-label="Movimientos del diario">{['Todos','Entradas','Salidas','Remesas'].map(value=><button key={value} aria-pressed={filter===value}
           className={filter===value?styles.active:''} onClick={()=>setFilter(value)}>{value}</button>)}</nav>
         <details className={styles.advanced}><summary>Filtros y conciliación{unlinked+unapplied>0?` · ${unlinked+unapplied} vínculos pendientes`:''}</summary>

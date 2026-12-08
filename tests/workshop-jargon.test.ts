@@ -45,6 +45,8 @@ test('The workshop folio navigates with the circles only: no second tab bar',()=
 test('The rental folio keeps one collection entry point',()=>{
   assert.doesNotMatch(RENTAL_ACCOUNTS,/>Cobrar saldo pendiente</,
     'the rental folio still offers a second collection button');
-  assert.match(RENTAL_ACCOUNTS,/Realizar cobro/,'the collection capability must stay visible');
+  // Cuentas collects through the decision's own action ("Cobrar"), opening the canonical receipt.
+  assert.match(RENTAL_ACCOUNTS,/else if\(action\.key==='collect'\)setIntent\('collect'\);/,'the collection capability must stay visible');
+  assert.match(RENTAL_ACCOUNTS,/<ReceiptDialog /);
   assert.match(RENTAL_OPERATION,/Realizar cobro/,'the folio header keeps the collection action');
 });

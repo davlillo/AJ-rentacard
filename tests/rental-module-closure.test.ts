@@ -141,7 +141,7 @@ test('the release of the vehicle is confirmed from the vehicle dossier',()=>{
   assert.ok(release.includes('expectedVehicleVersion:file.vehicle.version'));
   assert.ok(release.includes('idempotency_key:key'));
   assert.ok(release.includes("can('orders.write')"));
-  assert.ok(release.includes('Confirmar entrega y liberar el vehículo'));
+  assert.ok(release.includes('Liberar vehículo'));
   assert.ok(release.includes('no cobra nada'));
   assert.doesNotMatch(release,/limpieza/i);
 });
@@ -181,10 +181,10 @@ test('the derived stage keeps Cuentas open while an amount is still pending',()=
 });
 
 test('the period form is reachable from Cuentas and still belongs to the rental',()=>{
-  const extension=folio.slice(folio.indexOf('function RentalExtension'),folio.indexOf('function RentalAgreements'));
+  const extension=folio.slice(folio.indexOf('function RentalExtension'),folio.indexOf('function RentalNotes'));
   assert.ok(extension.includes('<RentalPeriods'));
   // The issuing action reuses the same canonical form of the periods module.
-  assert.ok(accounts.includes('Emitir importe a cobrar'));
+  assert.ok(accounts.includes('<RentalIssueModal'));
   assert.ok(accounts.includes("from '@/components/organisms/rental-periods'"));
   assert.equal(occurrences(folio,'<RentalPeriods'),1);
 });
@@ -196,17 +196,20 @@ test('the closing stage states the status once and keeps a compact summary',()=>
   assert.ok(closing.includes('Cierre del alquiler'));
   // One status line: the detail list no longer repeats the rental state.
   assert.ok(!closing.includes('Estado del alquiler'),'the status must not be duplicated in the detail list');
-  // One status line per state: the closed release and the retained-release branch.
-  assert.equal(occurrences(closing,'cerrado operativamente'),2);
+  // The progress indicator owns the stage status; the closing note explains the accounts.
+  assert.equal(occurrences(closing,'cerrado operativamente'),0);
   // The compact read-only summary keeps every closing fact.
   for(const fact of ['Folio','Cliente','Vehículo','Entrega','Devolución','Total acordado',
     'Pendiente por cobrar','Estado del vehículo']){
     assert.ok(closing.includes(fact),fact);
   }
-  // The pending amount is stated in plain words, with or without a balance.
-  assert.ok(folio.includes('Pendiente por cobrar: ${money(accounts.pending)}'));
-  assert.ok(closing.includes('${pendingNote}'));
-  assert.ok(folio.includes('Sin saldo pendiente por cobrar'));
+  // The pending note is the same accounts decision as Cuentas: an undefined amount never reads
+  // "sin saldo" and only a trusted completion reads as settled.
+  assert.ok(folio.includes('const accountsDecision=rentalAccountsDecision({accounts:financialAccess?accounts:null,booking,'));
+  assert.ok(folio.includes('const pendingNote=financialAccess&&accounts?accountsDecision.status:'));
+  assert.ok(closing.includes('{pendingNote}'));
+  assert.ok(!folio.includes('Sin saldo pendiente por cobrar'),'the closing note must not infer settled from a zero');
+  assert.ok(closing.includes("accountsDecision.mode==='undefined-amount'?'Por definir'"));
   // The money figure still comes from the same account model.
   assert.ok(closing.includes('money(booking.total)'));
   assert.ok(closing.includes('money(accounts.pending)'));
@@ -216,8 +219,8 @@ test('the three closing extras are collapsed and clearly optional',()=>{
   // Gastos and Fotos use the finished disclosure; the contract block carries its own organism.
   assert.equal(occurrences(closing,'<details'),0,'the raw disclosure must be gone from the closing stage');
   assert.equal(occurrences(closing,'<Disclosure'),2);
-  for(const hint of ['Opcional · registre un gasto solo si pagó algo de este alquiler',
-    'Opcional · guarde fotos o soportes','Opcional · condiciones y aceptación del contrato']){
+  for(const hint of ['Registre lo que pagó por este alquiler para consultar sus gastos.',
+    'Guarde fotos de entrega y devolución y otros documentos de este alquiler.','Guarde las condiciones acordadas y registre la aceptación del cliente.']){
     assert.ok(closing.includes(hint),hint);
   }
   // Nothing looks mandatory before a block is opened, and the uploads stay secondary.
@@ -237,7 +240,7 @@ test('a rental still pending release offers the release action from the closing 
 
 test('the contract block speaks plainly and keeps the versioned commands',()=>{
   const contracts=source('src/components/organisms/rental-contracts.tsx');
-  assert.ok(contracts.includes('Las condiciones acordadas con el cliente y su aceptación'));
+  assert.ok(contracts.includes('Guarde las condiciones acordadas y la aceptación del cliente'));
   assert.ok(contracts.includes('no cobra nada y no entrega el vehículo'));
   // The same commands, the same required reason field and the stored-PDF download stay.
   assert.ok(contracts.includes("submit('version'"));
@@ -248,11 +251,13 @@ test('the contract block speaks plainly and keeps the versioned commands',()=>{
 });
 
 test('the accounts lead with three facts and keep the technical detail collapsed',()=>{
-  for(const fact of ['Lo acordado','Lo cobrado','Lo pendiente']){
+  for(const fact of ['<dt>Acordado</dt>','<dt>Cobrado</dt>','<dt>Pendiente</dt>']){
     assert.ok(accounts.includes(fact),fact);
   }
+  // An undefined amount reads "Por definir", never $0.00.
+  assert.ok(accounts.includes("'Por definir'"));
   assert.ok(accounts.includes('Detalle de importes'));
-  assert.ok(accounts.indexOf('Lo acordado')<accounts.indexOf('Detalle de importes'));
+  assert.ok(accounts.indexOf('<dt>Acordado</dt>')<accounts.indexOf('Detalle de importes'));
   const detail=accounts.slice(accounts.indexOf('Detalle de importes'));
   for(const row of ['Importes emitidos al cliente','Cobros aplicados (netos)',
     'Saldo pendiente del documento de cobro','Anticipos por aplicar']){
@@ -310,7 +315,7 @@ test('the agreed amount is the pending to issue when no document exists',()=>{
 });
 
 test('the issuing action lives in Cuentas and reuses the canonical period command',()=>{
-  assert.ok(accounts.includes('Emitir importe a cobrar'));
+  assert.ok(accounts.includes('<RentalIssueModal'));
   assert.ok(accounts.includes('setIssuing'));
   assert.ok(accounts.includes('pendingToEmit'));
   // The same form, the same command and every guard of the canonical path.

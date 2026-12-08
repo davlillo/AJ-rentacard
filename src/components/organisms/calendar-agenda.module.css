@@ -1,0 +1,46 @@
+/* The six families of calendar-events.ts. The short code inside every row repeats the meaning in
+   text, so the colour is a second signal and never the only one. */
+.agenda{--cal-rented:#4e7db8;--cal-rented-bg:#eff4fc;--cal-rented-ink:#244b80;
+  --cal-reserved:#b98a32;--cal-reserved-bg:#fff7e9;--cal-reserved-ink:#72500b;
+  --cal-workshop:#aa6679;--cal-workshop-bg:#fbeef0;--cal-workshop-ink:#8a2c3f;
+  --cal-cleaning:#32976c;--cal-cleaning-bg:#eef8f3;--cal-cleaning-ink:#155b40;
+  --cal-internal:#6c74a8;--cal-internal-bg:#f0f1f9;--cal-internal-ink:#3c4379;
+  --cal-loan:#3f8e9e;--cal-loan-bg:#ebf5f7;--cal-loan-ink:#1d5a66;
+  border:1px solid #dce4ee;border-radius:12px;background:#fff;min-width:0;margin-top:18px;box-shadow:0 4px 18px #25354a04}
+.agenda>header{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;
+  padding:18px 22px;border-bottom:1px solid #e4eaf2;background:#f8fafd;border-radius:12px 12px 0 0}
+.title{display:flex;gap:11px;align-items:flex-start;min-width:0;color:#5d7896}
+.title h2{font-size:15px;font-weight:750;color:#233c59;line-height:1.4}
+.title p{font-size:11px;line-height:1.7;color:#6c8099;margin-top:4px}
+.count{font-size:11px;font-weight:700;color:#405b79;background:#eaf0f8;border:1px solid #cfdcea;
+  border-radius:20px;padding:5px 12px;white-space:nowrap}
+/* Several days sit side by side instead of one long column: more of the week without scrolling. */
+.groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(252px,1fr));min-width:0}
+.groups>section{padding:15px 16px;border-right:1px solid #eef1f6;border-bottom:1px solid #eef1f6;min-width:0}
+.groups>section h3{font-size:10px;font-weight:750;letter-spacing:.07em;text-transform:uppercase;color:#6d8099;
+  padding-bottom:9px;border-bottom:1px dashed #dde4ee;overflow-wrap:anywhere}
+.groups ul{display:grid;gap:8px;margin-top:10px;min-width:0;list-style:none}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;width:100%;
+  min-width:0;min-height:52px;text-align:left;padding:10px 11px;border:1px solid transparent;border-left-width:3px;
+  border-radius:6px;cursor:pointer;background:#f6f8fb;transition:filter .15s}
+.row:hover{filter:brightness(.975)}
+.row:focus-visible{outline:2px solid #335f91;outline-offset:2px}
+.code{display:grid;place-items:center;width:30px;height:19px;flex:none;font-size:9px;font-weight:750;
+  letter-spacing:.06em;border-radius:3px;background:#fff;border:1px solid currentColor}
+.body{display:grid;gap:3px;min-width:0}
+.body strong{font-size:12px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
+.body>span{font-size:11px;line-height:1.6;color:#5c7390;overflow-wrap:anywhere}
+.body small{font-size:10px;line-height:1.6;color:#74869b;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.hours{font-size:10px;font-weight:700;color:#74869b;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row[data-family=rented]{background:var(--cal-rented-bg);border-left-color:var(--cal-rented);color:var(--cal-rented-ink)}
+.row[data-family=reserved]{background:var(--cal-reserved-bg);border-left-color:var(--cal-reserved);color:var(--cal-reserved-ink)}
+.row[data-family=workshop]{background:var(--cal-workshop-bg);border-left-color:var(--cal-workshop);color:var(--cal-workshop-ink)}
+.row[data-family=cleaning]{background:var(--cal-cleaning-bg);border-left-color:var(--cal-cleaning);color:var(--cal-cleaning-ink)}
+.row[data-family=internal]{background:var(--cal-internal-bg);border-left-color:var(--cal-internal);color:var(--cal-internal-ink)}
+.row[data-family=loan]{background:var(--cal-loan-bg);border-left-color:var(--cal-loan);color:var(--cal-loan-ink)}
+.empty{padding:28px 22px;text-align:center;color:#74869d}
+.empty h3{font-size:13px;font-weight:700;color:#4f6886;line-height:1.6;overflow-wrap:anywhere;margin-bottom:13px}
+@media(max-width:640px){.agenda>header{padding:16px}.groups{grid-template-columns:minmax(0,1fr)}
+  .groups>section{border-right:0;padding:14px 16px}.row{min-height:56px;padding:12px}.hours{display:none}
+  .body strong{font-size:12px}.empty{padding:24px 16px}}
+@media(prefers-reduced-motion:reduce){.row{transition:none}}
