@@ -7,9 +7,9 @@ import {Dialog,DialogContent,DialogDescription,DialogTitle} from '@/components/u
 import {useBusiness} from '@/hooks/use-business';
 import {useCaseAction} from '@/hooks/use-case-action';
 import {money} from '@/controladores/finanzas';
-import {clientExtraAvailableKinds,clientExtraQuotePayload,clientExtraStateLabels,workshopClientExtras,
+import {clientExtraAvailableKinds,clientExtraQuotePayload,clientExtraStateLabels,isParentVersionConflict,parentConflictRecovery,workshopClientExtras,
   type ClientExtraKind,type ClientExtraState,type WorkshopClientExtra} from '@/controladores/workshop-extras';
-import type {CaseFile,CaseOrder} from '@/lib/supabase/cases';
+import {caseCommand,type CaseFile,type CaseOrder} from '@/lib/supabase/cases';
 import styles from './client-extras.module.css';
 
 const kindLabel:Record<ClientExtraKind,string>={Material:'Material',Trabajo:'Mano de obra',Tercero:'Servicio externo',Indirecto:'Otro costo'};
@@ -62,21 +62,41 @@ function ExtraPriceDialog({extra,file,job,onChange,onClose}:{
   const {busy,error,execute}=useCaseAction(onChange);
   const [price,setPrice]=useState('');const [kind,setKind]=useState<ClientExtraKind>('Material');
   const [reason,setReason]=useState('');const [validation,setValidation]=useState('');
+  const [refreshed,setRefreshed]=useState(false);const [needsRefresh,setNeedsRefresh]=useState(false);
+  const [refreshing,setRefreshing]=useState(false);const [notice,setNotice]=useState('');
+  async function refreshQuote(){
+    setRefreshing(true);setNeedsRefresh(true);
+    try{await onChange();setNeedsRefresh(false);setNotice('Se actualizó el pliego. Revisá el precio y volvé a agregar.');}
+    catch{setNotice('No se pudo actualizar el pliego. Intentá actualizarlo nuevamente.');}
+    finally{setRefreshing(false);}
+  }
   const id=useId();
   const unit=Number(price);
   const total=Number.isFinite(unit)&&price!==''?unit*extra.quantity:null;
-  return <Dialog open onOpenChange={next=>{if(!next&&!busy)onClose();}}>
-    <DialogContent closeDisabled={busy} aria-describedby={id+'-description'}>
+  return <Dialog open onOpenChange={next=>{if(!next&&!busy&&!refreshing)onClose();}}>
+    <DialogContent closeDisabled={busy||refreshing} aria-describedby={id+'-description'}>
       <DialogTitle className={styles.dialogTitle}>Agregar extra al cliente</DialogTitle>
       <DialogDescription id={id+'-description'} className={styles.dialogText}>
         {extra.description} · costo interno {money(extra.internalCost)}. El precio al cliente lo define usted.
       </DialogDescription>
       <form className={styles.form} onSubmit={event=>{event.preventDefault();
+        if(busy||refreshing||needsRefresh)return;
         let payload:Record<string,unknown>;
         try{payload=clientExtraQuotePayload(file,job.id,{costId:extra.costId,clientUnitPrice:price,kind,...(reason.trim()?{reason:reason.trim()}:{})});}
         catch(cause){setValidation((cause as Error).message);return;}
         setValidation('');
-        void execute('quote',payload).then(ok=>{if(ok)onClose();});
+        let failure='';
+        void execute('quote',payload,async key=>{
+          try{return await caseCommand('quote',payload,key);}
+          catch(cause){failure=(cause as Error).message;throw cause;}
+        }).then(async ok=>{
+          if(ok){onClose();return;}
+          const recovery=parentConflictRecovery(failure,refreshed);
+          if(recovery==='none')return;
+          setNeedsRefresh(true);
+          if(recovery==='automatic'){setRefreshed(true);await refreshQuote();}
+          else setNotice('El pliego volvió a cambiar. Actualizalo antes de agregar el extra.');
+        });
       }}>
         <div className={styles.fields}>
           <label className="form-field"><span>Precio unitario al cliente *</span>
@@ -91,10 +111,12 @@ function ExtraPriceDialog({extra,file,job,onChange,onClose}:{
         <label className="form-field"><span>Motivo (opcional)</span>
           <input value={reason} maxLength={500} disabled={busy} onChange={event=>setReason(event.target.value)} placeholder="Ej. pieza adicional encontrada en el diagnóstico"/></label>
         <p className={styles.dialogText}>Se guarda una nueva versión del presupuesto que espera la decisión del cliente. No aprueba ni emite cobros.</p>
-        {(validation||error)&&<p className="form-error" role="alert">{validation||error}</p>}
+        {notice&&<p className="inline-note" role="status">{notice}</p>}
+        {(validation||(error&&!isParentVersionConflict(error)))&&<p className="form-error" role="alert">{validation||error}</p>}
         <div className={styles.dialogActions}>
-          <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Cancelar</Button>
-          <Button type="submit" disabled={busy||!price}>{busy?'Guardando…':'Agregar al presupuesto'}</Button>
+          <Button type="button" variant="outline" disabled={busy||refreshing} onClick={onClose}>Cancelar</Button>
+          {needsRefresh&&<Button type="button" variant="outline" disabled={busy||refreshing} onClick={()=>void refreshQuote()}>{refreshing?'Actualizando…':'Actualizar pliego'}</Button>}
+          <Button type="submit" disabled={busy||refreshing||needsRefresh||!price}>{busy?'Guardando…':'Agregar al presupuesto'}</Button>
         </div>
       </form>
     </DialogContent>
