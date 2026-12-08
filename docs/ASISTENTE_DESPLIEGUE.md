@@ -1,0 +1,34 @@
+# Despliegue del asistente
+
+La función usa el JWT del usuario para consultar y ejecutar comandos, nunca una clave de servicio. Antes de habilitar OpenRouter, acuerden la política de tratamiento y retención de los datos enviados al proveedor. No se ha verificado esta implementación en un entorno desplegado.
+
+En un proyecto enlazado con la CLI de Supabase, configure una clave de firma aleatoria de al menos 32 caracteres, distinta de las demás claves, y despliegue:
+
+```sh
+supabase secrets set OPENROUTER_API_KEY='CLAVE_DE_OPENROUTER' OPENROUTER_MODEL='openai/gpt-4o-mini' ASSISTANT_PROPOSAL_SECRET='SECRETO_ALEATORIO_DE_AL_MENOS_32_CARACTERES'
+supabase functions deploy assistant
+```
+
+Para probar sin clave en un proyecto de pruebas, use `supabase secrets unset OPENROUTER_API_KEY`; no retire secretos de producción para pruebas. Obtenga un JWT de usuario válido y pruebe:
+
+```sh
+curl -sS "$SUPABASE_URL/functions/v1/assistant" \
+  -H "Authorization: Bearer $USER_JWT" -H "apikey: $SUPABASE_ANON_KEY" \
+  -H 'Content-Type: application/json' \
+  --data '{"messages":[{"role":"user","content":"¿Qué trabajos de taller están abiertos?"}]}'
+```
+
+Sin clave responde `configured: false`. Con clave, la propuesta requiere un documento y recibo existente con saldo suficiente del mismo cliente. Por ejemplo, solicite al chat identificar el documento y recibo y proponer aplicar $200; si no hay recibo suficiente se debe registrar primero en Cobros. La respuesta incluye el importe, fecha y cuenta del recibo y un `proposal.id` y `proposal.token`; aún no se ha aplicado el cobro. No copie ni registre el token en sitios públicos.
+
+La confirmación explícita se envía dentro de los cinco minutos usando exactamente esos valores:
+
+```sh
+curl -sS "$SUPABASE_URL/functions/v1/assistant" \
+  -H "Authorization: Bearer $USER_JWT" -H "apikey: $SUPABASE_ANON_KEY" \
+  -H 'Content-Type: application/json' \
+  --data "{\"messages\":[{\"role\":\"user\",\"content\":\"Confirmar aplicación\"}],\"confirm\":{\"proposalId\":\"$PROPOSAL_ID\",\"token\":\"$PROPOSAL_TOKEN\"}}"
+```
+
+Repita la confirmación para comprobar que no duplica la aplicación; el comando `execute_billing_command('apply', ...)` comprueba el permiso y, bajo bloqueo, revalida saldo, cliente y fechas para la primera ejecución. Los reintentos devuelven el resultado guardado por la RPC, después de comprobar de nuevo el permiso. Una propuesta vencida, alterada o de otro usuario se rechaza. La única escritura permitida es `apply` sobre un recibo ya existente: `credit`, `refund` y `pay` están fuera de alcance.
+
+El límite en memoria es por instancia y usuario, no distribuido: hasta 12 solicitudes por minuto por usuario y 120 por instancia, con presupuestos conservadores adicionales para los tokens. Las instancias, reinicios y concurrencia distribuida no comparten cuotas; falta implementar cuota compartida con tabla o Redis antes de uso general. Los eventos estructurados registran actor, hora, herramienta, identificadores de fuentes, resultado y modelo sin mensajes ni secretos; falta una tabla de auditoría persistente, políticas de acceso y retención. Las RPC de lectura pueden construir resultados grandes antes de aplicar el límite de respuesta; probar permisos y límites con usuarios de distintos roles antes de desplegar.
