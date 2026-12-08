@@ -1,5 +1,7 @@
 export type ApplyPayload = {paymentId:string; documentId:string; amount:number; date:string};
-type Envelope = {proposalId:string; action:'apply'; payload:ApplyPayload; userId:string; exp:number};
+export type CollectionPayload={documentId:string;customerId:string;amount:number;date:string;method:string;account:string};
+type ProposalPayload=ApplyPayload|CollectionPayload;
+type Envelope = {proposalId:string; action:'apply'|'collection'; payload:ProposalPayload; userId:string; exp:number};
 const enc=new TextEncoder();
 const b64=(bytes:Uint8Array)=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
 const unb64=(value:string)=>Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/')+'='.repeat((4-value.length%4)%4)),c=>c.charCodeAt(0));
@@ -12,6 +14,40 @@ export function validateApply(value:unknown):ApplyPayload {
   const x=value as Record<string,unknown>;
   if (Object.keys(x).sort().join(',')!=='amount,date,documentId,paymentId' || typeof x.paymentId!=='string' || !uuid.test(x.paymentId) || typeof x.documentId!=='string' || !uuid.test(x.documentId) || typeof x.amount!=='number' || !Number.isFinite(x.amount) || x.amount<=0 || x.amount>999999999999.99 || Math.abs(x.amount*100-Math.round(x.amount*100))>1e-6 || typeof x.date!=='string' || !/^\d{4}-\d{2}-\d{2}$/.test(x.date) || !Number.isFinite(Date.parse(x.date)) || new Date(x.date).toISOString().slice(0,10)!==x.date) throw new Error('INVALID_PROPOSAL');
   return {paymentId:x.paymentId,documentId:x.documentId,amount:x.amount,date:x.date};
+}
+export function validateCollection(value:unknown):CollectionPayload {
+  if(!value || typeof value!=='object' || Array.isArray(value)) throw new Error('INVALID_PROPOSAL');
+  const x=value as Record<string,unknown>;
+  if(Object.keys(x).sort().join(',')!=='account,amount,customerId,date,documentId,method' || typeof x.customerId!=='string' || !uuid.test(x.customerId) || typeof x.account!=='string' || !x.account.trim() || x.account.length>200 || typeof x.method!=='string' || !['Efectivo','Transferencia','Tarjeta'].includes(x.method)) throw new Error('INVALID_PROPOSAL');
+  validateApply({paymentId:x.customerId,documentId:x.documentId,amount:x.amount,date:x.date});
+  return x as CollectionPayload;
+}
+export async function createCollectionProposal(payload:CollectionPayload,userId:string,secret:string,now=Date.now()) {
+  payload=validateCollection(payload); const exp=Math.floor(now/1000)+300;
+  const proposalId=await digest(JSON.stringify({action:'collection',payload,userId,exp}));
+  const encoded=b64(enc.encode(JSON.stringify({proposalId,action:'collection',payload,userId,exp})));
+  const signature=b64(new Uint8Array(await crypto.subtle.sign('HMAC',await key(secret),enc.encode(encoded))));
+  return {id:proposalId,token:`${encoded}.${signature}`};
+}
+export async function verifyCollectionProposal(token:string,proposalId:string,userId:string,secret:string,now=Date.now()):Promise<CollectionPayload> {
+  try {
+    const parts=token.split('.'); if(parts.length!==2 || !parts.every(s=>/^[A-Za-z0-9_-]+$/.test(s)) || b64(unb64(parts[0]))!==parts[0] || b64(unb64(parts[1]))!==parts[1]) throw 0;
+    if(!await crypto.subtle.verify('HMAC',await key(secret),unb64(parts[1]),enc.encode(parts[0]))) throw 0;
+    const body=JSON.parse(new TextDecoder().decode(unb64(parts[0]))) as Envelope;
+    const payload=validateCollection(body.payload);
+    if(body.action!=='collection' || body.proposalId!==proposalId || body.userId!==userId || !Number.isInteger(body.exp) || body.exp<=Math.floor(now/1000) || body.exp>Math.floor(now/1000)+300 || body.proposalId!==await digest(JSON.stringify({action:'collection',payload,userId,exp:body.exp}))) throw 0;
+    return payload;
+  } catch {throw new Error('INVALID_OR_EXPIRED_PROPOSAL');}
+}
+export async function inspectCollection(documentId:string,amount:number,date:string,url:string,anon:string,authorization:string) {
+  const headers={apikey:anon,Authorization:authorization,'Content-Type':'application/json'};
+  const request=async(path:string,body:unknown)=>{const r=await fetch(`${url}/rest/v1/${path}`,{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});if(!r.ok) throw new Error('CONSULTA_DENEGADA');return r.json();};
+  if(await request('rpc/has_permission',{permission:'expenses.write'})!==true) throw new Error('PERMISSION_DENIED');
+  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/El_Salvador',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const rows=await request('rpc/receivables_at',{cutoff:day}); const document=rows.find((d:Record<string,unknown>)=>d.id===documentId);
+  if(!document || Number(document.balance)<amount || Number(document.balance)<=0) throw new Error('PAYMENT_EXCEEDS_AVAILABLE_BALANCE');
+  if(date>day || date<document.issued_on) throw new Error('INVALID_DATE');
+  return document;
 }
 export async function createProposal(payload:ApplyPayload,userId:string,secret:string,now=Date.now()) {
   payload=validateApply(payload); const exp=Math.floor(now/1000)+300;
@@ -54,7 +90,7 @@ export async function inspectApply(payload:ApplyPayload,url:string,anon:string,a
   }
   const permitted=await request('rpc/has_permission',{permission:'expenses.write'});
   if(permitted!==true) throw new Error('PERMISSION_DENIED');
-  const payments=await request(`customer_payments?select=id,customer_id,paid_on,amount,account&id=eq.${payload.paymentId}&limit=1`);
+  const payments=await request(`customer_payments?select=id,folio_number,customer_id,paid_on,amount,account&id=eq.${payload.paymentId}&limit=1`);
   const payment=payments[0]; if(!payment) throw new Error('PAYMENT_NOT_FOUND');
   const diary=await request('rpc/cash_diary',{from_date:payment.paid_on,to_date:payment.paid_on,account_filter:null});
   const receipt=diary?.rows?.find((r:Record<string,unknown>)=>r.id===`receipt:${payload.paymentId}` && r.source_type==='receipt');

@@ -22,3 +22,15 @@ export function validateRequest(value: unknown): RequestBody {
   return { messages, ...(confirm ? {confirm} : {}) };
 }
 export function response(reply: string, sources: {label:string;href:string}[] = []) { return { configured: true, reply, sources }; }
+
+export type AssistantDocument = {title:string; reference:string; createdAt:string; sections:{heading:string;lines:string[]}[]};
+export function validateDocument(value:unknown):AssistantDocument {
+  if(!value || typeof value!=='object' || Array.isArray(value)) throw new Error('DOCUMENTO_INVALIDO');
+  const x=value as Record<string,unknown>;
+  const clean=(v:unknown,max:number)=>typeof v==='string' && v.trim().length>0 && v.length<=max && !/[<>\u0000-\u001f\u007f]/.test(v) && !/\b(?:costo(?:s)?|cost|margen(?:es)?|unit_cost|proveedor(?:es)?)\b/i.test(v);
+  if(!clean(x.title,120)||!clean(x.reference,120)||/contrato/i.test(String(x.title))||!Array.isArray(x.sections)||x.sections.length<1||x.sections.length>10) throw new Error('DOCUMENTO_INVALIDO');
+  const sections=x.sections.map((entry:unknown)=>{if(!entry || typeof entry!=='object' || Array.isArray(entry)) throw new Error('DOCUMENTO_INVALIDO'); const e=entry as Record<string,unknown>; if(!clean(e.heading,80)||!Array.isArray(e.lines)||e.lines.length>30||e.lines.some((line:unknown)=>!clean(line,200))) throw new Error('DOCUMENTO_INVALIDO'); return {heading:e.heading as string,lines:e.lines as string[]};});
+  const createdAt=x.createdAt===undefined?new Date().toISOString():x.createdAt;
+  if(typeof createdAt!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(createdAt)||!Number.isFinite(Date.parse(createdAt))) throw new Error('DOCUMENTO_INVALIDO');
+  return {title:x.title as string,reference:x.reference as string,createdAt,sections};
+}
