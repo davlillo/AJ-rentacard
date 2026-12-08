@@ -10,3 +10,4 @@ __pycache__
 .playwright-mcp
 .serena
 docs/ultimaspruebas.md
+supabase/.temp
