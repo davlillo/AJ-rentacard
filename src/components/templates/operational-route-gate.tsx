@@ -19,6 +19,7 @@ const permissions: Record<string, string> = {
   '/inventario': 'expenses.read',
   '/reportes': 'expenses.read',
   '/asistente': 'expenses.read',
+  '/asistente-ia': 'expenses.read',
   '/configuracion': 'administration.write',
   '/vehiculos/expediente': 'vehicles.read', '/taller/ingreso': 'orders.read',
   '/taller/nuevo': 'orders.read',

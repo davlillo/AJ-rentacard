@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 import {useState} from 'react';
-import {CalendarDays,KeyRound,CarFront,Check,LayoutDashboard,Menu,Users,Wrench,BookOpen,FileText,Wallet,RefreshCw,LogOut,X} from 'lucide-react';
+import {CalendarDays,KeyRound,CarFront,Check,LayoutDashboard,Menu,Users,Wrench,BookOpen,FileText,Wallet,RefreshCw,LogOut,X,MessageSquareText} from 'lucide-react';
 import {useBusiness} from '@/hooks/use-business';
 import {OperationDialog} from '@/components/organisms/operation-dialog';
 import {createSupabaseBrowserClient} from '@/lib/supabase/client';
@@ -18,6 +18,7 @@ const navigation = [
   {href:'/presupuestos',label:'Presupuestos',icon:FileText,permission:'expenses.write'},
   {href:'/cobros',label:'Cobros',icon:Wallet,permission:'expenses.read'},
   {href:'/libro-diario',label:'Libro diario',icon:BookOpen,permission:'expenses.read'},
+  {href:'/asistente-ia',label:'Consultas',icon:MessageSquareText,permission:'expenses.read'},
 ];
 
 export function OperationalShell({children}: {children: React.ReactNode}) {
