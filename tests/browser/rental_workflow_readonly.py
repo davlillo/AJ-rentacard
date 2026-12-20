@@ -113,8 +113,8 @@ with sync_playwright() as p:
             expect(dialog).to_contain_text('Daniel Torres')
             expect(dialog).to_contain_text('ALQ-00006')
             expect(dialog.get_by_label('Importe recibido (USD)', exact=True)).to_have_value('100.00')
-            expect(dialog.get_by_label('A qué documento se aplica el cobro', exact=True).locator('option:checked')).to_contain_text('saldo $100.00')
-            assert dialog.get_by_label('A qué documento se aplica el cobro', exact=True).locator('option').count() == 3
+            expect(dialog.get_by_label('¿Qué está pagando?', exact=True).locator('option:checked')).to_contain_text('saldo $100.00')
+            assert dialog.get_by_label('¿Qué está pagando?', exact=True).locator('option').count() == 3
             assert_fits(page, str(width) + 'px contextual rental receipt')
             dialog.screenshot(path=str(ROOT / f'receipt-{width}.png'))
             dialog.get_by_role('button', name='Cerrar', exact=True).click()

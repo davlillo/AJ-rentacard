@@ -29,7 +29,7 @@ export function rentalSections(document:RentalDocument):RentalSection[]{
     {heading:'Estado',lines:[`Estado: ${document.statusLabel}`]},
     {heading:'Sobre este documento',lines:[
       'Documento informativo generado a la demanda. No es un contrato ni un comprobante fiscal.',
-      'No acredita pagos ni aceptación de condiciones. Los importes emitidos y aplicados son los registrados en el folio al momento de generar el detalle.',
+      'No acredita pagos ni aceptación de condiciones. Los importes emitidos y aplicados son los registrados en el alquiler al momento de generar el detalle.',
     ]},
   ];
   return sections;

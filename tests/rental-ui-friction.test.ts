@@ -99,8 +99,7 @@ test('the receipt never asks for a reference and sends a canonical one',()=>{
   assert.match(receipt,/reference:receiptReference\(date\)/);
   assert.match(receipt,/\.\.\.\(paymentId\?\{paymentId\}:\{method:[^}]*reference:receiptReference\(date\)\}\)/);
   // The method, the receiving account, the amount and the date are still asked for.
-  assert.ok(receipt.includes('name="method"'));
-  assert.ok(receipt.includes('name="account"'));
+  assert.ok(receipt.includes('<PaymentFields'));
   assert.ok(receipt.includes('name="date"'));
   // The collection is still the canonical linked receipt command.
   assert.ok(receipt.includes("execute('money.receipt',payload,key=>recordLinkedReceipt(payload,key))"));
@@ -185,7 +184,7 @@ test('settled accounts offer the way to the closing stage, with the return as it
 test('the agreement block keeps the key facts and moves the long explanations away',()=>{
   const folio=read(FOLIO);
   const agreement=folio.slice(folio.indexOf('aria-label="Acuerdo del alquiler"'),
-    folio.indexOf('{(booking.status!==\'Confirmada\''));
+    folio.indexOf('{shown===1&&<>'));
   for(const fact of ['Cliente','Vehículo','Entrega prevista','Devolución prevista','Duración',
     'Tarifa diaria','Total acordado']){
     assert.ok(agreement.includes(fact),fact);
@@ -201,8 +200,8 @@ test('the agreement block keeps the key facts and moves the long explanations aw
 
 test('the agreement stage leaves one primary action and never invents a state or an amount',()=>{
   const folio=read(FOLIO);
-  // The single next action of the stage is the canonical operation card below the agreement.
-  assert.match(folio,/\{\(booking\.status!=='Confirmada'\|\|booking\.rental_state==='Preparado'\)&&operation\}/);
+  // The single next action of the stage is the canonical operation card, above the agreement.
+  assert.match(folio,/\{!handingOver&&\(booking\.status!=='Confirmada'\|\|booking\.rental_state==='Preparado'\)&&<div className="mb-5">\{operation\}<\/div>\}/);
   assert.match(folio,/onConfirm=\{\(\)=>\{void mutate\('confirm',\{reservationId:id,expectedVersion:booking\.version\}\);\}\}/);
   // The meaning of the states and of the amounts is read, never rewritten: the folio shows the
   // workflow label, and only says "pendiente de cuentas" while the lifecycle is not complete.

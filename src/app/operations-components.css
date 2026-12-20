@@ -37,27 +37,27 @@ body:has(.operations-app) [role="dialog"] {
   background-position: right 11px center;
 }
 :is(.operations-app .page-content:not(:has(.business-dashboard)), body:has(.operations-app) [role="dialog"]) :is(input, textarea)::placeholder {
-  color: #60738c;
+  color: var(--ink-3);
   opacity: 1;
 }
 :is(.operations-app .page-content:not(:has(.business-dashboard)), body:has(.operations-app) [role="dialog"]) :is(input, select, textarea):hover:not(:disabled, [readonly]) {
-  border-color: #6385b0;
+  border-color: var(--ink-3);
 }
 :is(.operations-app .page-content:not(:has(.business-dashboard)), body:has(.operations-app) [role="dialog"])
 :is(input, select, textarea, button, a, summary):focus-visible {
-  outline: 3px solid #5485e5;
+  outline: 3px solid var(--blue);
   outline-offset: 2px;
 }
 :is(.operations-app .page-content:not(:has(.business-dashboard)), body:has(.operations-app) [role="dialog"]) :is(input, select, textarea):disabled,
 :is(.operations-app .page-content:not(:has(.business-dashboard)), body:has(.operations-app) [role="dialog"]) input[readonly] {
-  background-color: #edf1f6;
-  color: #5b6b7e;
-  border-color: #ced7e2;
+  background-color: var(--wash);
+  color: var(--ink-3);
+  border-color: var(--line);
   box-shadow: none;
 }
 :is(.operations-app .page-content:not(:has(.business-dashboard)), body:has(.operations-app) [role="dialog"]) [aria-invalid="true"] {
-  border-color: #b4233d;
-  background-color: #fff7f8;
+  border-color: var(--red-mark);
+  background-color: var(--red-soft);
 }
 :is(.operations-app .page-content:not(:has(.business-dashboard)), body:has(.operations-app) [role="dialog"]) :is(input[type="checkbox"], input[type="radio"]) {
   accent-color: var(--ui-blue);
@@ -65,9 +65,9 @@ body:has(.operations-app) [role="dialog"] {
   min-height: 18px;
 }
 :is(.operations-app .page-content:not(:has(.business-dashboard)), body:has(.operations-app) [role="dialog"]) input[type="file"]::file-selector-button {
-  background: #eef4ff;
-  color: #234f9b;
-  border: 1px solid #b4c8e5;
+  background: var(--blue-soft);
+  color: var(--blue);
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
   padding: 9px 12px;
   margin-right: 12px;
@@ -77,7 +77,7 @@ body:has(.operations-app) [role="dialog"] {
 .operations-app .page-content:not(:has(.business-dashboard)) .search-field {
   border-color: var(--ui-control-line);
   background: #fff;
-  color: #526b89;
+  color: var(--ink-3);
   min-height: 36px;
   height: 36px;
   box-shadow: 0 1px 3px #1c304b05;
@@ -91,7 +91,7 @@ body:has(.operations-app) [role="dialog"] {
   height: 100%;
 }
 .operations-app .page-content:not(:has(.business-dashboard)) .search-field:focus-within {
-  outline: 3px solid #5485e5;
+  outline: 3px solid var(--blue);
   outline-offset: 2px;
 }
 :is(.operations-app .page-content:not(:has(.business-dashboard)), body:has(.operations-app) [role="dialog"]) [class~="bg-primary"] {
@@ -124,7 +124,7 @@ body:has(.operations-app) [role="dialog"] {
   display: block;
   font-size: 12px;
   line-height: 1.5;
-  color: #52657d;
+  color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 .operations-app .page-content:not(:has(.business-dashboard)) :is(.tabs, .module-tabs) button {
@@ -132,23 +132,23 @@ body:has(.operations-app) [role="dialog"] {
   padding-block: 7px;
 }
 :is(.operations-app .page-content:not(:has(.business-dashboard)), body:has(.operations-app) [role="dialog"]) [class~="border-input"] {
-  border-color: #9aafc8;
-  color: #294b75;
+  border-color: var(--line-strong);
+  color: var(--ink-2);
   background: #fff;
   box-shadow: 0 1px 3px #1c304b06;
 }
 :is(.operations-app .page-content:not(:has(.business-dashboard)), body:has(.operations-app) [role="dialog"]) [class~="border-input"]:hover:not(:disabled) {
-  border-color: #6385b0;
-  background: #edf3fc;
+  border-color: var(--ink-3);
+  background: var(--wash);
 }
 :is(.operations-app .page-content:not(:has(.business-dashboard)), body:has(.operations-app) [role="dialog"]) [class~="inline-flex"][class~="text-muted-foreground"]:not(:disabled) {
-  color: #345780;
+  color: var(--ink-2);
 }
 :is(.operations-app .page-content:not(:has(.business-dashboard)), body:has(.operations-app) [role="dialog"]) button:disabled {
   opacity: 1;
-  color: #6b7788;
-  background-color: #edf1f6;
-  border-color: #d1d9e3;
+  color: var(--ink-3);
+  background-color: var(--wash);
+  border-color: var(--line);
   box-shadow: none;
   cursor: not-allowed;
 }
@@ -158,18 +158,18 @@ body:has(.operations-app) [role="dialog"] {
   box-shadow: 0 3px 12px #1c304b07;
 }
 .operations-app .page-content:not(:has(.business-dashboard)) :is(.tabs, .module-tabs) button {
-  color: #52657d;
+  color: var(--ink-2);
   font-weight: 600;
 }
 .operations-app .page-content:not(:has(.business-dashboard)) :is(.tabs, .module-tabs) button.active {
   color: var(--ui-ink);
   font-weight: 750;
-  background: #f0f5ff;
-  border-bottom-color: #d72439;
+  background: var(--blue-soft);
+  border-bottom-color: var(--red-mark);
 }
 .operations-app .page-content:not(:has(.business-dashboard)) :is(.tabs, .module-tabs) button:hover:not(.active) {
-  background: #f5f8fc;
-  color: #284e7b;
+  background: var(--wash);
+  color: var(--blue);
 }
 body:has(.operations-app) [role="dialog"] {
   border-color: var(--ui-line);
@@ -178,16 +178,16 @@ body:has(.operations-app) [role="dialog"] {
 }
 body:has(.operations-app) [role="dialog"] > h2 { color: var(--ui-ink); font-weight: 800; }
 body:has(.operations-app) [role="dialog"] > p { color: var(--ui-muted); }
-.operations-app .vehicle-case :is(.detail-list dt, .operation-amounts dt) { color: #52657d; font-weight: 600; }
+.operations-app .vehicle-case :is(.detail-list dt, .operation-amounts dt) { color: var(--ink-2); font-weight: 600; }
 .operations-app .vehicle-case .detail-list dd { color: var(--ui-ink); font-weight: 650; }
-.operations-app .vehicle-case .detail-list > div { border-bottom-color: #d9e2ed; }
-.operations-app .vehicle-case .case-money { border-color: #bdcde0; background: #f8fafd; }
+.operations-app .vehicle-case .detail-list > div { border-bottom-color: var(--line); }
+.operations-app .vehicle-case .case-money { border-color: var(--line-strong); background: var(--wash); }
 .operations-app .vehicle-case .operation-amounts dd { color: var(--ui-ink); font-weight: 800; }
 .operations-app .vehicle-case .operation-amounts .amount-paid { color: var(--ui-teal); }
-.operations-app .vehicle-case .amount-outstanding { background: #fff5ed; }
+.operations-app .vehicle-case .amount-outstanding { background: var(--amber-soft); }
 .operations-app .vehicle-case .amount-outstanding dd { color: var(--ui-orange); }
 .operations-app .vehicle-case .panel > :is(h2, h3, summary) { color: var(--ui-ink); font-weight: 750; }
-.operations-app .vehicle-case .inline-note { border: 1px solid #d5dfec; background: #f7f9fc; color: #405772; }
+.operations-app .vehicle-case .inline-note { border: 1px solid var(--line); background: var(--wash); color: var(--ink-2); }
 @media (max-width: 600px) {
   :is(.operations-app .page-content:not(:has(.business-dashboard)), body:has(.operations-app) [role="dialog"])
   :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"]), select, textarea) { font-size: 16px; min-height: 44px; height: auto; }

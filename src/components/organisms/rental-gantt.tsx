@@ -16,9 +16,9 @@ const dateLabel=(value:string)=>new Date(value+'T12:00:00Z').toLocaleDateString(
 const fullDate=(value:string)=>value==='infinity'?'Sin fecha final':new Date(value).toLocaleString('es-SV',{
   day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'America/El_Salvador'});
 
-export function RentalGantt({vehicles,reservations,commitments,from,onNavigate,onOpen,onBlock,scope='Todo'}:{
+export function RentalGantt({vehicles,reservations,commitments,from,onNavigate,onOpen,onBlock,scope='Todo',jobs=[]}:{
   vehicles:Vehicle[];reservations:Reservation[];commitments:Commitment[];from:string;onNavigate:(day:string)=>void;
-  onOpen:(id:string)=>void;onBlock:(block:Commitment)=>void;scope?:CalendarScope;
+  onOpen:(id:string)=>void;onBlock:(block:Commitment)=>void;scope?:CalendarScope;jobs?:readonly {vehicleId:string;status:string}[];
 }){
   const [span,setSpan]=useState(14);const [compact,setCompact]=useState(false);
   const [kind,setKind]=useState('Todos');const [onlyBusy,setOnlyBusy]=useState(true);
@@ -40,8 +40,7 @@ export function RentalGantt({vehicles,reservations,commitments,from,onNavigate,o
     status:r.status,rentalState:r.rental_state}));
   function open(event:TimelineEvent){if(event.reservationId)onOpen(event.reservationId);else if(event.block)onBlock(event.block);}
   return <section className={styles.gantt} aria-label="Planificación Gantt de vehículos">
-    <header className={styles.header}><div><span className={styles.kicker}>PLANIFICACIÓN POR VEHÍCULO</span>
-      <h2>Una flota. Todo el recorrido.</h2></div>
+    <header className={styles.header}><h2>Ocupación por vehículo</h2>
       <div className={styles.period}><div className={styles.navigation}>
         <button type="button" aria-label="Período anterior del Gantt" onClick={()=>onNavigate(shiftTimelineDay(from,-count))}><ChevronLeft size={18}/></button>
         <button type="button" onClick={()=>onNavigate(today)}>Hoy</button>
@@ -57,12 +56,12 @@ export function RentalGantt({vehicles,reservations,commitments,from,onNavigate,o
         <label className={styles.onlyBusy}><input type="checkbox" checked={onlyBusy} onChange={e=>setOnlyBusy(e.target.checked)}/>Solo con compromisos</label></div>
     </div>
     <div className={styles.schedule} style={{'--timeline-days':count} as CSSProperties}>
-      <div className={styles.axis}><span>VEHÍCULO / ESTADO ACTUAL</span><div className={styles.days} aria-hidden="true">{days.map(day=><div key={day}
+      <div className={styles.axis}><span>Vehículo</span><div className={styles.days} aria-hidden="true">{days.map(day=><div key={day}
         className={day===today?styles.currentDay:''}><small>{new Date(day+'T12:00:00Z').toLocaleDateString('es-SV',{weekday:'short',timeZone:'UTC'})}</small><strong>{Number(day.slice(8))}</strong></div>)}</div></div>
       <div role="list" aria-label="Vehículos del Gantt">{rows.map(({vehicle,events})=><article role="listitem" key={vehicle.id} className={styles.row}>
         <div className={styles.identity}><VehicleImage vehicleId={vehicle.id} plate={vehicle.plate} fileId={vehicle.primaryPhotoId} size="thumbnail"/>
           <div><Link href={vehicleHref(vehicle.id)}>{vehicle.plate}<MoveRight size={13}/></Link><strong>{vehicle.brand} {vehicle.model}</strong>
-            <span>{fleetStatus(vehicle,histories)}</span></div></div>
+            <span>{fleetStatus(vehicle,histories,undefined,jobs)}</span></div></div>
         <div className={styles.track}>
           {todayIndex>=0&&<div className={styles.todayLine} aria-hidden="true" style={{left:`${todayIndex/count*100}%`,width:`${100/count}%`}}/>}
           {!events.length?<p className={styles.free}>Sin compromisos registrados en este período</p>:events.map(event=><div key={event.id} className={styles.lane}>

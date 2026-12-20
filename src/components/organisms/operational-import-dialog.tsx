@@ -14,7 +14,7 @@ import {AdaptiveTable} from './adaptive-table';
 const fields = [
   ['date','Fecha','fecha'],['concept','Concepto','concepto'],['amount','Monto','monto'],
   ['category','Categoría','categoria'],['method','Medio de pago','medio'],['account','Cuenta o caja','cuenta'],
-  ['operationId','Folio de operación','operacion'],['costCenterId','Centro de costo','centro_costo'],
+  ['operationId','Trabajo o alquiler','operacion'],['costCenterId','Centro de costo','centro_costo'],
   ['sourceKey','Identificador de origen','id_origen'],['type','Tipo (opcional)','tipo'],
   ['currency','Moneda (opcional)','moneda'],['support','Referencia de soporte (opcional)','soporte'],
 ];
@@ -124,7 +124,7 @@ export function OperationalImportDialog() {
             <span>Rechazadas: {batch.summary.rejected}</span><span>Duplicadas: {batch.summary.duplicate}</span>
             <span>Ambiguas: {batch.summary.ambiguous}</span><span>Excluidas: {batch.summary.excluded}</span></div>
           <div className="table-scroll"><AdaptiveTable><thead><tr><th>Fila</th><th>Origen / importe</th><th>Estado e incidencia</th>
-            <th>{committed ? 'Folio' : 'Resolución explícita'}</th></tr></thead><tbody>{rows.map(row => {
+            <th>{committed ? 'Gasto' : 'Corresponde a'}</th></tr></thead><tbody>{rows.map(row => {
             const decision = decisions[row.row_number];
             return <tr key={row.id}><td>{row.row_number}</td><td>
               <strong>{row.payload?.concept ?? 'Sin normalizar'}</strong><small>{row.payload?.amount ?? 'Sin registrar'}</small>
@@ -138,7 +138,7 @@ export function OperationalImportDialog() {
               </select>
               {decision?.action === 'link' && <select aria-label={`Gasto existente fila ${row.row_number}`} disabled={busy}
                 value={decision.expenseId ?? ''} onChange={event => decide(row.row_number,{expenseId:event.target.value})}>
-                <option value="">Seleccionar folio</option>{row.candidates.map(id => <option key={id}>{id}</option>)}
+                <option value="">Elegir trabajo</option>{row.candidates.map(id => <option key={id}>{id}</option>)}
               </select>}
               {decision?.action && <input aria-label={`Motivo fila ${row.row_number}`} placeholder="Motivo obligatorio" disabled={busy}
                 value={decision.reason} onChange={event => decide(row.row_number,{reason:event.target.value})}/>}
@@ -146,8 +146,8 @@ export function OperationalImportDialog() {
           })}</tbody></AdaptiveTable></div>
           <p className="calculation"><span>Total nuevo a publicar</span><strong>{money(Number(batch.summary.newTotal))}</strong></p>
           {!committed && <>
-            {dirty && <p role="status" className="inline-note">Hay cambios sin validar. Guardá una nueva vista previa antes de confirmar.</p>}
-            <label className="form-field"><span>Ingresá el total nuevo conciliado con tu archivo (USD, sin separador de miles)</span>
+            {dirty && <p role="status" className="inline-note">Hay cambios sin validar. Guarde una nueva vista previa antes de confirmar.</p>}
+            <label className="form-field"><span>Ingrese el total nuevo conciliado con su archivo (USD, sin separador de miles)</span>
               <input type="number" min="0" step="0.01" disabled={busy} value={total} onChange={event => setTotal(event.target.value)}/></label>
             <label><input type="checkbox" disabled={busy} checked={confirmed} onChange={event => setConfirmed(event.target.checked)}/>
               Revisé importes, destinos, duplicados y exclusiones. Confirmo publicar únicamente las filas válidas.</label>

@@ -13,7 +13,7 @@ export function VehicleImage({vehicleId,plate,fileId,size='card',editable=false,
   const {busy,error,execute}=useCaseAction(onChange??refresh);
   return <div className={`vehicle-media vehicle-media-${size}`}>
     {fileId?<VehiclePhoto fileId={fileId} plate={plate} variant={size}/>:
-      <div className="vehicle-media-empty"><CarFront size={size==='thumbnail'?22:38} strokeWidth={1.25}/>{size!=='thumbnail'&&<span>Foto del vehículo</span>}</div>}
+      <div className="vehicle-media-empty"><CarFront size={size==='thumbnail'?22:38} strokeWidth={1.25}/></div>}
     {editable&&can('orders.write')&&<><input ref={input} type="file" className="sr-only" accept="image/jpeg,image/png,image/webp"
       aria-label={`Archivo de fotografía de ${plate||'este vehículo'}`} disabled={busy} onChange={event=>{
         const file=event.target.files?.[0];if(!file)return;

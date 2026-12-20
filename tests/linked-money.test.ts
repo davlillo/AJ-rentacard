@@ -31,10 +31,10 @@ test('Original cash links retain the precise date, source and operation without 
 test('Rental choices identify the real folio, vehicle, customer and dates without presenting a draft as a signed contract',()=>{
   const data={vehicles:[{id:'car',plate:'P-123'}],customers:[{id:'client',name:'Test customer'}],reservationHistory:[
     {id:'rental-uuid',vehicleId:'car',customerId:'client',start:'2026-11-02T10:00:00-06:00',status:'Confirmada',folioNumber:15}]} as BusinessData;
-  assert.equal(rentalLabel(data,'rental-uuid'),'Alquiler · ALQ-00015 · P-123 · Test customer · 2026-11-02');
+  assert.equal(rentalLabel(data,'rental-uuid'),'Alquiler · ALQ-00015 · P-123 · Test customer · 2 nov 2026');
   data.reservationHistory![0].status='Borrador';
   assert.ok(rentalLabel(data,'rental-uuid').startsWith('Reserva · ALQ-00015'));
   data.reservationHistory![0].start='2026-11-03T01:00:00Z';
-  assert.ok(rentalLabel(data,'rental-uuid').endsWith('2026-11-02'));
+  assert.ok(rentalLabel(data,'rental-uuid').endsWith('2 nov 2026'));
   assert.equal(rentalLabel(data,'unknown'),'Alquiler no disponible');
 });

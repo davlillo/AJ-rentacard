@@ -1,137 +1,100 @@
 'use client';
-
-import {useEffect, useRef, useState, type FormEvent, type KeyboardEvent} from 'react';
-import {ArrowUp} from 'lucide-react';
-import Markdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import {createSupabaseBrowserClient} from '@/lib/supabase/client';
+import {useEffect,useRef,useState,type FormEvent,type KeyboardEvent} from 'react';
+import {ArrowUp,Plus} from 'lucide-react';
+import {useBusiness} from '@/hooks/use-business';
+import {AssistantMessageView} from '@/components/organisms/assistant-message';
+import {assistantExamples,messagesToSend,storeConversation,storedConversation,type AssistantMessage,type AssistantProposal,type AssistantSource,type ProposalState} from '@/controladores/assistant-conversation';
 import type {DocumentContent} from '@/lib/documents/pdf';
+import {createSupabaseBrowserClient} from '@/lib/supabase/client';
 import styles from './assistant-chat.module.css';
 
-type Source = {label: string; href?: string};
-type Proposal = {id: string; summary: string; fields: {label: string; value: string}[]; token: string};
-type Message = {role: 'user' | 'assistant'; content: string; sources?: Source[]; proposal?: Proposal; document?: DocumentContent};
-type AssistantResponse = {configured: boolean; reply: string; sources: Source[]; proposal?: Proposal; document?: DocumentContent};
+interface AssistantResponse {configured:boolean;reply:string;sources?:AssistantSource[];proposal?:AssistantProposal;document?:DocumentContent;changed?:boolean;}
+interface PendingRequest {history:AssistantMessage[];proposal?:AssistantProposal;}
+const UNAVAILABLE='No se pudo consultar el asistente. Revise la conexión e intente de nuevo.';
+const WAITING=['Consultando los datos…','Revisando los números…','Armando la respuesta…'];
+const WAITING_STEP=6000;
 
-const suggestions = [
-  {label: 'Taller', question: '¿Qué trabajos hay en el taller y en qué etapa están?'},
-  {label: 'Gastos', question: '¿Cuáles son los gastos recientes?'},
-  {label: 'Alquileres activos', question: '¿Qué vehículos tengo alquilados?'},
-  {label: 'Cuentas por cobrar', question: '¿Qué cuentas están pendientes de cobro?'},
-];
-
-function safeHref(href?: string) {
-  if (!href) return undefined;
-  if (href.startsWith('/') && !href.startsWith('//')) return href;
-  try { const url = new URL(href); return url.protocol === 'https:' || url.protocol === 'http:' ? href : undefined; } catch { return undefined; }
+// The service explains its own refusals in plain words; anything else is a connection problem.
+async function failure(error:unknown):Promise<{code:string;message:string}>{
+  const context=error&&typeof error==='object'&&'context' in error?error.context:undefined;
+  if(context instanceof Response){
+    const detail=await context.json().catch(()=>null) as {error?:{code?:string;message?:string}}|null;
+    if(detail?.error?.message)return {code:detail.error.code??'',message:detail.error.message};
+  }
+  return {code:'',message:UNAVAILABLE};
+}
+function Waiting(){
+  const [step,setStep]=useState(0);
+  useEffect(()=>{const timer=setInterval(()=>setStep(value=>Math.min(value+1,WAITING.length-1)),WAITING_STEP);return()=>clearInterval(timer);},[]);
+  return <p className={styles.status} role="status"><span aria-hidden="true"/>{WAITING[step]}</p>;
 }
 
-function DocumentCard({document}: {document: DocumentContent}) {
-  const [downloading, setDownloading] = useState(false);
-  const [error, setError] = useState('');
+export function AssistantChat(){
+  const {refresh}=useBusiness();const [user,setUser]=useState('');
+  const [messages,setMessages]=useState<AssistantMessage[]>([]);const [states,setStates]=useState<Record<string,ProposalState>>({});
+  const [input,setInput]=useState('');const [loading,setLoading]=useState(false);const [configured,setConfigured]=useState(true);const [error,setError]=useState('');
+  const pending=useRef(false);const last=useRef<PendingRequest|null>(null);const end=useRef<HTMLDivElement>(null);const field=useRef<HTMLTextAreaElement>(null);
+  useEffect(()=>{let active=true;void createSupabaseBrowserClient().auth.getSession().then(({data})=>{
+    const id=data.session?.user.id;if(!active||!id)return;
+    const saved=storedConversation(window.sessionStorage,id);if(saved){setMessages(saved.messages);setStates(saved.states);}setUser(id);
+  });return()=>{active=false;};},[]);
+  useEffect(()=>{if(user)storeConversation(window.sessionStorage,{user,messages,states});},[user,messages,states]);
+  useEffect(()=>{if(messages.length)end.current?.scrollIntoView({block:'end'});},[messages,loading,error]);
+  useEffect(()=>{const box=field.current;if(box){box.style.height='auto';box.style.height=`${Math.min(box.scrollHeight,140)}px`;}},[input]);
 
-  async function download() {
-    setDownloading(true);
-    setError('');
-    try {
-      const pdf = await import('@/lib/documents/pdf');
-      const bytes = await pdf.createBusinessPdf(document, await pdf.browserFont());
-      const title = document.title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'documento';
-      const date = new Date(document.createdAt);
-      const datePart = Number.isNaN(date.getTime()) ? new Date().toISOString().slice(0, 10) : date.toISOString().slice(0, 10);
-      pdf.downloadPdf(pdf.bytesToBase64(bytes), `${title}-${datePart}.pdf`);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'No se pudo generar el PDF.');
-    } finally {
-      setDownloading(false);
-    }
+  async function request({history,proposal}:PendingRequest):Promise<void>{
+    if(pending.current)return;
+    pending.current=true;last.current={history,proposal};setLoading(true);setError('');
+    try{
+      const body={messages:messagesToSend(history),...(proposal?{confirm:{proposalId:proposal.id,token:proposal.token}}:{})};
+      const {data,error:invokeError}=await createSupabaseBrowserClient().functions.invoke<AssistantResponse>('assistant',{body});
+      if(invokeError||!data){
+        const cause=await failure(invokeError);setError(cause.message);
+        if(proposal&&cause.code==='INVALID_PROPOSAL'){setStates(current=>({...current,[proposal.id]:'expired'}));last.current=null;}
+        return;
+      }
+      setConfigured(data.configured);if(!data.configured)return;
+      if(proposal)setStates(current=>({...current,[proposal.id]:'confirmed'}));
+      setMessages(current=>[...current,{role:'assistant',content:data.reply,sources:data.sources,proposal:data.proposal,document:data.document}]);
+      // What was registered here must already be in the other screens when the person opens them.
+      if(data.changed)void refresh().catch(()=>setError('Se registró, pero no se pudieron actualizar las pantallas. Use «Actualizar datos».'));
+    }catch{setError(UNAVAILABLE);}
+    finally{pending.current=false;setLoading(false);field.current?.focus();}
+  }
+  function send(value:string):void{
+    const content=value.trim();if(!content||pending.current)return;
+    const history:AssistantMessage[]=[...messages,{role:'user',content}];
+    setMessages(history);setInput('');void request({history});
+  }
+  function reset():void{
+    if(pending.current)return;
+    setMessages([]);setStates({});setInput('');setError('');setConfigured(true);last.current=null;
+  }
+  function submit(event:FormEvent):void{event.preventDefault();send(input);}
+  function onKeyDown(event:KeyboardEvent<HTMLTextAreaElement>):void{
+    if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();send(input);}
   }
 
-  return <div className={styles.documentCard}>
-    <div><strong>{document.title}</strong><p>{document.reference}</p></div>
-    <button type="button" onClick={() => void download()} disabled={downloading}>{downloading ? 'Generando…' : 'Descargar PDF'}</button>
-    {error && <p className={styles.documentError} role="alert">{error}</p>}
-  </div>;
-}
-
-export function AssistantChat() {
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [configured, setConfigured] = useState(true);
-  const [error, setError] = useState('');
-  const [resolved, setResolved] = useState<string[]>([]);
-  const [cancelled, setCancelled] = useState<string[]>([]);
-  const pending = useRef(false);
-  const lastRequest = useRef<{history: Message[]; confirm?: {proposalId: string; token: string}} | null>(null);
-  const scrollArea = useRef<HTMLDivElement>(null);
-  const textarea = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { if (scrollArea.current) scrollArea.current.scrollTop = scrollArea.current.scrollHeight; }, [messages, loading, error, configured]);
-  useEffect(() => { const field = textarea.current; if (field) { field.style.height = 'auto'; field.style.height = `${Math.min(field.scrollHeight, 88)}px`; } }, [input]);
-
-  async function request(history: Message[], confirm?: {proposalId: string; token: string}) {
-    if (pending.current) return;
-    pending.current = true;
-    lastRequest.current = {history, confirm};
-    setLoading(true);
-    setError('');
-    try {
-      const body = {messages: history.map(({role, content}) => ({role, content})), ...(confirm ? {confirm} : {})};
-      const {data, error: invokeError} = await createSupabaseBrowserClient().functions.invoke<AssistantResponse>('assistant', {body});
-      if (invokeError || !data || typeof data.configured !== 'boolean') throw new Error('assistant unavailable');
-      if (!data.configured) { setConfigured(false); return; }
-      setConfigured(true);
-      if (confirm) setResolved(previous => [...previous, confirm.proposalId]);
-      setMessages(previous => [...previous, {role: 'assistant', content: data.reply, sources: data.sources ?? [], proposal: data.proposal, document: data.document}]);
-    } catch {
-      setError('No se pudo consultar el asistente. Intentá de nuevo.');
-    } finally {
-      pending.current = false;
-      setLoading(false);
-    }
-  }
-
-  function send(value: string) {
-    const content = value.trim();
-    if (!content || pending.current) return;
-    const history: Message[] = [...messages, {role: 'user', content}];
-    setMessages(history);
-    setInput('');
-    void request(history);
-  }
-
-  function reset() {
-    if (pending.current) return;
-    setMessages([]); setInput(''); setError(''); setConfigured(true); setResolved([]); setCancelled([]); lastRequest.current = null;
-  }
-
-  function submit(event: FormEvent) { event.preventDefault(); send(input); }
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(input); }
-  }
-
-  return <section className={styles.chat} aria-label="Consultas">
-    <div className={styles.header}><button type="button" onClick={reset} disabled={loading}>Nueva</button></div>
-    <div className={styles.workspace}>
-      <div className={styles.main}>
-        <div className={styles.conversation} ref={scrollArea}>
-          {messages.length === 0 && <div className={styles.welcome}><h2>¿Qué querés saber de tu negocio?</h2><div className={styles.examples}>{suggestions.map(item => <button key={item.label} type="button" onClick={() => send(item.question)} disabled={loading}>{item.label}</button>)}</div></div>}
-          <div className={styles.messages} aria-live="polite" aria-relevant="additions text">
-            {messages.map((message, index) => <article key={index} className={`${styles.message} ${message.role === 'user' ? styles.user : styles.assistant}`}>
-              <div className={styles.bubble}>{message.role === 'assistant' ? <div className={styles.markdown}><Markdown remarkPlugins={[remarkGfm]} components={{table: ({children, ...props}) => <div className={styles.tableScroll}><table {...props}>{children}</table></div>}}>{message.content.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '(ref. interna)')}</Markdown></div> : <p>{message.content}</p>}
-                {!!message.sources?.length && <div className={styles.sources}>Fuentes: {message.sources.map((source, i) => {const href = safeHref(source.href); return <span key={i}>{i > 0 && ' · '}{href ? <a href={href} target={href.startsWith('/') ? undefined : '_blank'} rel={href.startsWith('/') ? undefined : 'noopener noreferrer'}>{source.label}</a> : source.label}</span>;})}</div>}
-                {message.proposal && <div className={styles.proposal}><strong>Propuesta</strong><p>{message.proposal.summary}</p><dl>{message.proposal.fields.map((field, i) => <div key={i}><dt>{field.label}</dt><dd>{field.value}</dd></div>)}</dl><div className={styles.actions}>{cancelled.includes(message.proposal.id) ? <span>Cancelada</span> : resolved.includes(message.proposal.id) ? <span>Confirmada</span> : <><button className={styles.confirm} type="button" disabled={loading} onClick={() => { const proposal = message.proposal!; void request(messages, {proposalId: proposal.id, token: proposal.token}); }}>Confirmar</button><button className={styles.cancel} type="button" disabled={loading} onClick={() => setCancelled(previous => [...previous, message.proposal!.id])}>Cancelar</button></>}</div></div>}
-                {message.document && <DocumentCard document={message.document}/>}
-              </div>
-            </article>)}
-            {loading && <p className={styles.status} role="status">Consultando<span className={styles.dots} aria-hidden="true">...</span></p>}
-            {!configured && <div className={styles.notice} role="status">El asistente no está configurado.</div>}
-            {error && <div className={styles.notice} role="alert">{error} <button type="button" onClick={() => { const previous = lastRequest.current; if (previous) void request(previous.history, previous.confirm); }}>Reintentar</button></div>}
-          </div>
-        </div>
-        <div className={styles.composer}><form onSubmit={submit} className={styles.form}><label className={styles.srOnly} htmlFor="assistant-input">Escribí tu consulta</label><textarea ref={textarea} id="assistant-input" rows={1} value={input} onChange={event => setInput(event.target.value)} onKeyDown={onKeyDown} placeholder="Escribí tu consulta…" disabled={loading} title="Enter para enviar; Shift + Enter para nueva línea"/><button type="submit" aria-label="Enviar consulta" disabled={loading || !input.trim()}><ArrowUp size={20}/></button></form></div>
+  const empty=messages.length===0;
+  return <section className={styles.chat} aria-label="Asistente">
+    <header className={styles.header}><h1>Asistente</h1>{!empty&&<button type="button" onClick={reset} disabled={loading}><Plus size={16}/>Nueva conversación</button>}</header>
+    <div className={styles.conversation}>
+      {empty&&<div className={styles.welcome}><h2>Pregunte por su negocio o registre dinero conversando</h2>
+        <p>Consulta los datos al momento. Antes de guardar un gasto o un cobro, siempre le pide confirmación.</p>
+        <div className={styles.examples}>{assistantExamples.map(group=><section key={group.title}><h3>{group.title}</h3>
+          {group.items.map(question=><button key={question} type="button" onClick={()=>send(question)} disabled={loading}>{question}</button>)}</section>)}</div></div>}
+      <div className={styles.messages} aria-live="polite" aria-relevant="additions text">
+        {messages.map((message,index)=><AssistantMessageView key={index} message={message} busy={loading} state={message.proposal&&states[message.proposal.id]}
+          onConfirm={()=>{if(message.proposal)void request({history:messages,proposal:message.proposal});}}
+          onCancel={()=>{const id=message.proposal?.id;if(id)setStates(current=>({...current,[id]:'cancelled'}));}}/>)}
+        {loading&&<Waiting/>}
+        {!configured&&<p className={styles.notice} role="status">El asistente todavía no está activado. Pida al administrador que configure el servicio.</p>}
+        {error&&<div className={styles.notice} role="alert">{error}{last.current&&<button type="button" onClick={()=>{if(last.current)void request(last.current);}}>Reintentar</button>}</div>}
+        <div ref={end}/>
       </div>
-
     </div>
+    <form onSubmit={submit} className={styles.form}><label className="sr-only" htmlFor="assistant-input">Escriba su consulta</label>
+      <textarea ref={field} id="assistant-input" rows={1} maxLength={3900} value={input} onChange={event=>setInput(event.target.value)} onKeyDown={onKeyDown} placeholder="Ej. gasté 200 en llantas con tarjeta para la OT-1"/>
+      <button type="submit" aria-label="Enviar consulta" disabled={loading||!input.trim()}><ArrowUp size={20}/></button></form>
   </section>;
 }

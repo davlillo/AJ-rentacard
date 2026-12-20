@@ -5,8 +5,8 @@ export function VehicleReviewField(){
   const hint=useId();const label=useId();
   return <label className="form-field"><span id={label}>Revisión general del vehículo (360°)</span>
     <textarea name="review" required maxLength={4000} rows={6} aria-labelledby={label} aria-describedby={hint}
-      placeholder="Describa kilometraje y combustible observados, rayones o daños, tarjeta de circulación, herramientas, llanta de repuesto, vidrios, luces y cualquier otra observación."/>
-    <small id={hint} className="field-hint">Registre todo en esta caja. No se exige un formato ni se actualiza automáticamente el odómetro.</small>
+      placeholder="Golpes, rayones, vidrios, luces y cualquier otro detalle visible."/>
+    <small id={hint} className="field-hint">Anote cómo se ve el vehículo, por fuera y por dentro.</small>
   </label>;
 }
 

@@ -25,6 +25,14 @@ const messages:Record<string,string>={
   PARENT_VERSION_CONFLICT:'Ya existe una versión más reciente. Ábrala antes de preparar otra revisión.',
   ESTIMATE_LINE_MISMATCH:'El costo de origen debe pertenecer a este trabajo.',
   DUPLICATE_COST_ORIGIN:'El mismo costo no puede incorporarse dos veces en esta versión.',
+  SUPPLIER_REQUIRED:'Indique a qué proveedor se le debe esta compra.',
+  BUDGET_VERSION_CHANGED:'El presupuesto cambió mientras registraba el gasto. Vuelva a elegir la partida.',
+  EXTRA_PRICE_REQUIRED:'Indique cuánto le cobrará al cliente por este adicional.',
+  INVALID_DEPOSIT:'El abono debe ser mayor que cero y menor que el total de la compra.',
+  QUOTE_NEEDS_EDITOR:'Este presupuesto usa un cálculo especial. Agregue el adicional desde el editor del presupuesto.',
+  ORDER_NOT_OPEN:'El trabajo ya se entregó: no admite adicionales para el cliente. Regístrelo como gasto del negocio.',
+  INVALID_DATE:'Revise la fecha: no puede ser futura.',
+  INVALID_PAYMENT_METHOD:'Elija cómo se pagó.',
   INTERNAL_VEHICLE_NOT_A_SALE:'El mantenimiento interno no recibe cobros de clientes.',
 };
 export async function moneyRpc<T>(name:string,args:Record<string,unknown>):Promise<T>{

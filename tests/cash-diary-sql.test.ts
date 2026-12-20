@@ -19,9 +19,10 @@ test('Cash diary: one receipt, no duplicate for application, transfers conserve 
     assert.equal(cash.balanceAfter,134.96);assert.equal(cash.outgoing,65);
     const bank=await rpc<Diary>('cash_diary',{from_date:today,to_date:today,account_filter:'Bank'});
     assert.equal(bank.balanceAfter,null);assert.equal(bank.netMovement,50);
-    await command('execute_billing_command','refund',{paymentId:receipt.id,amount:'10',date:today,reason:'Unallocated cash refund',refundAccount:'Bank'});
+    await command('execute_billing_command','refund',{paymentId:receipt.id,amount:'10',date:today,reason:'Unallocated cash refund',refundAccount:'Bank',refundMethod:'Transferencia'});
     const updated=await rpc<Diary>('cash_diary',{from_date:today,to_date:today,account_filter:'Bank'});
     assert.equal(updated.netMovement,40);
+    assert.equal((updated.rows as {kind:string;source_type?:string;method?:string}[]).find(row=>row.source_type==='refund')?.method,'Transferencia');
     assert.equal((await db.query('select id from public.customer_payments')).rows.length,1);
   }finally{await db.close();}
 });

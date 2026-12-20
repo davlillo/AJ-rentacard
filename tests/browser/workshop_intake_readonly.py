@@ -96,7 +96,7 @@ def next_step(dialog):
 def customer_car(dialog, customer='customer-a', car='client-car'):
     dialog.get_by_label('Cliente del trabajo', exact=True).select_option(customer)
     next_step(dialog)
-    dialog.get_by_label('Vehículo registrado del taller', exact=True).select_option(car)
+    dialog.get_by_label('Vehículo del cliente', exact=True).select_option(car)
     next_step(dialog)
 
 
@@ -133,12 +133,12 @@ def main():
                 expect(dialog.get_by_role('button', name='Continuar', exact=True)).to_be_disabled()
                 dialog.get_by_label('Cliente del trabajo', exact=True).select_option('customer-a')
                 next_step(dialog)
-                options = dialog.get_by_label('Vehículo registrado del taller', exact=True).locator('option')
+                options = dialog.get_by_label('Vehículo del cliente', exact=True).locator('option')
                 expect(options).to_have_text(['Seleccionar vehículo', 'CLIENT-ONLY · Toyota Corolla', 'LEGACY-CAR · Toyota Corolla'])
-                dialog.get_by_label('Vehículo registrado del taller', exact=True).select_option('legacy-car')
+                dialog.get_by_label('Vehículo del cliente', exact=True).select_option('legacy-car')
                 expect(dialog).to_contain_text('Por confirmar')
                 next_step(dialog)
-                dialog.get_by_label('Motivo del ingreso', exact=True).fill('Preserve diagnosis draft')
+                dialog.get_by_label('Trabajo solicitado', exact=True).fill('Preserve diagnosis draft')
                 dialog.get_by_role('button', name='Atrás', exact=True).click()
                 dialog.get_by_role('button', name='Atrás', exact=True).click()
                 dialog.get_by_role('button', name='Registrar nuevo cliente', exact=True).click()
@@ -157,35 +157,35 @@ def main():
                     registration.get_by_role('button', name='Cancelar', exact=True).click()
                 next_step(dialog)
                 next_step(dialog)
-                expect(dialog.get_by_label('Motivo del ingreso')).to_have_value('Preserve diagnosis draft')
+                expect(dialog.get_by_label('Trabajo solicitado')).to_have_value('Preserve diagnosis draft')
                 page.evaluate("window.dispatchEvent(new Event('focus'))")
                 page.wait_for_load_state('networkidle')
-                expect(dialog.get_by_label('Motivo del ingreso')).to_have_value('Preserve diagnosis draft')
+                expect(dialog.get_by_label('Trabajo solicitado')).to_have_value('Preserve diagnosis draft')
                 fit(page)
                 dialog.screenshot(path=str(ROOT / f'intake-{width}.png'))
-                page.get_by_role('link', name='Volver a los folios').click()
+                page.get_by_role('link', name='Volver a los trabajos').click()
                 page.wait_for_url('**/taller/')
                 expect(dialog).to_have_count(0)
             page.set_viewport_size({'width': 1440, 'height': 1000})
             # Existing-version conflict: refresh/reselect is explicit and preserves remaining draft.
             dialog = intake(page)
             customer_car(dialog)
-            dialog.get_by_label('Motivo del ingreso').fill('Version protected')
+            dialog.get_by_label('Trabajo solicitado').fill('Version protected')
             STATE['fail'] = 'VERSION_CONFLICT'
-            dialog.get_by_role('button', name='Crear folio OT', exact=True).click()
+            dialog.get_by_role('button', name='Crear trabajo', exact=True).click()
             expect(dialog.locator('[role=alert]')).to_contain_text('registro cambió')
             assert COMMANDS[-1]['payload']['expectedVersion'] == 3
             VEHICLES[0]['version'] = 4
             STATE['fail'] = None
             dialog.get_by_role('button', name='Actualizar vehículo y revisar').click()
-            expect(dialog.get_by_label('Vehículo registrado del taller')).to_be_visible()
-            dialog.get_by_label('Vehículo registrado del taller').select_option('client-car')
+            expect(dialog.get_by_label('Vehículo del cliente')).to_be_visible()
+            dialog.get_by_label('Vehículo del cliente').select_option('client-car')
             next_step(dialog)
-            expect(dialog.get_by_label('Motivo del ingreso')).to_have_value('Version protected')
+            expect(dialog.get_by_label('Trabajo solicitado')).to_have_value('Version protected')
             # Ambiguous response and double click must only replay original request/key.
             STATE['hold'] = True
             before = len(COMMANDS)
-            dialog.get_by_role('button', name='Crear folio OT', exact=True).dblclick()
+            dialog.get_by_role('button', name='Crear trabajo', exact=True).dblclick()
             expect(dialog.get_by_role('button', name='Guardando…')).to_be_disabled()
             assert len(COMMANDS) == before + 1
             assert HELD
@@ -196,12 +196,12 @@ def main():
             expect(dialog.locator('[role=alert]')).to_be_visible()
             original = copy.deepcopy(COMMANDS[-1])
             dialog.get_by_role('button', name='Reintentar misma entrada').click()
-            expect(dialog.get_by_role('link', name='Abrir folio OT')).to_be_visible()
+            expect(dialog.get_by_role('link', name='Abrir el trabajo')).to_be_visible()
             assert COMMANDS[-1] == original
             assert original['payload']['expectedVersion'] == 4
-            expect(dialog.get_by_role('link', name='Abrir folio OT')).to_have_attribute('href', '/taller/ingreso/?id=OT-99002')
+            expect(dialog.get_by_role('link', name='Abrir el trabajo')).to_have_attribute('href', '/taller/ingreso/?id=OT-99002')
             # Existing folio route is the navigation contract, owned by the parallel writer.
-            dialog.get_by_role('link', name='Abrir folio OT').click()
+            dialog.get_by_role('link', name='Abrir el trabajo').click()
             expect(page).to_have_url(re.compile(r'/taller/ingreso/\?id=OT-99002'))
             page.goto(APP + '/taller/', wait_until='networkidle')
             dialog = intake(page)
@@ -213,13 +213,13 @@ def main():
             dialog.get_by_label('Vehículo de flota disponible').select_option('fleet-owned-client')
             expect(dialog).to_contain_text('Cliente')
             next_step(dialog)
-            dialog.get_by_label('Motivo del ingreso').fill('Internal maintenance')
-            dialog.get_by_role('button', name='Crear folio OT', exact=True).click()
-            expect(dialog.get_by_role('link', name='Abrir folio OT')).to_be_visible()
+            dialog.get_by_label('Trabajo solicitado').fill('Internal maintenance')
+            dialog.get_by_role('button', name='Crear trabajo', exact=True).click()
+            expect(dialog.get_by_role('link', name='Abrir el trabajo')).to_be_visible()
             assert COMMANDS[-1]['command'] == 'receive_vehicle'
             assert COMMANDS[-1]['payload']['customerId'] is None
             assert COMMANDS[-1]['payload']['internalJob'] is True
-            page.get_by_role('link', name='Volver a los folios').click()
+            page.get_by_role('link', name='Volver a los trabajos').click()
             page.wait_for_url('**/taller/')
             # New customer vehicle is submitted only through the atomic quick-intake command.
             dialog = intake(page)
@@ -229,13 +229,13 @@ def main():
             for name, value in [('brand', 'Toyota'), ('model', 'Yaris'), ('year', '2026'), ('plate', 'NEW-CLIENT')]:
                 dialog.locator(f'input[name={name}]').fill(value)
             next_step(dialog)
-            dialog.get_by_label('Motivo del ingreso').fill('Atomic vehicle and order')
-            dialog.get_by_role('button', name='Crear folio OT', exact=True).click()
-            expect(dialog.get_by_role('link', name='Abrir folio OT')).to_be_visible()
+            dialog.get_by_label('Trabajo solicitado').fill('Atomic vehicle and order')
+            dialog.get_by_role('button', name='Crear trabajo', exact=True).click()
+            expect(dialog.get_by_role('link', name='Abrir el trabajo')).to_be_visible()
             assert COMMANDS[-1]['payload']['vehicleId'] is None
             assert COMMANDS[-1]['payload']['newVehicle']['plate'] == 'NEW-CLIENT'
             assert COMMANDS[-1]['payload']['internalJob'] is False
-            page.get_by_role('link', name='Volver a los folios').click()
+            page.get_by_role('link', name='Volver a los trabajos').click()
             page.wait_for_url('**/taller/')
             # Shared non-workshop vehicle registration retains the original canonical payload.
             page.get_by_role('button', name='Registrar vehículo de cliente', exact=True).click()
@@ -263,7 +263,7 @@ def main():
             DENIED.add('orders.write')
             page.evaluate("window.dispatchEvent(new Event('focus'))")
             expect(dialog.get_by_role('button', name='Continuar', exact=True)).to_be_disabled()
-            page.get_by_role('link', name='Volver a los folios').click()
+            page.get_by_role('link', name='Volver a los trabajos').click()
             page.wait_for_url('**/taller/')
             expect(page.locator('button').filter(has_text='Nueva entrada')).to_be_disabled()
             assert not BLOCKED, BLOCKED

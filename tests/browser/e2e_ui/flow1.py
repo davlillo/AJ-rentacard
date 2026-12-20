@@ -84,7 +84,7 @@ def main() -> None:
             note("=== INTAKE STEP 3 ===")
             note(dump(page))
             shot(page, "f1-04-intake-servicio")
-            page.get_by_label("Motivo del ingreso").fill("PRUEBA UI taller - revision general")
+            page.get_by_label("Trabajo solicitado").fill("PRUEBA UI taller - revision general")
             page.get_by_role("button", name="Crear folio OT").click()
             page.wait_for_timeout(2500)
             shot(page, "f1-05-folio-creado")

@@ -116,14 +116,15 @@ function CalendarWorkspace({view}:{view:CalendarView}){
   }
   function show(id:string){setSelected(id);setError('');}
   return <>
-    <PageHeading title="Alquileres" description="Cada alquiler tiene un folio: reserva, entrega, devolución y cuentas."/>
-    <div className="module-toolbar"><nav className="module-tabs" aria-label="Vistas de alquileres">{([['reservations','Folios'],['calendar','Calendario'],['blocks','Bloqueos'],...(can('expenses.read')?[['excel','Archivo original']]:[])] as [CalendarView|'excel',string][]).map(([value,label])=>
+    <PageHeading title={section==='reservations'||section==='excel'?'Alquileres':section==='blocks'?'Bloqueos':'Calendario'}
+      description={section==='reservations'?'Reservas, entregas y devoluciones, cada una con su cuenta.':section==='calendar'?'Qué vehículo está ocupado y cuándo queda libre.':undefined}/>
+    <div className="module-toolbar"><nav className="module-tabs" aria-label="Vistas de alquileres">{([['reservations','Alquileres'],['calendar','Calendario'],['blocks','Bloqueos'],...(can('expenses.read')?[['excel','Archivo original']]:[])] as [CalendarView|'excel',string][]).map(([value,label])=>
       <button key={value} className={section===value?'active':''} aria-pressed={section===value} onClick={()=>setSection(value)}>{label}</button>)}</nav>
       <div className="heading-actions">{section==='reservations'?(can('orders.write')?<Button asChild><Link href="/alquileres/nuevo/">Nuevo alquiler</Link></Button>:<Button disabled>Nuevo alquiler</Button>):
         <Button disabled={!can('orders.write')} onClick={()=>{setError('');setCreate(true);}}>Nueva reserva</Button>}</div></div>
     {section==='excel'?<WorkbookPreview format="fleet"/>:<>
     <div className={`${styles.toolbar} module-filter-toolbar`}>
-      <label className="form-field"><span>{section==='reservations'?'Buscar folio, cliente o placa':'Buscar placa o modelo'}</span><input value={query} onChange={event=>setQuery(event.target.value)}/></label>
+      <label className="form-field"><span>Buscar</span><input placeholder={section==='reservations'?'Número, cliente o placa':'Placa o modelo'} value={query} onChange={event=>setQuery(event.target.value)}/></label>
       <label className="form-field"><span>Categoría</span><select aria-label="Categoría" value={category} onChange={event=>setCategory(event.target.value)}>
          <option>Todas</option>{[...new Set(data.vehicles.map(vehicle=>vehicle.category))].map(category=><option key={category}>{category}</option>)}</select></label>
       <label className="form-field"><span>Línea comercial</span><select aria-label="Línea comercial" value={commercialLine} onChange={event=>setCommercialLine(event.target.value)}>
@@ -134,11 +135,10 @@ function CalendarWorkspace({view}:{view:CalendarView}){
     </div>
     {section==='calendar'&&<>
     <section className={styles.calendarHeader} aria-label="Cómo leer el calendario">
-      <div className={styles.calendarIntro}><span>CALENDARIO Y AGENDA</span><h2>Qué está ocupado y qué viene</h2></div>
-      <dl className={styles.calendarCounts}>
+            <dl className={styles.calendarCounts}>
         <div><dt>En curso</dt><dd>{calendarCounts.rented}</dd></div>
         <div><dt>Reservados</dt><dd>{calendarCounts.reserved}</dd></div>
-        <div><dt>Agenda activa</dt><dd>{calendarCounts.agenda}</dd></div></dl>
+        </dl>
       <ul className={styles.calendarLegend} aria-label="Leyenda de estados del calendario">
         {CALENDAR_KINDS.map(entry=><li key={entry.kind} data-family={entry.family} title={entry.meaning}><em aria-hidden="true">{entry.code}</em><strong>{entry.label}</strong></li>)}
         <li data-family="today"><em aria-hidden="true">HOY</em><strong>Hoy</strong></li></ul>
@@ -148,7 +148,7 @@ function CalendarWorkspace({view}:{view:CalendarView}){
     <RentalMonthCalendar vehicles={vehicles} reservations={reservations} commitments={commitments} onOpen={show} onBlock={setBlock}
       month={calendarDay.slice(0,7)} onMonthChange={month=>setCalendarDay(month+'-01')} onFocusDate={setCalendarDay}
       scope={scope} onSchedule={schedule} canSchedule={can('orders.write')}/>
-      <RentalGantt vehicles={vehicles} reservations={reservations} commitments={commitments} from={calendarDay} onNavigate={setCalendarDay} onOpen={show} onBlock={setBlock} scope={scope}/></>}
+      <RentalGantt vehicles={vehicles} jobs={data.orders} reservations={reservations} commitments={commitments} from={calendarDay} onNavigate={setCalendarDay} onOpen={show} onBlock={setBlock} scope={scope}/></>}
     {section==='blocks'&&can('orders.write')&&<details className="panel p-5 mt-5"><summary>Programar bloqueo de taller, limpieza, préstamo o uso interno</summary><form className="operation-form" onSubmit={event=>{
       event.preventDefault();const f=new FormData(event.currentTarget);void run(async()=>{await mutate('block',{vehicleId:String(f.get('vehicleId')),kind:String(f.get('kind')),
         startsAt:salvadorDateTime(String(f.get('startsAt'))),endsAt:salvadorDateTime(String(f.get('endsAt'))),reason:String(f.get('reason'))});toast('Bloqueo guardado.');});
@@ -161,14 +161,15 @@ function CalendarWorkspace({view}:{view:CalendarView}){
     {section==='blocks'?<section className="panel p-5 mt-5"><h2 className="font-semibold">Compromisos y conflictos de la flota</h2>
       {commitments.filter(c=>(c.active||/CONFLICTO/i.test(c.reason))&&c.kind!=='Reserva'&&vehicles.some(v=>v.id===c.vehicle_id)).map(c=><article className="inline-note mt-4" key={c.id}>
         <p>{vehicles.find(v=>v.id===c.vehicle_id)?.plate} · {c.kind} · {c.reason}</p><p>Desde {rentalDateTime(c.starts_at)} · Hasta {rentalDateTime(c.ends_at)}</p>
-        {c.order_id&&<Link href={orderHref(c.order_id)}>Abrir pliego {c.order_id}</Link>}
+        {c.order_id&&<Link href={orderHref(c.order_id)}>Abrir trabajo {folio('OT',c.order_id)}</Link>}
         {c.reservation_id&&<Link className="text-link" href={vehicleHref(c.vehicle_id)}>Abrir expediente del vehículo →</Link>}
         <Button variant="outline" onClick={()=>setBlock(c)}>Revisar bloqueo</Button></article>)}
-    </section>:section==='reservations'&&<section className={`panel ${styles.records}`} aria-label="Folios de alquiler"><div className={styles.recordsHeading}><div><span>REGISTRO OPERATIVO</span><h2>Folios de alquiler</h2></div><p>{bookingPage.total} {bookingPage.total===1?'folio':'folios'} · Lo acordado es el precio del acuerdo; solo lo emitido se cobra</p></div><div className="table-scroll"><AdaptiveTable><thead><tr><th>Folio / cliente</th><th>Fechas previstas</th><th>Estado operativo</th><th>Acordado / emitido</th><th/></tr></thead>
-      <tbody>{bookingPage.items.map(r=><tr key={r.id}><td><div className={styles.folioIdentity}><span className={styles.folioMark} aria-hidden>ALQ</span><div><strong className={styles.folioNumber}>{folio('ALQ',r.folio_number)}</strong><strong>{r.customer_snapshot.name}</strong><small>{r.vehicle_snapshot.plate} · {r.vehicle_snapshot.model}</small></div></div></td>
-        <td>Entrega: {rentalDateTime(r.starts_at)}<small>Devolución: {r.open_ended?'Sin fecha final definida':rentalDateTime(r.ends_at)}</small></td><td><span className={styles.status} data-tone={rentalRegisterWorkflow(r,commitments,paymentStatuses[r.id]).tone}>{rentalRegisterWorkflow(r,commitments,paymentStatuses[r.id]).label}</span></td>
-        <td className={styles.amount}><RentalAmountCell booking={r} billing={billingByRental[r.id]} billingKnown={billingKnown} financialAccess={financialAccess} paymentStatus={paymentStatuses[r.id]}/></td><td><Button asChild variant="outline"><Link href={rentalHref(r.id)}>Abrir folio</Link></Button>
-          </td></tr>)}</tbody></AdaptiveTable></div>{!bookingPage.total&&<p className="module-empty">{loading?'Cargando folios…':'No hay reservas registradas. Consulte las anotaciones históricas en Archivo original.'}</p>}<Pagination {...bookingPage}/></section>}
+    </section>:section==='reservations'&&<section className={`panel ${styles.records}`} aria-label="Alquileres"><div className={styles.recordsHeading}><h2>{bookingPage.total} {bookingPage.total===1?'alquiler':'alquileres'}</h2></div><div className="table-scroll"><AdaptiveTable><thead><tr><th>Cliente</th><th>Vehículo</th><th>Entrega y devolución</th><th>Estado</th><th>Importe</th><th/></tr></thead>
+      <tbody>{bookingPage.items.map(r=><tr key={r.id}><td><div className={styles.folioIdentity}><div><strong>{r.customer_snapshot.name}</strong><small>{folio('ALQ',r.folio_number)}</small></div></div></td>
+        <td><span className="plate">{r.vehicle_snapshot.plate}</span><small>{r.vehicle_snapshot.brand} {r.vehicle_snapshot.model}</small></td>
+        <td>{rentalDateTime(r.starts_at)}<small>hasta {r.open_ended?'sin fecha final':rentalDateTime(r.ends_at)}</small></td><td><span className={styles.status} data-tone={rentalRegisterWorkflow(r,commitments,paymentStatuses[r.id]).tone}>{rentalRegisterWorkflow(r,commitments,paymentStatuses[r.id]).label}</span></td>
+        <td className={styles.amount}><RentalAmountCell booking={r} billing={billingByRental[r.id]} billingKnown={billingKnown} financialAccess={financialAccess} paymentStatus={paymentStatuses[r.id]}/></td><td><Button asChild variant="outline"><Link href={rentalHref(r.id)}>Abrir</Link></Button>
+          </td></tr>)}</tbody></AdaptiveTable></div>{!bookingPage.total&&<p className="module-empty">{loading?'Cargando alquileres…':'No hay reservas registradas. Consulte las anotaciones históricas en Archivo original.'}</p>}<Pagination {...bookingPage}/></section>}
     </>}
     {error&&<p role="alert" className="form-error mt-4">{error}</p>}
     <Dialog open={create} onOpenChange={open=>!busy&&setCreate(open)}><DialogContent className="max-w-2xl"><DialogTitle>Nueva reserva</DialogTitle>
@@ -194,12 +195,12 @@ function CalendarWorkspace({view}:{view:CalendarView}){
           {booking.status==='Confirmada'&&booking.rental_state==='Entregado'&&<Button asChild><Link href={rentalSectionHref(booking.id,'Salida y devolución')}>Registrar devolución</Link></Button>}
           {booking.status==='Confirmada'&&booking.rental_state==='Preparado'&&<Button asChild><Link href={rentalSectionHref(booking.id,'Salida y devolución')}>Preparar entrega</Link></Button>}
           {['Devuelto','Cerrado'].includes(booking.rental_state)&&<Button asChild><Link href={vehicleHref(booking.vehicle_id)}>Liberar vehículo</Link></Button>}
-         <Button variant="outline" asChild><Link href={rentalHref(booking.id)}>Abrir folio</Link></Button>
+         <Button variant="outline" asChild><Link href={rentalHref(booking.id)}>Abrir alquiler</Link></Button>
          {can('expenses.read')&&<Button variant="outline" asChild><Link href={rentalSectionHref(booking.id,'Cargos y abonos')}>Ver cobros</Link></Button>}
           <Button variant="outline" asChild><Link href={vehicleHref(booking.vehicle_id)}>Abrir expediente del vehículo</Link></Button>
         </div>
         <p className="field-hint mt-4">Precio previsto: {booking.open_ended?'Sin total final acordado':money(booking.total)}. No equivale a un cargo ni a un pago.</p>
-         <p className="inline-note mt-4">Esta vista es de consulta. Abra el folio para confirmar acuerdos, modificar fechas o registrar operaciones y dinero por separado.</p>
+         <p className="inline-note mt-4">Esta vista es de consulta. Abra el alquiler para confirmar acuerdos, modificar fechas o registrar operaciones y dinero por separado.</p>
         {evidence.filter(note=>note.reservation_id===booking.id).map(note=><article className="inline-note mt-4" key={note.id}><p>{note.body}</p><small>{rentalDateTime(note.created_at)}</small></article>)}
       </>}{error&&<p role="alert" className="form-error mt-4">{error}</p>}
     </DialogContent></Dialog>

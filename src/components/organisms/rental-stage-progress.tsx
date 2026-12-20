@@ -1,5 +1,5 @@
 'use client';
-import {Check,ArrowRight} from 'lucide-react';
+import {Check} from 'lucide-react';
 import {rentalAccounts,rentalLifecycle,rentalStages,type RentalMoneyEvidence} from '@/controladores/rental-lifecycle';
 import {rentalWorkflow} from '@/controladores/rental-workflow';
 import {rentalAccountsDecision} from '@/controladores/rental-accounts-state';
@@ -20,19 +20,22 @@ export function RentalStageProgress({booking,commitments,evidence,shown,onReturn
   const mode=accounts?rentalAccountsDecision({accounts,booking,writable:false,ordersWrite:false}).mode:null;
   const owed=!accounts||mode==='settled'||mode==='free-agreement'?'':
     mode==='undefined-amount'?' Importe por definir.':` Pendiente por cobrar: ${money(accounts.pending)}.`;
-  const vehicle=progress.currentIndex===4?'':flow.label==='Alquiler finalizado'&&progress.currentIndex!==4?'Vehículo devuelto y liberado.':
+  const finished=progress.currentIndex===4&&flow.label==='Alquiler finalizado';
+  const vehicle=finished?'Alquiler finalizado y cobrado.':progress.currentIndex===4?'Cuentas al día. Falta dejar el vehículo disponible.':flow.label==='Alquiler finalizado'&&progress.currentIndex!==4?'Vehículo devuelto y liberado.':
     `${flow.label}. ${flow.description}`;
+  const done=(stage:{complete:boolean;current:boolean})=>stage.complete||(finished&&stage.current);
   const status=currentStage
-    ?`Etapa actual: ${currentStage}.${owed} ${vehicle}`
-    :'El folio está cancelado; no se completaron las fases pendientes.';
-  return <section className={styles.progress} aria-label="Fases del folio">
-    <ol>{progress.stages.map((stage,index)=><li key={stage.label} className={stage.complete?styles.complete:stage.current?styles.current:''}
+    ?`${vehicle}${owed}`.trim()
+    :'El alquiler está cancelado; no se completaron las fases pendientes.';
+  return <section className={styles.progress} aria-label="Fases del alquiler">
+    <ol>{progress.stages.map((stage,index)=><li key={stage.label} className={done(stage)?styles.complete:stage.current?styles.current:''}
       aria-current={stage.current?'step':undefined}>
       <button type="button" onClick={()=>onSelect?.(index)} aria-label={`${stage.label}: ${stage.complete?'completado':stage.current?'fase actual':'pendiente'}`}>
-        <span className={styles.circle} aria-hidden="true">{stage.complete?<Check size={18}/>:index+1}</span>
+        <span className={styles.circle} aria-hidden="true">{done(stage)?<Check size={17} strokeWidth={3}/>:index+1}</span>
         <strong>{stage.label}</strong>
-      </button>{index<progress.stages.length-1&&<ArrowRight className={styles.arrow} aria-hidden="true" size={17}/>}
+      </button>{index<progress.stages.length-1&&<span className={styles.rail} aria-hidden="true"/>}
     </li>)}</ol>
+    <p className={styles.now} aria-hidden="true">{rentalStages[shown??progress.currentIndex??0]}</p>
     <p className={styles.status} role="status">{status}</p>
     {shown!==undefined&&shown!==null&&progress.currentIndex!==null&&shown!==progress.currentIndex&&
       <p className={styles.caption}>Está consultando la etapa <strong>{rentalStages[shown]}</strong>.

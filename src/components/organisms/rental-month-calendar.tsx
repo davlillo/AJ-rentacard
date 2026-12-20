@@ -70,7 +70,7 @@ export function RentalMonthCalendar({vehicles,reservations,commitments,onOpen,on
     grid.current?.querySelector<HTMLButtonElement>(`[data-date="${focusDay}"] [data-day-focus]`)?.focus();},[focusDay]);
   function openEntry(entry:CalendarEntry){if(entry.reservationId)select(entry.reservationId,false);else if(entry.block)onBlock(entry.block);}
   return <div className={styles.layout}><section className="panel month-calendar" aria-label="Calendario mensual de vehículos">
-    <header><div><span className="section-kicker">DISPONIBILIDAD DE LA FLOTA</span><h2>{new Date(month+'-01T12:00:00Z').toLocaleDateString('es-SV',{month:'long',year:'numeric',timeZone:'America/El_Salvador'})}</h2>
+    <header><div><h2>{new Date(month+'-01T12:00:00Z').toLocaleDateString('es-SV',{month:'long',year:'numeric',timeZone:'America/El_Salvador'})}</h2>
       <p className={styles.monthSummary}>{monthEvents.length} {monthEvents.length===1?'evento':'eventos'} · {vehicles.length} {vehicles.length===1?'vehículo':'vehículos'}</p></div>
       <div className="month-calendar-controls"><button aria-label="Mes anterior" onClick={()=>setMonth(shiftMonth(month,-1))}><ChevronLeft size={18}/></button>
         <button onClick={()=>{setMonth(today.slice(0,7));setPinned(today);onFocusDate?.(today);}}>Hoy</button><button aria-label="Mes siguiente" onClick={()=>setMonth(shiftMonth(month,1))}><ChevronRight size={18}/></button></div></header>

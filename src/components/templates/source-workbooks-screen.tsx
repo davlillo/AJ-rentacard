@@ -32,26 +32,25 @@ export function SourceWorkbooksScreen(){
     `${i.metadata.title} ${i.source_ref} ${i.metadata.description}`.toLowerCase().includes(query.toLowerCase()));
   const selectedItem=bundle?.items.find(i=>i.id===itemId);
   function showOriginal(item:SourceItem){setMode('Original');setSheet(item.metadata.sheet);setPage(Math.floor((item.metadata.row-1)/50));}
-  return <><PageHeading eyebrow="EVIDENCIA ORIGINAL / REVISIÓN EXPLÍCITA" title="Archivos del cliente"
-    description="Consulte los cuatro formatos como originales y como registros organizados. Guardar un libro no crea gastos, alquileres ni cobros."/>
+  return <><PageHeading title="Archivos originales"
+    description="Las hojas de Excel que ya usaba el negocio. Guardar una no crea gastos ni cobros."/>
     {can('expenses.write')&&<form className="panel p-5 operation-form mb-5" onSubmit={event=>{
       event.preventDefault();const form=event.currentTarget;const upload=new FormData(form).get('file');if(!(upload instanceof File))return;
       void execute('source.upload',{name:upload.name,size:upload.size,lastModified:upload.lastModified},async key=>{
         const parsed=parseSourceWorkbook(upload.name,await upload.arrayBuffer());const saved=await stageSourceBook(parsed,key);setSelected(saved.id);
       });
-    }}><label className="form-field"><span>Conservar XLSX original (hasta 5 MB)</span><input type="file" name="file" accept=".xlsx" required/></label>
-      <Button type="submit" disabled={busy}>Guardar original y preparar revisión, sin publicar movimientos</Button>
+    }}><label className="form-field"><span>Archivo de Excel (hasta 5 MB)</span><input type="file" name="file" accept=".xlsx" required/></label>
+      <Button type="submit" disabled={busy}>Guardar archivo</Button>
     </form>}
-    <section className="panel p-5 mb-5"><label className="form-field"><span>Libro conservado</span><select aria-label="Libro conservado" value={selected} onChange={e=>setSelected(e.target.value)}>
-      <option value="">Seleccionar archivo privado</option>{books.map(book=><option key={book.id} value={book.id}>{workbookFormats[book.format]} · {book.file_name}</option>)}</select></label>
-      <p className="inline-note mt-4">No se inventan propietarios, fechas ni saldos. Notas, subtotales y ambigüedades permanecen visibles para revisión.
-        Los archivos se consultan con permiso financiero; no se publican en una carpeta web.</p>
+    <section className="panel p-5 mb-5"><label className="form-field"><span>Archivo guardado</span><select aria-label="Archivo guardado" value={selected} onChange={e=>setSelected(e.target.value)}>
+      <option value="">Elegir archivo</option>{books.map(book=><option key={book.id} value={book.id}>{workbookFormats[book.format]} · {book.file_name}</option>)}</select></label>
+      <p className="inline-note mt-4">Lo que no está claro en la hoja queda pendiente para que usted lo revise.</p>
     </section>
     {bundle&&<>
       <nav className="tabs mb-5" aria-label="Vista del libro">{['Organizado','Original'].map(value=><button key={value} className={mode===value?'active':''}
         onClick={()=>{setMode(value);setPage(0);}}>{value}</button>)}</nav>
-      <details className="field-hint mb-4"><summary>Información del archivo</summary><p style={{overflowWrap:'anywhere'}}>{bundle.book.file_name} · SHA-256 {bundle.book.file_hash} · {bundle.book.parser_version}</p></details>
-      <Button variant="outline" disabled={busy} onClick={()=>{void execute('source.download',{id:selected},()=>downloadSourceBook(selected));}}>Descargar original sin modificaciones</Button>
+      <p className="field-hint mb-4">{bundle.book.file_name}</p>
+      <Button variant="outline" disabled={busy} onClick={()=>{void execute('source.download',{id:selected},()=>downloadSourceBook(selected));}}>Descargar original</Button>
       {mode==='Original'?<><label className="form-field mt-4"><span>Hoja original</span><select aria-label="Hoja original" value={sheet} onChange={e=>{setSheet(e.target.value);setPage(0);}}>
         {bundle.book.preview.sheets.map(s=><option key={s.name}>{s.name}</option>)}</select></label>
         <OriginalSheetTable sheet={bundle.book.preview.sheets.find(s=>s.name===sheet)!} page={page} onPage={setPage}/></>:

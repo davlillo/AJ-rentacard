@@ -46,7 +46,7 @@ def main() -> None:
             dlg.get_by_label("Importe (USD)").fill("40")
             dlg.get_by_label("Vincular gasto a").select_option("workshop")
             page.wait_for_timeout(1200)
-            dlg.get_by_label("Trabajo / folio").select_option("OT-37")
+            dlg.get_by_label("Trabajo").select_option("OT-37")
             page.wait_for_timeout(400)
             dlg.get_by_label("Categoría").fill("Repuestos")
             dlg.get_by_label("Cuenta o caja").fill("Caja principal")

@@ -18,7 +18,7 @@ const navigation = [
   {href:'/presupuestos',label:'Presupuestos',icon:FileText,permission:'expenses.write'},
   {href:'/cobros',label:'Cobros',icon:Wallet,permission:'expenses.read'},
   {href:'/libro-diario',label:'Libro diario',icon:BookOpen,permission:'expenses.read'},
-  {href:'/asistente-ia',label:'Consultas',icon:MessageSquareText,permission:'expenses.read'},
+  {href:'/asistente-ia',label:'Asistente',icon:MessageSquareText,permission:'expenses.read'},
 ];
 
 export function OperationalShell({children}: {children: React.ReactNode}) {
@@ -43,7 +43,7 @@ export function OperationalShell({children}: {children: React.ReactNode}) {
     {mobile && <button className="mobile-overlay" aria-label="Cerrar menú" onClick={() => setMobile(false)}/>}
     <div className="app-main"><header className="topbar"><div className="breadcrumbs">
       <button className="mobile-menu" onClick={()=>setMobile(!mobile)} aria-label={mobile?'Cerrar menú':'Abrir menú'} aria-expanded={mobile}>{mobile?<X size={21}/>:<Menu size={21}/>}</button>
-      <strong>{current}</strong>
+      <Link href="/inicio" className="topbar-brand"><img src="/aj-icon.svg" width="28" height="28" alt=""/>AJ Rent a Car</Link>
     </div><div className="workspace-actions"><span className="workspace-date">{new Date().toLocaleDateString('es-SV',{day:'numeric',month:'long',year:'numeric',timeZone:'America/El_Salvador'})}</span>
       <button aria-label="Actualizar datos" onClick={()=>{void refresh().catch(()=>toast('No se pudieron actualizar los datos.'));}}><RefreshCw size={17}/></button>
       <button aria-label="Cerrar sesión" onClick={()=>{void createSupabaseBrowserClient().auth.signOut();}}><LogOut size={17}/></button></div></header>

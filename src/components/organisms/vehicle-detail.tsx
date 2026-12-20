@@ -1,4 +1,5 @@
 'use client';
+import {jobState} from '@/controladores/job-state';
 import {Dialog, DialogContent, DialogTitle, DialogDescription} from '@/components/ui/dialog';
 import {Badge, statusTone} from '@/components/atoms/badge';
 import {VehicleArt} from '@/components/atoms/vehicle-art';
@@ -22,12 +23,11 @@ export function VehicleDetail({id, onClose}: {id: string | null; onClose: () => 
     ...rentals.map(rental => ({id: rental.id, date: rental.start, title: `${rental.id} · Alquiler`,
       text: `${data.customers.find(customer => customer.id === rental.customerId)?.name ?? ''} · ${rental.status}`, icon: Car})),
     ...orders.map(order => ({id: order.id, date: order.occurredAt ?? order.due, title: `${order.id} · ${order.service}`,
-      text: `${order.status} · ${order.technician}`, icon: FileText})),
+      text: `${jobState(order)} · ${order.technician}`, icon: FileText})),
     ...expenses.map(expense => ({id: expense.id, date: expense.date, title: expense.concept,
       text: `${expense.id} · ${expense.operation} · ${money(expense.amount)}`, icon: Wallet})),
   ].sort((first, second) => second.date.localeCompare(first.date));
   return <Dialog open onOpenChange={open => !open && onClose()}><DialogContent className="max-w-2xl">
-    <div className="eyebrow">EXPEDIENTE DEL VEHÍCULO</div>
     <DialogTitle className="text-2xl font-semibold mt-2">{vehicle.brand} {vehicle.model}</DialogTitle>
     <DialogDescription className="text-sm text-muted-foreground mt-1">{vehicle.plate} · {vehicle.year} · {vehicle.category}</DialogDescription>
     <div className="detail-hero"><VehicleArt category={vehicle.category} color={vehicle.color} model={`${vehicle.brand} ${vehicle.model}`}/>
@@ -44,7 +44,7 @@ export function VehicleDetail({id, onClose}: {id: string | null; onClose: () => 
         ? money(expenses.reduce((sum, expense) => sum + expense.amount, 0)) : 'Restringido'}</strong></div></div>
     {source === 'supabase' && <p className="field-hint">Los egresos son gastos registrados, no el costo completo ni el saldo del vehículo.
       Cada operación conserva sus importes separados.</p>}
-    <h3 className="font-semibold mt-6 mb-4">Historial y trazabilidad</h3>
+    <h3 className="font-semibold mt-6 mb-4">Historial</h3>
     <div className="timeline">{events.map(event => <div className="timeline-item" key={event.id}>
       <div className="timeline-dot"><event.icon size={14}/></div><div><small>{dateLabel(event.date.slice(0, 10))}</small>
         <strong>{event.title}</strong><p>{event.text}</p></div>

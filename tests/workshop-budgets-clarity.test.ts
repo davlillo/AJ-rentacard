@@ -12,7 +12,7 @@ const read=(path:string)=>readFileSync(path,'utf8');
 const SCREEN='src/components/templates/workshop-case-screen.tsx';
 const ESTIMATES='src/components/templates/operational-estimates.tsx';
 const COLLECTIONS='src/components/organisms/workshop-collections.tsx';
-const COSTS='src/components/organisms/workshop-costs.tsx';
+const COSTS='src/components/organisms/budget-execution.tsx';
 const PIPELINE='src/controladores/workshop-pipeline.ts';
 const LANGUAGE='src/controladores/workshop-money-language.ts';
 
@@ -49,7 +49,7 @@ function block(source:string,start:string,end:string):string{
 test('The budget stage offers the creation action when the job has no quote and mounts the editor inline',()=>{
   const budget=block(read(SCREEN),"{section==='budget'","{section==='approval'");
   assert.match(budget,/Crear el presupuesto del trabajo/);
-  assert.match(budget,/Editar el presupuesto del trabajo/);
+  assert.match(budget,/Cambiar el presupuesto/);
   assert.match(budget,/<BudgetEditor/);
   // The action is the only primary of the stage and it opens the inline editor.
   assert.equal(primary(budget).length,1);
@@ -89,24 +89,22 @@ test('The work stage owns tasks and costs while collections keeps customer money
   assert.match(screen,/<TaskBoard orderId=\{job\.id\}\/>/);
   const collections=block(screen,"{section==='collections'","{section==='delivery'");
   const work=block(screen,"{section==='work'","{section==='collections'");
-  assert.match(work,/<WorkshopCosts/);
-  assert.doesNotMatch(collections,/<WorkshopCosts/);
-  assert.doesNotMatch(read(COLLECTIONS),/<WorkshopCosts/);
+  assert.match(work,/<BudgetExecutionPanel/);
+  assert.doesNotMatch(collections,/<BudgetExecutionPanel/);
+  assert.doesNotMatch(read(COLLECTIONS),/<BudgetExecutionPanel/);
   assert.match(collections,/<WorkshopCollections/);
   assert.match(collections,/internal_job/);
-  // The costs stay the same component and the same command entry.
-  assert.match(read(COSTS),/>Registrar costo</);
-  assert.match(read(COSTS),/costEntryQuestion/);
+  // Expenses are registered from the panel that compares them with the budget.
+  assert.match(read(COSTS),/Registrar gasto/);
+  assert.match(read(COSTS),/open\('gasto',orderId\)/);
 });
 
 test('The two money groups stay separate and the confusing pair is renamed',()=>{
   const source=read(COLLECTIONS);
   // The shop money is named plainly and carries its two amounts.
   assert.match(source,/workshopMoneyLabels.costsHeading/);
-  assert.match(source,/workshopMoneyLabels.paidToSupplier/);
   assert.match(source,/workshopMoneyLabels.pendingWithSupplier/);
   assert.match(read(LANGUAGE),/costsHeading:'Costos del trabajo'/);
-  assert.match(read(LANGUAGE),/paidToSupplier:'Pagado al proveedor'/);
   assert.match(read(LANGUAGE),/pendingWithSupplier:'Pendiente con el proveedor'/);
   // The customer money is stated as what the client owes, with the four canonical facts.
   assert.match(source,/workshopMoneyLabels.receivableHeading/);
@@ -158,9 +156,7 @@ test('The stage circles stay the only tab bar and the summary stays a utility',(
   assert.equal(/aria-label="Trabajo y costos"/.test(screen),false);
   assert.match(screen,/<WorkshopStageProgress/);
   assert.match(screen,/\{key:'summary',label:'Resumen'/);
-  // The explicit previous/next step navigates the stages without saving a state.
-  assert.match(screen,/Etapa siguiente/);
-  assert.match(screen,/Etapa anterior/);
-  assert.match(screen,/adjacentWorkshopStages/);
-  assert.equal(primary(screen).length,2);
+  // No second row of arrows repeats what the circles already do.
+  assert.doesNotMatch(screen,/Etapa siguiente|Etapa anterior/);
+  assert.equal(primary(screen).length,4);
 });

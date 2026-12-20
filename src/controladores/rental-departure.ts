@@ -30,7 +30,7 @@ export function rentalDepartureReadiness(
     const state=booking.rental_state==='Entregado'?'El vehículo ya se entregó en este alquiler.'
       :['Devuelto','Cerrado'].includes(booking.rental_state)?'Este alquiler ya fue devuelto.'
         :'El alquiler no está pendiente de entrega.';
-    return blocked('not-prepared',`${state} Actualice el folio antes de continuar.`,null);
+    return blocked('not-prepared',`${state} Actualice el alquiler antes de continuar.`,null);
   }
   if(vehicle.status!=='Disponible')
     return blocked('vehicle-unavailable',

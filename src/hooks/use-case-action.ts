@@ -17,7 +17,7 @@ export function useCaseAction(onChange:()=>Promise<void>){
       await (action?action(attempt.current.key):caseCommand(name,payload,attempt.current.key));
       attempt.current=null;
       await onChange().catch(()=>setError('El registro se guardó. Actualice la página para consultar el resultado.'));
-      toast('Registro confirmado y vinculado al expediente.');return true;
+      toast('Guardado en el expediente.');return true;
     }catch(error){setError((error as Error).message);return false;}
     finally{sending.current=false;setBusy(false);}
   }

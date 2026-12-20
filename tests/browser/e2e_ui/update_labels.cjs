@@ -12,8 +12,8 @@ const files=[
   'tests/browser/rental_accounts_readonly.py',
 ];
 const swaps=[
-  ["'Destino del abono'","'A qué documento se aplica el cobro'"],
-  ['"Destino del abono"','"A qué documento se aplica el cobro"'],
+  ["'Destino del abono'","'¿Qué está pagando?'"],
+  ['"Destino del abono"','"¿Qué está pagando?"'],
   ["'Importe del abono (USD)'","'Importe recibido (USD)'"],
   ['"Importe del abono (USD)"','"Importe recibido (USD)"'],
   ["'Guardar cobro y aplicar al cargo'","'Guardar cobro y aplicar al documento'"],

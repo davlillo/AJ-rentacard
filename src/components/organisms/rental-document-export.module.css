@@ -5,7 +5,7 @@
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .actions button { min-height: 36px; }
 .spinner { animation: spin 900ms linear infinite; }
-.error { font-size: 12px; line-height: 1.5; color: #b91c1c; border-left: 3px solid #d72439; padding-left: 10px; }
+.error { font-size: 12px; line-height: 1.5; color: var(--red); padding-left: 10px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 @media (max-width: 600px) {

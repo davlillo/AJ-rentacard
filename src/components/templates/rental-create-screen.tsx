@@ -17,12 +17,16 @@ import {Disclosure} from '@/components/organisms/disclosure';
 import {CustomerRegistrationDialog,FleetVehicleRegistrationDialog} from '@/components/organisms/operational-dialog';
 import {money} from '@/controladores/finanzas';
 import {folio} from '@/controladores/folios';
+import {shortDay} from '@/controladores/document-concept';
 import styles from './rental-create-screen.module.css';
 
 const journalKey='aj-rental-create-recovery-v1';
 const emptyInput:RentalCreationInput={customerId:'',vehicleId:'',startsAt:'',endsAt:'',
   openEnded:false,dailyRate:'',cleaningMinutes:'60'};
 const stageTitles=['','Revisar acuerdo','Confirmar reserva'];
+
+// «2026-12-19T09:00» as a person reads it: 19 dic 2026 · 09:00.
+const readable=(value:string)=>`${shortDay(value.slice(0,10))} · ${value.slice(11,16)}`;
 
 export function RentalCreateScreen(){
   const {data,can,source}=useBusiness();const router=useRouter();
@@ -48,7 +52,7 @@ export function RentalCreateScreen(){
         setRecovery({key:typeof parsed.key==='string'?parsed.key:'',
           id:typeof parsed.id==='string'?parsed.id:undefined});
       }
-    }catch{setError('No se pudo recuperar el intento anterior. Revise los folios antes de continuar.');setRecovery({key:''});}
+    }catch{setError('No se pudo recuperar el intento anterior. Revise los alquileres antes de continuar.');setRecovery({key:''});}
     setReady(true);
   },[]);
   useEffect(()=>{
@@ -124,7 +128,7 @@ export function RentalCreateScreen(){
       if(!attempt.current)attempt.current=createRentalAttempt(creationPayload(input),()=>crypto.randomUUID());
       if(confirm){
         const confirmed=await confirmRentalDraft(attempt.current,reservationCommand);
-        if(confirmed.status!=='Confirmada')throw new Error('No se confirmó la reserva. Abra el folio para revisar su estado.');
+        if(confirmed.status!=='Confirmada')throw new Error('No se confirmó la reserva. Abra el alquiler para revisar su estado.');
         setSaved(confirmed);
         openFolio(rentalHref(confirmed.id));
       }else{
@@ -171,16 +175,16 @@ export function RentalCreateScreen(){
     <PageHeading title="Nuevo alquiler"/>
     {!ready?<p role="status">Recuperando formulario…</p>:recovery?<section className={styles.paper}>
       <h2 ref={heading} tabIndex={-1}>Hay un intento anterior sin revisar</h2>
-      <p>Para evitar duplicados no se enviará otra creación. Revise el folio guardado antes de iniciar otro.</p>
+      <p>Para evitar duplicados no se enviará otra creación. Revise el alquiler guardado antes de iniciar otro.</p>
       <div className={styles.actions}>
-        <Button asChild><Link href={recovery.id?rentalHref(recovery.id):'/alquileres/'}>{recovery.id?'Abrir folio guardado':'Revisar folios'}</Link></Button>
+        <Button asChild><Link href={recovery.id?rentalHref(recovery.id):'/alquileres/'}>{recovery.id?'Abrir alquiler guardado':'Revisar alquileres'}</Link></Button>
         {recovery.id&&<Button variant="outline" onClick={()=>{sessionStorage.removeItem(journalKey);setRecovery(null);}}>Iniciar otro alquiler</Button>}
       </div>
     </section>:<section className={styles.paper} aria-busy={busy} aria-label="Acuerdo del alquiler">
-      <div className={styles.paperHeading}>
-        {stage>0||saved?<h2 ref={heading} tabIndex={-1}>{saved?folio('ALQ',saved.folio_number):stageTitles[stage]}</h2>:<span/>}
-        <strong className={styles.stamp} data-state={saved?.status??'new'}>{saved?(saved.status==='Confirmada'?'Reserva confirmada':'Borrador guardado'):'Sin guardar'}</strong>
-      </div>
+      {(stage>0||saved)&&<div className={styles.paperHeading}>
+        <h2 ref={heading} tabIndex={-1}>{saved?folio('ALQ',saved.folio_number):stageTitles[stage]}</h2>
+        {saved&&<strong className={styles.stamp} data-state={saved.status}>{saved.status==='Confirmada'?'Reserva confirmada':'Borrador guardado'}</strong>}
+      </div>}
       {error&&<p ref={errorRef} tabIndex={-1} className={styles.error} role="alert">{error}</p>}
       {stage===0?<form className={styles.form} onSubmit={event=>{event.preventDefault();review();}}>
         <fieldset disabled={busy||!writable}>
@@ -211,7 +215,7 @@ export function RentalCreateScreen(){
             <label className="form-field"><span>Tarifa diaria (USD)</span><input type="number" required min="0" step="0.01" inputMode="decimal" value={input.dailyRate} onChange={event=>change('dailyRate',event.target.value)}/></label>
             <p className={styles.estimate} aria-live="polite">{agreement.total!==null&&agreement.days!==null?
               <><span>{agreement.days} {agreement.days===1?'día':'días'}</span><strong>{money(agreement.total)}</strong></>:
-              input.openEnded&&input.dailyRate?<span>Total al devolver</span>:<span>Hora de El Salvador</span>}</p>
+              input.openEnded&&input.dailyRate?<span>Total al devolver</span>:<span>Complete fechas y tarifa para ver el total</span>}</p>
           </div>
           <Disclosure className={styles.options} label="Más opciones" hint={`Limpieza posterior: ${input.cleaningMinutes||'0'} min`}
             open={optionsOpen} onOpenChange={setOptionsOpen}>
@@ -222,21 +226,21 @@ export function RentalCreateScreen(){
         <div className={styles.actions}><Button type="submit" disabled={!writable}>Revisar acuerdo <ArrowRight size={16} aria-hidden/></Button></div>
       </form>:<div className={styles.review}>
         <dl><div><dt>Cliente</dt><dd>{customer?.name}</dd></div><div><dt>Vehículo</dt><dd>{vehicle?.plate} · {vehicle?.brand} {vehicle?.model}</dd></div>
-          <div><dt>Entrega</dt><dd>{input.startsAt.replace('T',' · ')}</dd></div>
-          <div><dt>Devolución</dt><dd>{input.openEnded?'Abierta, sin fecha':input.endsAt.replace('T',' · ')}</dd></div>
+          <div><dt>Entrega</dt><dd>{readable(input.startsAt)}</dd></div>
+          <div><dt>Devolución</dt><dd>{input.openEnded?'Abierta, sin fecha':readable(input.endsAt)}</dd></div>
           <div><dt>Tarifa diaria</dt><dd>{money(Number(input.dailyRate))}</dd></div>
           <div><dt>Total acordado</dt><dd>{agreement.total===null?'Se calcula al devolver':`${money(agreement.total)} · ${agreement.days} ${agreement.days===1?'día':'días'}`}</dd></div></dl>
         <p className={styles.note}>{saved?'Las fechas se bloquean al confirmar la reserva.':'Guardar no bloquea las fechas: la disponibilidad se verifica al confirmar.'}</p>
         <div className={styles.actions}>{saved?(saved.status==='Confirmada'?<>
-          <Button disabled={opening} onClick={()=>openFolio(rentalHref(saved.id))}>{opening?'Abriendo folio…':'Abrir folio'}</Button>
+          <Button disabled={opening} onClick={()=>openFolio(rentalHref(saved.id))}>{opening?'Abriendo alquiler…':'Abrir alquiler'}</Button>
         </>:<>
-          <Button disabled={busy||!can('orders.write')} onClick={()=>void submit(true)}>{busy?'Confirmando…':'Confirmar reserva y abrir folio'}</Button>
-          <Button variant="outline" asChild><Link href={rentalHref(saved.id)}>Continuar en el folio sin confirmar</Link></Button>
+          <Button disabled={busy||!can('orders.write')} onClick={()=>void submit(true)}>{busy?'Confirmando…':'Confirmar reserva y abrir alquiler'}</Button>
+          <Button variant="outline" asChild><Link href={rentalHref(saved.id)}>Continuar en el alquiler sin confirmar</Link></Button>
         </>):<>
           <Button disabled={busy||!can('orders.write')} onClick={()=>void submit()}>{busy?'Guardando…':attempt.current?'Reintentar el mismo borrador':'Guardar borrador'}</Button>
           <Button variant="outline" disabled={busy||!!attempt.current} onClick={()=>setStage(0)}>Corregir datos</Button>
         </>}</div>
-        {opening&&<p className={styles.note} role="status">Reserva confirmada. Abriendo el folio…</p>}
+        {opening&&<p className={styles.note} role="status">Reserva confirmada. Abriendo el alquiler…</p>}
         {attempt.current&&!saved&&<p className={styles.note}>Si la respuesta se perdió, reintente: se usan los mismos datos y no se duplica.</p>}
         {saved&&<Disclosure className={styles.options} label="Detalle para el cliente"
           hint="Opcional · documento para el cliente antes de entregar el vehículo">
@@ -246,8 +250,8 @@ export function RentalCreateScreen(){
     </section>}
     {!can('orders.write')&&<p role="status">No tiene permiso para crear alquileres.</p>}
     <Link className={styles.back} href="/alquileres/" onClick={event=>{
-      if(dirty&&!saved&&!window.confirm('Hay datos sin guardar. ¿Desea volver a los folios?'))event.preventDefault();
-    }}>← Volver a los folios</Link>
+      if(dirty&&!saved&&!window.confirm('Hay datos sin guardar. ¿Desea volver a los alquileres?'))event.preventDefault();
+    }}>← Volver a los alquileres</Link>
     {registering==='cliente'&&<CustomerRegistrationDialog onClose={()=>setRegistering(null)}
       onSaved={id=>{setRegistering(null);change('customerId',id);}}/>}
     {registering==='vehiculo'&&<FleetVehicleRegistrationDialog onClose={()=>setRegistering(null)}

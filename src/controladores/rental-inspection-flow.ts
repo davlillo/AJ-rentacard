@@ -12,7 +12,7 @@ export interface InspectionConfirmation {
 
 export function startInspection(booking:Reservation,intent:Exclude<InspectionIntent,'idle'>):InspectionDraft{
   if(booking.status!=='Confirmada'||booking.rental_state!==(intent==='departure'?'Preparado':'Entregado')){
-    throw new Error('La fase del alquiler cambió. Revise el folio antes de iniciar la inspección.');
+    throw new Error('La fase del alquiler cambió. Revise el alquiler antes de iniciar la inspección.');
   }
   return{intent,command:intent==='departure'?'depart':'return',reservationId:booking.id,expectedVersion:booking.version,
     folio:folio('ALQ',booking.folio_number),customer:booking.customer_snapshot.name,

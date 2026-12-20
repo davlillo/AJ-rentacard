@@ -2,6 +2,7 @@
 import {useEffect,useState,type ReactNode} from 'react';
 import Link from 'next/link';
 import {Button} from '@/components/ui/button';
+import {applicationLabel,documentConcept,shortDay} from '@/controladores/document-concept';
 import {useBusiness} from '@/hooks/use-business';
 import {money} from '@/controladores/finanzas';
 import {folio} from '@/controladores/folios';
@@ -51,6 +52,7 @@ export function RentalAccounts({file,booking,onChange,onOpenExtension,onOpenClos
   const decision=rentalAccountsDecision({accounts:allowed?accounts:null,booking,
     advances:advances.length,
     writable:!!writable,ordersWrite:can('orders.write')});
+  const advanceTotal=operationMoney(file).advances;const afterAdvance=Math.max(0,Math.round((decision.pending-advanceTotal)*100)/100);
   const canIssue=decision.canIssue;
   useEffect(()=>{if(!allowed)setIntent(null);},[allowed]);
   useEffect(()=>{if(!canIssue)setIssuing(false);},[canIssue]);
@@ -63,6 +65,8 @@ export function RentalAccounts({file,booking,onChange,onOpenExtension,onOpenClos
   // The reconciliation alarm says agreed against issued; with it on screen the status line is not repeated.
   const alarm=rentalReconciliationAlarm(accounts);
   const unknown=decision.mode==='undefined-amount';
+  // Before anything is issued the customer can still leave money: it is received here as an advance.
+  const offerAdvance=writable&&!payable.length&&booking.status==='Confirmada'&&['to-issue','undefined-amount'].includes(decision.mode);
   function run(action:RentalAccountsAction|null){
     if(!action)return;
     if(action.key==='define-amount'||action.key==='issue-amount')setIssuing(true);
@@ -85,12 +89,16 @@ export function RentalAccounts({file,booking,onChange,onOpenExtension,onOpenClos
     </dl>
     {alarm?<p className={styles.alarm} data-testid="reconciliation-alarm">{alarm.text}</p>:
       <p className={styles.status} role="status">{decision.status}</p>}
+    {/* Money already received is stated next to what is owed: it must never be asked for twice. */}
+    {advanceTotal>0&&<p className={styles.context} role="status"><strong>El cliente ya dejó {money(advanceTotal)} de anticipo.</strong>
+      {decision.pending>0&&!unknown&&` Al usarlo quedarían ${money(afterAdvance)} por cobrar.`}{!payable.length&&decision.pending>0&&' Emita el importe para poder usarlo.'}</p>}
     {groupedShare>0&&<p className={styles.context}>{money(groupedShare)} es parte de un documento agrupado y se cobra
       en <Link className="text-link" href={`/cobros/?operacion=${encodeURIComponent(booking.id)}`}>Cobros →</Link></p>}
-    {(decision.primary||decision.secondary||decision.showAdvances&&payable.length>0)&&<div className={styles.actions}>
+    {(decision.primary||decision.secondary||offerAdvance||decision.showAdvances&&payable.length>0)&&<div className={styles.actions}>
       {button(decision.primary,true)}
       {button(decision.secondary,!decision.primary)}
       {decision.showAdvances&&payable.length>0&&<Button variant="outline" onClick={()=>setIntent('advance')}>Usar anticipo</Button>}
+      {offerAdvance&&<Button variant="outline" onClick={()=>setIntent('collect')}>Registrar anticipo</Button>}
     </div>}
     {decision.showExtension&&onOpenExtension&&<button type="button" className={`text-link ${styles.extension}`}
       onClick={onOpenExtension}>Ampliar la fecha de devolución →</button>}
@@ -125,8 +133,8 @@ export function RentalBillingDetail({file}:{file:CaseFile}){
       <div><dt>Anticipos por aplicar</dt><dd>{money(amount.advances)}</dd></div>
     </dl>
     {(file.documents??[]).map(document=><article className="inline-note mt-3" key={document.id}>
-      <strong>{folio('CAR',document.folio_number)} · {document.description}</strong>
-      <p>{document.issued_on} / {document.due_on} · Importe emitido de este alquiler: {money(document.scope_amount)} · Saldo: {money(document.scope_balance)}</p>
+      <strong>{folio('CAR',document.folio_number)} · {documentConcept(document.description)}</strong>
+      <p>{shortDay(document.issued_on)} / {shortDay(document.due_on)} · Importe emitido de este alquiler: {money(document.scope_amount)} · Saldo: {money(document.scope_balance)}</p>
       {document.grouped&&<Link className="text-link" href={`/cobros/?operacion=${encodeURIComponent(booking.id)}`}>Documento agrupado: repartir recibos y ajustes por línea en Cobros →</Link>}
     </article>)}
     {(file.advances??[]).map(payment=><p className="inline-note mt-3" key={payment.id}>
@@ -135,7 +143,7 @@ export function RentalBillingDetail({file}:{file:CaseFile}){
     </p>)}
     <h3 className="font-semibold mt-4">Cobros aplicados</h3>
     {(file.applications??[]).map(application=><p className="inline-note mt-3" key={application.id}>
-      {application.effective_on} · {application.kind} · {money(application.scope_amount)} · {application.reason}
+      {shortDay(application.effective_on)} · {applicationLabel(application.kind)} · {money(application.scope_amount)} · {application.reason}
       <br/><Link className="text-link" href={diaryHref(booking.id,'receipt:'+application.payment_id,
         file.payments?.find(payment=>payment.id===application.payment_id)?.paid_on)}>Ver recibo en diario →</Link>
     </p>)}

@@ -8,7 +8,7 @@ const DAY=86400000;
 export type DashboardPeriod={from:string;to:string};
 export type FleetGroup='Disponible'|'Alquilado'|'Reservado'|'En taller'|'No disponible';
 export const fleetGroups:readonly FleetGroup[]=['Disponible','Alquilado','Reservado','En taller','No disponible'];
-export const workshopStages=['Diagnóstico','En proceso','Control de calidad'] as const;
+export const workshopStages=['En diagnóstico','En trabajo','Listo para entregar'] as const;
 export interface CashPoint {from:string;to:string;inflow:number;outflow:number;}
 export interface AgendaEvent {id:string;kind:'Entrega'|'Devolución';at:string;reservation:ReservationHistory;}
 
@@ -53,17 +53,17 @@ export function currentCommitments(commitments:Commitment[],now:number):Commitme
     (block.ends_at==='infinity'||Date.parse(block.ends_at)>now));
 }
 
-export function dashboardFleet(data:Pick<BusinessData,'vehicles'|'reservationHistory'>,
+export function dashboardFleet(data:Pick<BusinessData,'vehicles'|'reservationHistory'>&Partial<Pick<BusinessData,'orders'>>,
   commitments:Commitment[],now:number):{name:FleetGroup;vehicles:Vehicle[]}[]{
   const current=currentCommitments(commitments,now);
   const groups=fleetGroups.map(name=>({name,vehicles:[] as Vehicle[]}));
   for(const vehicle of data.vehicles.filter(car=>car.inRentalFleet)){
-    const state=fleetStatus(vehicle,data.reservationHistory??[],now);
+    const state=fleetStatus(vehicle,data.reservationHistory??[],now,data.orders);
     const blocks=current.filter(block=>block.vehicle_id===vehicle.id&&block.kind!=='Reserva');
     const reserved=state==='Reservado'||commitments.some(block=>block.vehicle_id===vehicle.id&&
       block.active&&block.kind==='Reserva'&&(block.ends_at==='infinity'||Date.parse(block.ends_at)>now));
     // Physical rental/workshop states take precedence. Every car belongs to exactly one group.
-    const name:FleetGroup=vehicle.status==='Alquilado'?'Alquilado':vehicle.status==='En taller'?'En taller':
+    const name:FleetGroup=vehicle.status==='Alquilado'?'Alquilado':state==='Por liberar'?'No disponible':vehicle.status==='En taller'?'En taller':
       vehicle.status==='Por confirmar'?'No disponible':blocks.some(block=>block.kind==='Taller')?'En taller':
         blocks.length?'No disponible':reserved?'Reservado':'Disponible';
     groups.find(group=>group.name===name)!.vehicles.push(vehicle);

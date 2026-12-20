@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {
   dossierSection,dossierMoney,dossierLedger,dossierFiles,documentChecklist,
-  rentalRows,workshopRows,dossierDate,dossierChartOption,sanitizedDossierFile,dossierRentalScope,
+  rentalRows,workshopRows,dossierDate,sanitizedDossierFile,dossierRentalScope,
 } from '../src/controladores/vehicle-dossier';
 import type {CaseFile} from '../src/lib/supabase/cases';
 import type {Reservation} from '../src/lib/supabase/reservations';
@@ -132,13 +132,6 @@ test('S7 exactly five canonical sections retain the legacy workshop Ingresos mea
     ['Cargos y abonos','financial'],['Fotos y documentos','documents'],['Datos de flota','summary'],
     ['financial','financial'],['unknown','summary'],
   ])assert.equal(dossierSection(old),key);
-});
-
-test('S2 chart options use supported real bar series and safe text tooltips',()=>{
-  const option=dossierChartOption([{name:'Borrador',value:2},{name:'Cancelada',value:1}]);
-  assert.equal((option.series as {type:string}[])[0].type,'bar');
-  assert.equal((option.tooltip as {renderMode:string}).renderMode,'richText');
-  assert.deepEqual((option.series as {data:number[]}[])[0].data,[2,1]);
 });
 
 test('S1/S7 explicit vehicle dispatch leaves existing order reception, payments and delivery commands in place',()=>{

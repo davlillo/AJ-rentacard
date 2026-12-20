@@ -193,7 +193,7 @@ def main():
             assert not COMMANDS
             STATE['status'] = 'Presupuesto'
             go(page)
-            expect(page.get_by_role('region', name='Fases del trabajo')).to_contain_text('Recepción física pendiente')
+            expect(page.get_by_role('region', name='Fases del trabajo')).to_contain_text('Falta la inspección de ingreso')
             STATE['status'] = 'Diagnóstico'
             STATE['quotes'] = [copy.deepcopy(QUOTE)]
             for width in [1440, 1024, 390, 320]:
@@ -205,7 +205,7 @@ def main():
                 expect(page.get_by_test_id('workshop-case')).not_to_contain_text('$99,999.00')
                 screenshot(page, 'customer-summary', width)
                 go(page, 'Presupuestos')
-                expect(page.get_by_role('button', name='Editar el presupuesto del trabajo', exact=True)).to_be_visible()
+                expect(page.get_by_role('button', name='Cambiar el presupuesto', exact=True)).to_be_visible()
                 expect(page.get_by_test_id('workshop-case')).to_contain_text('Versión 1')
                 screenshot(page, 'budget-pending', width)
                 go(page, 'Aprobación')
@@ -262,7 +262,7 @@ def main():
             # The budget is editable in the folio: the editor mounts inline, with the
             # same fields and the same save, and closing it never navigates away.
             go(page, 'Presupuestos')
-            budgetAction = page.get_by_role('button', name='Editar el presupuesto del trabajo', exact=True)
+            budgetAction = page.get_by_role('button', name='Cambiar el presupuesto', exact=True)
             expect(budgetAction).to_be_visible()
             stageBrand = budgetAction.evaluate('(b)=>getComputedStyle(b).backgroundColor')
             stageReds = page.evaluate(
@@ -271,7 +271,7 @@ def main():
             budgetAction.click()
             expect(page.locator('.budget-line').first).to_be_visible()
             expect(page.get_by_label('Costo unitario 1', exact=True)).to_have_value('20')
-            submit = page.locator('.budget-actions button').filter(has_text='Definir precio')
+            submit = page.locator('.budget-actions button').filter(has_text='Guardar presupuesto')
             expect(submit).to_be_visible()
             assert '/taller/ingreso/' in page.url, 'the editor must stay inside the folio'
             brand = submit.evaluate('(b)=>getComputedStyle(b).backgroundColor')
@@ -279,7 +279,7 @@ def main():
             # The commit row keeps exactly one primary: the save is the only brand-red action.
             red = page.evaluate(
                 "(brand) => [...document.querySelectorAll('.budget-actions button')].filter(b => getComputedStyle(b).backgroundColor === brand).map(b => b.textContent.trim())", brand)
-            assert red == ['Definir precio al cliente →'], red
+            assert red == ['Guardar presupuesto'], red
             screenshot(page, 'budget-editor-inline', 1440)
             page.get_by_role('button', name='Cancelar', exact=True).click()
             expect(page.locator('.budget-line')).to_have_count(0)
@@ -291,14 +291,14 @@ def main():
             page.get_by_role('button', name='Guardar decisión', exact=True).click()
             expect(page.get_by_role('region', name='Fases del trabajo')).to_contain_text('Trabajo acordado y vigente')
             # A successful action moves the folio by itself to the stage that now applies.
-            expect(page.locator('main p[role="status"]').filter(has_text='Avanzó a:')).to_have_text('Avanzó a: Cobros')
+            expect(page.locator('main p[role="status"]').filter(has_text='Guardado. Sigue:')).to_have_text('Guardado. Sigue: Cobros')
             expect(page.get_by_role('heading', name='Cobros de este trabajo', exact=True)).to_be_visible()
             assert len(COMMANDS) == 1
             screenshot(page, 'approved-work-guidance', 1440)
             # The circles still navigate by hand, and a manual pick clears the polite notice.
             tab(page, 'Aprobación').click()
             expect(page.get_by_role('heading', name='Aprobación del cliente', exact=True)).to_be_visible()
-            expect(page.locator('main p[role="status"]').filter(has_text='Avanzó a:')).to_have_count(0)
+            expect(page.locator('main p[role="status"]').filter(has_text='Guardado. Sigue:')).to_have_count(0)
             # After the approval decision the stage itself offers the issuance: the
             # operator sees the next money action without navigating to Cobros.
             STATE['unbilled'] = True

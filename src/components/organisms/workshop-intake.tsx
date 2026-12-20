@@ -9,9 +9,11 @@ import {CustomerRegistrationDialog} from './operational-dialog';
 import {eligibleIntakeVehicles,intakeProposal,intakeProgress,IntakeAttempt,type IntakeDraft} from '@/controladores/workshop-intake';
 import {orderHref} from '@/lib/supabase/cases';
 import {folio} from '@/controladores/folios';
+import type {Vehicle} from '@/types';
 import styles from './workshop-intake.module.css';
 
 const emptyVehicle={plate:'',brand:'',model:'',year:'',color:'',category:'Sedán'};
+const NEW_VEHICLE='new';
 
 // The same intake flow serves two surfaces. Opened from a vehicle file it stays a dialog over
 // that file; «Nueva entrada» in Taller opens it as its own clean screen. One form, one command,
@@ -49,9 +51,17 @@ function IntakeFlow({vehicleId,onClose,chrome}:{vehicleId?:string;onClose:()=>vo
   const vehicle=eligible.find(row=>row.id===draft.vehicleId);
   const vehicleReady=!!(draft.newVehicle?draft.newVehicle.brand.trim()&&draft.newVehicle.model.trim()&&
     Number(draft.newVehicle.year)>=1900&&Number(draft.newVehicle.year)<=2100:vehicle);
+  const belongs=(car:Vehicle):boolean=>!draft.internalJob&&!!customer&&car.ownerCustomerId===customer.id;
+  const own=eligible.filter(belongs),others=eligible.filter(car=>!belongs(car));
+  const vehicleLabel=draft.internalJob?'Vehículo de flota disponible':'Vehículo del cliente';
+  const vehicleOption=(car:Vehicle)=><option value={car.id} key={car.id}>{car.plate||'Sin placa'} · {car.brand} {car.model}</option>;
+  const chooseVehicle=(id:string):void=>{
+    const isNew=id===NEW_VEHICLE;set({newVehicle:isNew?{...emptyVehicle}:null,vehicleId:isNew?'':id});
+    selectedVersion.current=data.vehicles.find(car=>car.id===id)?.version;
+  };
   const identityReady=draft.internalJob||!!customer;
   const progress=intakeProgress(identityReady,vehicleReady,!!orderId);
-  const steps=draft.internalJob?['Tipo de trabajo','Vehículo de flota','Crear folio OT']:['Cliente','Vehículo y datos','Crear folio OT'];
+  const steps=draft.internalJob?['Tipo de trabajo','Vehículo','Trabajo']:['Cliente','Vehículo','Trabajo'];
   const switchType=(internalJob:boolean)=>{
     set({internalJob,vehicleId:'',newVehicle:null});selectedVersion.current=undefined;setStep(0);
   };
@@ -78,12 +88,12 @@ function IntakeFlow({vehicleId,onClose,chrome}:{vehicleId?:string;onClose:()=>vo
   const Title=dialog?DialogTitle:'h1';
   const Intro=dialog?DialogDescription:'p';
   const registration=registering&&<CustomerRegistrationDialog onClose={()=>setRegistering(false)} onSaved={id=>{
-    setCreatedCustomer({id,name:'Cliente recién registrado'});set({customerId:id});setRegistering(false);
+    setCreatedCustomer({id,name:'Cliente nuevo'});set({customerId:id});setRegistering(false);
   }}/>;
   const body=<>
-        <header className={styles.header}><span className={styles.eyebrow}>TALLER / NUEVA ENTRADA</span>
-          <Title className={styles.title}>{orderId?'Folio creado':'Primero, identifiquemos la entrada'}</Title>
-          <Intro>Cliente y vehículo → folio independiente → diagnóstico del trabajo.</Intro>
+        <header className={styles.header}>
+          <Title className={styles.title}>{orderId?'Trabajo creado':'Nueva entrada al taller'}</Title>
+          <Intro>{orderId?'El vehículo ya está en el taller.':'Tres pasos: quién lo trae, qué vehículo es y qué hay que hacerle.'}</Intro>
         </header>
         <ol className={styles.steps} aria-label="Progreso de la entrada">
           {steps.map((label,index)=><li key={label} data-complete={progress>index} aria-current={!orderId&&step===index?'step':undefined}>
@@ -92,8 +102,8 @@ function IntakeFlow({vehicleId,onClose,chrome}:{vehicleId?:string;onClose:()=>vo
           </li>)}
         </ol>
         {orderId?<section className={styles.success} role="status"><ClipboardCheck size={32}/>
-          <h2>{folio('OT',orderId)}</h2><p>La entrada quedó registrada. Continúe con la recepción y el diagnóstico en el folio.</p>
-          <Button asChild><Link href={orderHref(orderId)} onClick={dialog?close:undefined}>Abrir folio OT</Link></Button>
+          <h2>{folio('OT',orderId)}</h2><p>Sigue: anotar cómo llegó el vehículo y hacer el presupuesto.</p>
+          <Button asChild><Link href={orderHref(orderId)} onClick={dialog?close:undefined}>Abrir el trabajo</Link></Button>
         </section>:<form onSubmit={event=>{event.preventDefault();if(step<2)setStep(step+1);else void submit();}}>
           <fieldset disabled={busy||locked} className={styles.fields}>
             <section hidden={step!==0}>
@@ -105,23 +115,25 @@ function IntakeFlow({vehicleId,onClose,chrome}:{vehicleId?:string;onClose:()=>vo
                   <CarFront size={20}/><strong>Mantenimiento interno</strong><small>Vehículo de la flota · sin venta a cliente</small>
                 </button>
               </div>
-              {draft.internalJob?<p className={styles.note}>No necesita cliente ni precio de venta. La propiedad del vehículo y su pertenencia a la flota son datos independientes.</p>:<>
+              {draft.internalJob?<p className={styles.note}>No se le cobra a nadie: sus gastos cuentan como costo del negocio.</p>:<>
                 <label className="form-field"><span>Cliente del trabajo</span><select aria-label="Cliente del trabajo" value={draft.customerId} onChange={e=>set({customerId:e.target.value})}>
                   <option value="">Seleccionar cliente</option>
                   {data.customers.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}
                   {createdCustomer&&!data.customers.some(row=>row.id===createdCustomer.id)&&<option value={createdCustomer.id}>{createdCustomer.name}</option>}
                 </select></label>
                 <Button type="button" variant="outline" disabled={!can('customers.write')} onClick={()=>setRegistering(true)}>Registrar nuevo cliente</Button>
-                <p className={styles.note}>El cliente se guarda en su propia ficha. Los datos de esta entrada se conservan mientras lo registra.</p>
               </>}
             </section>
             <section hidden={step!==1}>
-              <h2 className={styles.sectionTitle}>{draft.internalJob?'Seleccione un vehículo de la flota':'Identifique el vehículo del cliente'}</h2>
-              {!draft.internalJob&&<label className="form-field"><span>Vehículo del cliente</span><select aria-label="Vehículo del cliente" value={draft.newVehicle?'new':'existing'} onChange={e=>set({newVehicle:e.target.value==='new'?{...emptyVehicle}:null})}>
-                <option value="existing">Seleccionar vehículo registrado</option><option value="new" disabled={!can('vehicles.write')}>Registrar vehículo nuevo con la entrada</option>
-              </select></label>}
+              <h2 className={styles.sectionTitle}>{draft.internalJob?'¿Qué vehículo de la flota?':'¿Qué vehículo trae?'}</h2>
+              <label className="form-field"><span>{vehicleLabel}</span><select aria-label={vehicleLabel} value={draft.newVehicle?NEW_VEHICLE:draft.vehicleId} onChange={e=>chooseVehicle(e.target.value)}>
+                <option value="">Seleccionar vehículo</option>
+                {!!own.length&&<optgroup label={`De ${customer?.name??'este cliente'}`}>{own.map(vehicleOption)}</optgroup>}
+                {!draft.internalJob&&<option value={NEW_VEHICLE} disabled={!can('vehicles.write')}>+ Registrar un vehículo nuevo</option>}
+                {!!others.length&&(draft.internalJob?others.map(vehicleOption):<optgroup label="Otros vehículos del taller">{others.map(vehicleOption)}</optgroup>)}
+              </select></label>
               {draft.newVehicle&&!draft.internalJob?<>
-                <p className={styles.note}>Se registrará a nombre del cliente y fuera de la flota, junto con el folio OT. No necesita tarifa de alquiler.</p>
+                <p className={styles.note}>Quedará registrado a nombre de {customer?.name??'este cliente'}.</p>
                 <div className={styles.vehicleFields}>{(['plate','brand','model','year','color'] as const).map(key=>
                   <label className="form-field" key={key}><span>{{plate:'Placa (si se conoce)',brand:'Marca',model:'Modelo',year:'Año',color:'Color (opcional)'}[key]}</span>
                     <input name={key} value={draft.newVehicle![key]} type={key==='year'?'number':'text'} min={key==='year'?1900:undefined} max={key==='year'?2100:undefined}
@@ -131,23 +143,19 @@ function IntakeFlow({vehicleId,onClose,chrome}:{vehicleId?:string;onClose:()=>vo
                     {['Sedán','SUV','Pickup','Compacto'].map(value=><option key={value}>{value}</option>)}
                   </select></label>
                 </div>
-              </>:<><label className="form-field"><span>{draft.internalJob?'Vehículo de flota disponible':'Vehículo registrado del taller'}</span>
-                <select aria-label={draft.internalJob?'Vehículo de flota disponible':'Vehículo registrado del taller'} value={draft.vehicleId} onChange={e=>{set({vehicleId:e.target.value});selectedVersion.current=data.vehicles.find(car=>car.id===e.target.value)?.version;}}>
-                  <option value="">Seleccionar vehículo</option>{eligible.map(car=><option value={car.id} key={car.id}>{car.plate||'Sin placa'} · {car.brand} {car.model}</option>)}
-                </select></label>
+              </>:<>
                 {vehicle&&<dl className={styles.identity}><div><dt>Relación de propiedad</dt><dd>{vehicle.ownership??'Por confirmar'}</dd></div>
                   <div><dt>Flota de alquiler</dt><dd>{vehicle.inRentalFleet?'Sí':'No'}</dd></div></dl>}
-                <p className={styles.note}>Solo aparecen vehículos disponibles sin otro trabajo abierto. Si ya existe un presupuesto, continúe la recepción en ese folio.</p>
+                <p className={styles.note}>¿No aparece? Puede tener un trabajo abierto: búsquelo en Taller.</p>
               </>}
             </section>
             <section hidden={step!==2}>
-              <h2 className={styles.sectionTitle}>Revise la entrada y cree su folio</h2>
+              <h2 className={styles.sectionTitle}>¿Qué hay que hacerle?</h2>
               <p className={styles.note}><strong>{draft.internalJob?'Mantenimiento interno':customer?.name}</strong><br/>
                 {draft.newVehicle?`${draft.newVehicle.plate||'Sin placa'} · ${draft.newVehicle.brand} ${draft.newVehicle.model}`:`${vehicle?.plate||'Sin placa'} · ${vehicle?.brand??''} ${vehicle?.model??''}`}</p>
-              <label className="form-field"><span>Motivo del ingreso</span><textarea name="service" maxLength={2000} value={draft.service} onChange={e=>set({service:e.target.value})}/></label>
+              <label className="form-field"><span>Trabajo solicitado</span><textarea placeholder="Ej. cambiar 4 llantas y la puerta delantera" name="service" maxLength={2000} value={draft.service} onChange={e=>set({service:e.target.value})}/></label>
               <div className={styles.vehicleFields}><label className="form-field"><span>Área</span><select value={draft.area} onChange={e=>set({area:e.target.value})}><option>Mecánica</option><option>Pintura</option></select></label>
-                <label className="form-field"><span>Fecha objetivo (opcional)</span><input type="date" value={draft.due} onChange={e=>set({due:e.target.value})}/></label></div>
-              <p className={styles.note}>Esta acción registra el ingreso, no un presupuesto sin recepción. El diagnóstico y la inspección se completan en el folio; no requieren aprobación de un presupuesto.</p>
+                <label className="form-field"><span>Fecha de entrega prometida (opcional)</span><input type="date" value={draft.due} onChange={e=>set({due:e.target.value})}/></label></div>
             </section>
           </fieldset>
           {error&&<p className="form-error" role="alert">{error}</p>}
@@ -161,7 +169,7 @@ function IntakeFlow({vehicleId,onClose,chrome}:{vehicleId?:string;onClose:()=>vo
             <Button type="button" variant="outline" disabled={busy} onClick={()=>step>0&&!locked?setStep(step-1):close()}>{step>0&&!locked?'Atrás':dialog?'Cerrar':'Volver'}</Button>
             <Button type="submit" disabled={busy||!can('orders.write')||
               (!locked&&(step===0?!identityReady:step===1?!vehicleReady:!draft.service.trim()||!vehicleReady||!identityReady))}>
-              {busy?'Guardando…':locked?'Reintentar misma entrada':step===2?'Crear folio OT':'Continuar'}
+              {busy?'Guardando…':locked?'Reintentar misma entrada':step===2?'Crear trabajo':'Continuar'}
             </Button>
           </footer>
         </form>}

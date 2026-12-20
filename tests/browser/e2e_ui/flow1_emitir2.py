@@ -29,7 +29,7 @@ def main() -> None:
         page.get_by_role("button", name="Cobros").first.click()
         page.wait_for_timeout(1200)
         if not state.get("emitted"):
-            page.get_by_role("button", name="Preparar importe a cobrar").click()
+            page.get_by_role("button", name="Emitir importe a cobrar").click()
             page.wait_for_timeout(800)
             page.get_by_role("button", name="Emitir importe a cobrar de $150.00").click()
             page.wait_for_timeout(3000)

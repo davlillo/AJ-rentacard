@@ -16,11 +16,11 @@ export function WorkshopIntakeCreateScreen(){
   if(source!=='supabase')return <div className={styles.screen}><section role="status">
     <h1>Nueva entrada de taller</h1>
     <p className={styles.note}>Las entradas se registran en el modo operativo. Esta vista es una demostración.</p>
-    <Link className={styles.back} href="/taller/">← Volver a los folios</Link>
+    <Link className={styles.back} href="/taller/">← Volver a los trabajos</Link>
   </section></div>;
   return <div className={styles.screen}>
     <IntakeFlowScreen onLeave={()=>router.push('/taller/')}/>
     {!can('orders.write')&&<p role="status" className={styles.note}>No tiene permiso para registrar entradas de taller.</p>}
-    <Link className={styles.back} href="/taller/">← Volver a los folios</Link>
+    <Link className={styles.back} href="/taller/">← Volver a los trabajos</Link>
   </div>;
 }

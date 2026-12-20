@@ -13,35 +13,35 @@
 .agreed h5 { font-size:1rem; font-weight:700; margin:0 0 6px; }
 .workspace { display:grid; gap:16px; min-width:0; color:var(--foreground); }
 .heading,.editorHeading { display:flex; justify-content:space-between; align-items:center; gap:16px; }
-.heading h3 { margin:0; font-size:1.05rem; font-weight:750; color:#1f3556; }
+.heading h3 { margin:0; font-size:1.05rem; font-weight:750; color:var(--ink); }
 .heading p,.record p { margin:6px 0; }
-.eyebrow { font-size:.75rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted-foreground); }
-.status { padding:5px 12px; border:1px solid var(--border); border-radius:999px; background:var(--muted); font-size:.8rem; font-weight:650; color:#4b5f76; white-space:nowrap; }
+.eyebrow { font-size:.75rem; font-weight:700; color:var(--muted-foreground); }
+.status { padding:5px 12px; border:1px solid var(--border); border-radius:999px; background:var(--muted); font-size:.8rem; font-weight:650; color:var(--ink-2); white-space:nowrap; }
 /* Paid reads green only when there is truly nothing left; an unissued job is never "paid". */
-.status[data-state="Sin saldo"] { border-color:#b9dcc8; background:#eef8f2; color:#1f5f40; }
-.status[data-state="Por emitir"],.status[data-state="Por aprobar"] { border-color:#ecd29a; background:#fffbf2; color:#7a5514; }
-.status[data-state="Pendiente"],.status[data-state="Pago parcial"],.status[data-state="Por cobrar"] { border-color:color-mix(in srgb,var(--primary) 30%,var(--border)); background:color-mix(in srgb,var(--primary) 7%,#fff); color:#9a2232; }
+.status[data-state="Sin saldo"] { border-color:var(--green-line); background:var(--green-soft); color:var(--green); }
+.status[data-state="Por emitir"],.status[data-state="Por aprobar"] { border-color:var(--amber-line); background:var(--amber-soft); color:var(--amber); }
+.status[data-state="Pendiente"],.status[data-state="Pago parcial"],.status[data-state="Por cobrar"] { border-color:color-mix(in srgb,var(--primary) 30%,var(--border)); background:color-mix(in srgb,var(--primary) 7%,#fff); color:var(--red); }
 .summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:0; border:1px solid var(--border); border-radius:14px; overflow:hidden; background:var(--card); }
 .summary>div { padding:14px 16px; min-width:0; border-inline-end:1px solid var(--border); }
 .summary>div:last-child { border:0; }
 .summary dt { font-size:.75rem; font-weight:650; color:var(--muted-foreground); }
-.summary dd { font-size:1.3rem; font-weight:750; font-variant-numeric:tabular-nums; margin:4px 0 0; overflow-wrap:anywhere; color:#1f3556; }
+.summary dd { font-size:1.3rem; font-weight:750; font-variant-numeric:tabular-nums; margin:4px 0 0; overflow-wrap:anywhere; color:var(--ink); }
 .summary small { display:block; margin-top:4px; }
 .muted { font-size:.95rem; font-weight:600; color:var(--muted-foreground); }
-.attention { background:#fffbf2; }
+.attention { background:var(--amber-soft); }
 .secondary { margin-top:4px; }
 .summary small { font-size:.75rem; color:var(--muted-foreground); }
 .pending { background:color-mix(in srgb,var(--primary) 9%,var(--card)); }
-.agreed { padding:16px 18px; border:1px solid var(--border); border-inline-start:3px solid var(--primary); border-radius:14px; background:var(--card); min-width:0; }
+.agreed { padding:16px 18px; border:1px solid var(--border); border-radius:14px; background:var(--card); min-width:0; }
 .agreed h4 { font-size:1rem; font-weight:700; margin:0 0 6px; }
 .agreed p { margin:6px 0; font-size:.875rem; line-height:1.6; }
 .agreedValue { font-size:1.65rem; font-weight:750; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .additional { color:var(--muted-foreground); }
 .agreement { display:flex; flex-wrap:wrap; gap:8px 24px; font-size:.875rem; }
-.alarm { padding:12px 16px; border-inline-start:3px solid #c99a2e; border-radius:10px; background:#fdf7e8; color:#6f5518; font-size:.875rem; line-height:1.6; }
+.alarm { padding:12px 16px; border-radius:10px; background:var(--amber-soft); color:var(--amber); font-size:.875rem; line-height:1.6; }
 .actions { display:flex; flex-wrap:wrap; gap:12px; }
 .actions button,.editor button { min-height:44px; white-space:normal; }
-.notice { padding:14px 16px; background:var(--muted); border-inline-start:3px solid var(--primary); font-size:.875rem; line-height:1.6; }
+.notice { padding:14px 16px; background:var(--muted); font-size:.875rem; line-height:1.6; }
 .supplier { margin-top:20px; padding:16px 18px; border:1px dashed var(--border); border-radius:14px; background:color-mix(in srgb,var(--muted) 55%,transparent); }
 .supplier h4 { font-size:1rem; font-weight:700; margin:0 0 6px; }
 .supplierNote { font-size:.85rem; line-height:1.6; color:var(--muted-foreground); margin:0 0 10px; }

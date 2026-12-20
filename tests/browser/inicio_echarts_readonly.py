@@ -69,8 +69,8 @@ def wait_charts_resized(page):
 
 def assert_dashboard_charts(page, expected):
     """Each dashboard chart is asserted inside its own region, against the data it represents."""
-    cash = page.get_by_role('region', name='El movimiento de tu caja', exact=True)
-    fleet = page.get_by_role('region', name='Tu flota, de un vistazo', exact=True)
+    cash = page.get_by_role('region', name='Dinero que entró y salió', exact=True)
+    fleet = page.get_by_role('region', name='La flota hoy', exact=True)
     workshop = page.get_by_role('region', name='¿Cómo va el taller?', exact=True)
     expect(cash.locator('[data-chart="apache-echarts"] svg')).to_have_count(expected['cash'])
     expect(fleet.locator('[data-chart="apache-echarts"] svg')).to_have_count(expected['fleet'])
@@ -179,9 +179,9 @@ def main():
             # The sidebar exposes the current module list, including the rentals module.
             expect(nav.get_by_role('link')).to_have_text(
                 ['Inicio', 'Clientes', 'Vehículos', 'Calendario', 'Alquileres', 'Taller', 'Presupuestos', 'Cobros', 'Libro diario'])
-            fleet = page.get_by_role('region', name='Tu flota, de un vistazo', exact=True)
+            fleet = page.get_by_role('region', name='La flota hoy', exact=True)
             workshop = page.get_by_role('region', name='¿Cómo va el taller?', exact=True)
-            cash = page.get_by_role('region', name='El movimiento de tu caja', exact=True)
+            cash = page.get_by_role('region', name='Dinero que entró y salió', exact=True)
 
             # An actual ECharts SVG responds to pointer interaction with exact count/value tooltips.
             chart = fleet.locator('[data-chart="apache-echarts"]')
@@ -216,9 +216,9 @@ def main():
                     for text in job_links.all_text_contents():
                         assert area in text
                 expect(page.locator('[data-value="workshop"]')).to_have_text(global_jobs)
-            workshop.get_by_role('button', name=re.compile(r'^En proceso')).click()
-            expect(workshop.get_by_role('button', name=re.compile(r'^En proceso'))).to_have_attribute('aria-pressed', 'true')
-            workshop.get_by_role('button', name=re.compile(r'^En proceso')).click()
+            workshop.get_by_role('button', name=re.compile(r'^En trabajo')).click()
+            expect(workshop.get_by_role('button', name=re.compile(r'^En trabajo'))).to_have_attribute('aria-pressed', 'true')
+            workshop.get_by_role('button', name=re.compile(r'^En trabajo')).click()
 
             # A period change must never show the totals of the previous period, even out of order.
             with page.expect_response(lambda response: response.url.endswith('/rpc/cash_diary') and
@@ -303,7 +303,7 @@ def main():
             page.goto(APP + '/inicio/', wait_until='networkidle')
             expect(page.get_by_role('heading', name='Resumen del negocio', exact=True)).to_be_visible()
             expect(page.locator('[data-value="receivable"]')).to_have_count(0)
-            expect(page.get_by_role('region', name='El movimiento de tu caja', exact=True)).to_have_count(0)
+            expect(page.get_by_role('region', name='Dinero que entró y salió', exact=True)).to_have_count(0)
             assert not {'cash_diary', 'receivables_at'}.intersection(requests[start:])
             evidence['frontendWithholdsFinancialReadsWithoutPermission'] = True
             assert_fits(page, 'Inicio restricted permission at 320px')

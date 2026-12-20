@@ -105,14 +105,14 @@ def documents_checks(page):
 
 def stage(page, label):
     # The circles are the only navigation of the folio.
-    return page.get_by_role('region', name='Fases del folio').get_by_role('button', name=re.compile('^' + label + ':'))
+    return page.get_by_role('region', name='Fases del alquiler').get_by_role('button', name=re.compile('^' + label + ':'))
 
 
 def agreement_checks(page):
     open_folio(page)
     # There is one navigation: the ordered stages. The old tab bar is gone.
     expect(page.get_by_role('navigation', name='Secciones del alquiler')).to_have_count(0)
-    progress = page.get_by_role('region', name='Fases del folio')
+    progress = page.get_by_role('region', name='Fases del alquiler')
     expect(progress.get_by_role('button')).to_have_count(5)
     for label in ['Acuerdo', 'Alquilado', 'Devolución', 'Cuentas', 'Finalizado']:
         expect(progress.get_by_role('button', name=re.compile('^' + label + ':'))).to_be_visible()
@@ -176,12 +176,12 @@ def delivery_checks(page):
     section.get_by_role('button', name='Registrar devolución', exact=True).click()
     section.get_by_role('button', name='Confirmar devolución', exact=True).click()
     expect(page.get_by_role('region', name='Cuentas del alquiler')).to_be_visible()
-    notice = page.locator('main p[role="status"]').filter(has_text='Avanzó a:')
-    expect(notice).to_have_text('Avanzó a: Cuentas')
+    notice = page.locator('main p[role="status"]').filter(has_text='Guardado. Sigue:')
+    expect(notice).to_have_text('Guardado. Sigue: Cuentas')
     # The circles still navigate by hand, and a manual pick clears the notice.
     stage(page, 'Acuerdo').click()
     expect(page.get_by_role('region', name='Acuerdo del alquiler')).to_be_visible()
-    expect(page.locator('main p[role="status"]').filter(has_text='Avanzó a:')).to_have_count(0)
+    expect(page.locator('main p[role="status"]').filter(has_text='Guardado. Sigue:')).to_have_count(0)
     page.evaluate('window.scrollTo(0, 0)')
     page.screenshot(path=str(ROOT / 'auto-advance-1440.png'), full_page=True)
 
@@ -224,10 +224,10 @@ def accounts_checks(page):
     issue.click()
     dialog = page.get_by_role('dialog')
     expect(dialog.get_by_role('heading', name='Emitir importe a cobrar', exact=True)).to_be_visible()
-    expect(dialog).to_contain_text('Registra el documento de cobro de este período')
+    expect(dialog).to_contain_text('El cliente quedará debiendo este importe')
     expect(dialog).not_to_contain_text('cargo')
     expect(dialog.get_by_role('region', name='Datos ya conocidos del período')).to_contain_text('$350.00')
-    expect(dialog.get_by_label('Importe del período USD', exact=True)).to_have_value('230.00')
+    expect(dialog.get_by_label('Importe a cobrar (USD)', exact=True)).to_have_value('230.00')
     expect(dialog.get_by_text('Modificar las fechas del período', exact=True)).to_be_visible()
     expect(dialog.get_by_label('Período desde (inclusive)', exact=True)).not_to_have_value('')
     expect(dialog.get_by_label('Período hasta (inclusive)', exact=True)).not_to_have_value('')
@@ -366,7 +366,7 @@ def wizard_checks(page):
     page.evaluate('window.scrollTo(0, 0)')
     page.screenshot(path=str(ROOT / 'wizard-1440.png'), full_page=True)
     # Confirming the reservation navigates to the folio and never issues money.
-    page.get_by_role('button', name='Confirmar reserva y abrir folio', exact=True).click()
+    page.get_by_role('button', name='Confirmar reserva y abrir alquiler', exact=True).click()
     page.wait_for_url('**/alquileres/folio/**')
     assert [command['command'] for command in created] == ['create', 'confirm'], created
 

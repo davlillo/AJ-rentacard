@@ -33,8 +33,8 @@ test('calendar previews navigate to folios instead of duplicating inspection, co
   for(const component of ['RentalInspectionReview','RentalContracts','RentalPeriods']){
     assert.ok(!calendar.includes(component),component);
   }
-  assert.ok(calendar.includes("'Folios'"));assert.ok(calendar.includes('Abrir folio'));
-  assert.ok(source('src/components/molecules/page-heading.tsx').includes("'Alquileres'"));
+  assert.ok(calendar.includes("'Alquileres'"));assert.ok(calendar.includes('Abrir alquiler'));
+  assert.ok(calendar.includes("'Alquileres'"));
 });
 
 test('workspace derives actual return evidence from inspections because reservation rows have no actual-date columns',()=>{

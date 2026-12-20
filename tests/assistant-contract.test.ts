@@ -12,7 +12,7 @@ test('valida mensajes y confirmación',()=>{
   assert.deepEqual(response('Hola'),{configured:true,reply:'Hola',sources:[]});
 });
 test('registro cerrado y rangos validados',()=>{
-  assert.equal(toolDefinitions.length,18);
+  assert.equal(toolDefinitions.length,TOOL_NAMES.length);
   for(const name of TOOL_NAMES) assert.ok(toolDefinitions.some(d=>d.function.name===name));
   assert.throws(()=>validateTool('sql',{query:'select 1'}));
   assert.throws(()=>validateTool('diario_hoy',{other:'x'}));
@@ -57,7 +57,7 @@ test('verifica importe y cliente antes de proponer',async()=>{
 test('alquileres activos se consultan por estado de entrega y devuelven datos humanos',async()=>{
   const original=globalThis.fetch; let requested='';
   globalThis.fetch=async(input)=>{requested=String(input); return new Response(JSON.stringify([{folio_number:22,starts_at:'2026-12-01',ends_at:'2026-12-10',rental_state:'Entregado',customer_snapshot:{name:'Ana',id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'},vehicle_snapshot:{plate:'P123',brand:'Toyota',model:'Yaris'}}]));};
-  try { const {runTool}=await import('../supabase/functions/assistant/tools'); const result=await runTool('alquileres_activos',{},'https://example.test','anon','Bearer test'); assert.match(requested,/rental_state=eq.Entregado/); assert.deepEqual(result,[{folio:22,cliente:'Ana',placa:'P123',marca:'Toyota',modelo:'Yaris',desde:'2026-12-01',hasta:'2026-12-10',estado:'Entregado'}]); } finally {globalThis.fetch=original;}
+  try { const {runTool}=await import('../supabase/functions/assistant/tools'); const result=await runTool('alquileres_activos',{},'https://example.test','anon','Bearer test'); assert.match(requested,/rental_state=eq.Entregado/); assert.deepEqual(result,[{folio:'ALQ-00022',cliente:'Ana',placa:'P123',marca:'Toyota',modelo:'Yaris',desde:'2026-12-01',hasta:'2026-12-10',estado:'Entregado'}]); } finally {globalThis.fetch=original;}
 });
 
 
@@ -121,7 +121,7 @@ test('resuelve folio a identificador interno sin enviarlo al modelo y propone co
  const customerId='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
  const row={id:payload.documentId,customer_id:customerId,current_customer_id:customerId,folio_number:42,customer_snapshot:{name:'Ana'},issued_on:'2026-01-01',balance:100,amount:100};
  globalThis.fetch=async(input,init)=>{const url=String(input);
-  if(url.includes('openrouter.ai')) {providerBodies.push(String(init?.body));calls++;const tool=calls===1?{name:'documentos',arguments:'{}'}:{name:'proponer_cobro',arguments:JSON.stringify({documentoFolio:'42',amount:25,date:'2026-12-01',account:'Caja'})};return new Response(JSON.stringify({choices:[{message:{role:'assistant',tool_calls:[{id:`call-${calls}`,type:'function',function:tool}]}}]}));}
+  if(url.includes('openrouter.ai')) {providerBodies.push(String(init?.body));calls++;const tool=calls===1?{name:'documentos',arguments:'{}'}:{name:'proponer_cobro',arguments:JSON.stringify({documentoFolio:'42',amount:25,method:'Efectivo',date:'2026-12-01',account:'Caja'})};return new Response(JSON.stringify({choices:[{message:{role:'assistant',tool_calls:[{id:`call-${calls}`,type:'function',function:tool}]}}]}));}
   if(url.endsWith('/rpc/receivables_at')) return new Response(JSON.stringify([row]));
   if(url.endsWith('/rpc/has_permission')) return new Response('true');
   throw Error(`unexpected request ${url}`);
@@ -144,6 +144,8 @@ test('taller por folio y resumen calculan datos acotados',async()=>{
   else if(url.includes('workshop_tasks?')) rows=[{description:'Revisión',status:'Pendiente'}];
   else if(url.includes('workshop_costs?')) rows=[{description:'Repuesto',amount:12}];
   else if(url.includes('estimate_versions?')) rows=[{folio_number:2,revision:1,status:'Borrador',snapshot:{total:30}}];
+  else if(url.includes('cash_diary')) return new Response(JSON.stringify({rows:[{inflow:100,outflow:0},{inflow:0,outflow:20}]}));
+  else if(url.includes('budget_execution')) rows=[{orderId:'OT-44',status:'Diagnóstico',internal:false,price:null}];
   else if(url.includes('customer_payments?')) rows=[{amount:100}];
   else if(url.includes('expenses?')) rows=[{amount:20}];
   else if(url.includes('receivables_at')) rows=[{balance:40}];
@@ -151,6 +153,6 @@ test('taller por folio y resumen calculan datos acotados',async()=>{
   else if(url.includes('vehicles?')) rows=[{status:'Disponible'}];
   else if(url.includes('stock_items?')) rows=[{quantity:0}];
   else throw Error(`unexpected ${url}`); return new Response(JSON.stringify(rows));};
- try {const detail=await runTool('taller_orden',{folio:'OT-44'},'https://example.test','anon','Bearer x') as {tareas:unknown[]};assert.equal(detail.tareas.length,1);assert.throws(()=>validateTool('taller_orden',{folio:'OT-1&select=*'}));const summary=await runTool('resumen_negocio',{desde:'2026-12-01',hasta:'2026-12-31'},'https://example.test','anon','Bearer x') as {ingresos:number;egresos:number;por_cobrar:number};assert.deepEqual([summary.ingresos,summary.egresos,summary.por_cobrar],[100,20,40]);}
+ try {const detail=await runTool('taller_orden',{folio:'OT-44'},'https://example.test','anon','Bearer x') as {tareas:unknown[]};assert.equal(detail.tareas.length,1);assert.throws(()=>validateTool('taller_orden',{folio:'OT-1&select=*'}));const summary=await runTool('resumen_negocio',{desde:'2026-12-01',hasta:'2026-12-31'},'https://example.test','anon','Bearer x') as {dinero:{entro:number;salio:number};por_cobrar_emitido:number;ordenes_abiertas:number};assert.deepEqual([summary.dinero.entro,summary.dinero.salio,summary.por_cobrar_emitido,summary.ordenes_abiertas],[100,20,40,1]);}
  finally {globalThis.fetch=original;}
 });

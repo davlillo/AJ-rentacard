@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {Button} from '@/components/ui/button';
+import {shortDay} from '@/controladores/document-concept';
 import {DialogContent,DialogDescription,DialogTitle} from '@/components/ui/dialog';
 import {useBusiness} from '@/hooks/use-business';
 import {useCaseAction} from '@/hooks/use-case-action';
@@ -55,7 +56,7 @@ export function RentalPeriods({booking,onChange,open=false,amount,summary='Docum
     <p className="field-hint mt-2">Pagado hasta: <strong>{paidThrough??'Sin cobertura conciliada'}</strong></p>
     {!loading&&issuePeriod.blocker&&<p className="inline-note mt-3">{rentalIssueBlockerMessage(issuePeriod)}</p>}
     {periods.map(period=>{const doc=documents.find(d=>d.id===period.document_id);return <p className="mt-3" key={period.id}>
-      {period.starts_on} al {period.ends_on} · {doc?.grouped?'Documento agrupado: consultar el desglose de este alquiler':doc?`${money(doc.amount)} · Saldo ${money(doc.balance)}`:'Documento por consultar'} · {period.reason}</p>;})}
+      {shortDay(period.starts_on)} al {shortDay(period.ends_on)} · {doc?.grouped?'Documento agrupado: consultar el desglose de este alquiler':doc?`${money(doc.amount)} · Saldo ${money(doc.balance)}`:'Documento por consultar'} · {period.reason}</p>;})}
     {booking.status==='Confirmada'&&can('orders.write')&&can('expenses.write')&&<Disclosure className="mt-4" defaultOpen={open} label={summary}>
       <form className="operation-form" onSubmit={event=>{event.preventDefault();const f=new FormData(event.currentTarget);
         const input=Object.fromEntries(['startsOn','endsOn','date','dueOn','amount'].map(key=>[key,String(f.get(key)??'')])) as unknown as PeriodInput;
@@ -66,14 +67,14 @@ export function RentalPeriods({booking,onChange,open=false,amount,summary='Docum
         <div className="form-grid"><label className="form-field"><span>Período desde (inclusive)</span><input type="date" name="startsOn" required readOnly={!!review} value={values.startsOn} onChange={event=>setValues(current=>({...current,startsOn:event.target.value}))}/></label>
           <label className="form-field"><span>Período hasta (inclusive)</span><input type="date" name="endsOn" required readOnly={!!review} value={values.endsOn} onChange={event=>setValues(current=>({...current,endsOn:event.target.value}))}/></label></div>
         <label className="form-field"><span>Importe acordado del período USD</span><input type="number" min="0.01" step="0.01" name="amount" required readOnly={!!review} value={values.amount} onChange={event=>setValues(current=>({...current,amount:event.target.value}))}/></label>
-        <div className="form-grid"><label className="form-field"><span>Fecha de emisión del período</span><input type="date" name="date" required defaultValue={localToday()} readOnly={!!review}/></label>
-          <label className="form-field"><span>Vencimiento del período</span><input type="date" name="dueOn" required defaultValue={localToday()} readOnly={!!review}/></label></div>
+        <div className="form-grid"><label className="form-field"><span>Fecha</span><input type="date" name="date" required defaultValue={localToday()} readOnly={!!review}/></label>
+          <label className="form-field"><span>Fecha límite de pago</span><input type="date" name="dueOn" required defaultValue={localToday()} readOnly={!!review}/></label></div>
         {!review?<Button type="submit">Revisar importe a cobrar del período</Button>:<section className="inline-note" aria-label="Revisión del importe a cobrar">
           <h4>Confirmar importe manual acordado</h4>
-          <p>{review.payload.startsOn} al {review.payload.endsOn} · {money(Number(review.payload.amount))}</p>
+          <p>{shortDay(String(review.payload.startsOn))} al {shortDay(String(review.payload.endsOn))} · {money(Number(review.payload.amount))}</p>
           <p>Emisión: {review.payload.date} · Vencimiento: {review.payload.dueOn}</p><p>{review.payload.reason}</p>
           <p>Emite un importe a cobrar nuevo; NO registra un cobro ni reemplaza los importes emitidos antes. El servidor vuelve a verificar fechas y superposición.</p>
-          {booking.version!==review.payload.expectedVersion&&<p role="status">El folio cambió; vuelva a revisar el período.</p>}
+          {booking.version!==review.payload.expectedVersion&&<p role="status">El alquiler cambió; vuelva a revisar el período.</p>}
           <div className="flex flex-wrap gap-3 mt-3"><Button type="button" disabled={busy||booking.version!==review.payload.expectedVersion}
             onClick={()=>{void execute('period',review.payload,key=>reservationCommand('period',review.payload,key)).then(saved=>{if(saved)setReview(null);});}}>
             Emitir importe a cobrar del período (no registra cobro)</Button>
@@ -165,29 +166,24 @@ export function RentalIssueForm({facts,prefill,busy,error,onIssue}:{
     <fieldset disabled={busy} className="space-y-4">
       <legend className="sr-only">Confirmación del importe a cobrar del período</legend>
       <section aria-label="Datos ya conocidos del período">
-        <p className="field-hint">Estos datos ya están acordados. Solo confirme lo que cambia.</p>
-        <dl className={styles.facts}>
-          <div><dt>Cliente</dt><dd>{facts.customer||'Sin cliente en la reserva'}</dd></div>
-          <div><dt>Vehículo</dt><dd>{facts.vehicle||'Sin vehículo en la reserva'}</dd></div>
-          <div><dt>Período acordado</dt><dd>{facts.period.startsOn} al {facts.period.endsOn}</dd></div>
-          <div><dt>Días del período</dt><dd>{facts.period.days??'—'}</dd></div>
+        <p className="field-hint"><strong>{facts.customer||'Sin cliente en la reserva'}</strong> · {facts.vehicle||'Sin vehículo en la reserva'}<br/>
+          {shortDay(facts.period.startsOn)} al {shortDay(facts.period.endsOn)}{facts.period.days!=null&&` · ${facts.period.days} ${facts.period.days===1?'día':'días'}`}{facts.dailyRate!=null&&` · ${money(facts.dailyRate)} por día`}</p>
+        <dl className={`${styles.facts} mt-3`}>
           <div><dt>Total acordado</dt><dd>{facts.amountUndefined?'Por definir':facts.agreedTotal==null?'—':money(facts.agreedTotal)}</dd></div>
-          <div><dt>Tarifa diaria</dt><dd>{facts.dailyRate==null?'—':money(facts.dailyRate)}</dd></div>
           <div><dt>Pendiente por cobrar</dt><dd>{facts.amountUndefined?'Por definir':money(facts.pending)}</dd></div>
-          <div><dt>Pendiente de emitir</dt><dd>{facts.amountUndefined?'Por definir':money(facts.pendingToEmit)}</dd></div>
         </dl>
       </section>
-      <label className="form-field"><span>Importe del período USD</span>
+      <label className="form-field"><span>Importe a cobrar (USD)</span>
         <input type="number" min="0.01" step="0.01" name="amount" required value={values.amount}
           onChange={event=>setValues(current=>({...current,amount:event.target.value}))}/></label>
       <p className="field-hint">{facts.amountUndefined?'Escriba el importe acordado con el cliente para este período.':
         facts.pendingToEmit>0?`Queda por emitir ${money(facts.pendingToEmit)} de lo acordado.`:
         'Puede emitir otro importe si el cliente acordó otro monto para el período.'}</p>
       <div className="form-grid">
-        <label className="form-field"><span>Fecha de emisión del período</span>
+        <label className="form-field"><span>Fecha</span>
           <input type="date" name="date" required value={values.date}
             onChange={event=>setValues(current=>({...current,date:event.target.value}))}/></label>
-        <label className="form-field"><span>Vencimiento del período</span>
+        <label className="form-field"><span>Fecha límite de pago</span>
           <input type="date" name="dueOn" required value={values.dueOn}
             onChange={event=>setValues(current=>({...current,dueOn:event.target.value}))}/></label>
       </div>

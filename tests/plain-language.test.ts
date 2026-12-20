@@ -35,12 +35,13 @@ test('the operator navigation names the billing destination in plain language',(
 test('the /cobros page states what was issued, collected and pending',()=>{
   const billing=source('src/components/templates/operational-billing.tsx');
   assert.ok(billing.includes('<PageHeading title="Cobros"'),'the page title is Cobros');
-  assert.ok(billing.includes('lo que se emitió, lo que se cobró y lo que falta por cobrar'));
+  assert.ok(billing.includes('Cuánto ha entrado, por qué medio y quién debe todavía'));
   assert.ok(billing.includes("toast('Cobros actualizados.')"));
   assert.ok(!billing.includes('Cargos y cobros'));
-  // The module heading still suppresses the eyebrow of the module page.
+  // Every screen shows its title; the decorative eyebrow is never rendered.
   const heading=source('src/components/molecules/page-heading.tsx');
-  assert.ok(heading.includes("'Presupuestos','Cobros','Libro diario'"));
+  assert.ok(heading.includes('<h1>{title}</h1>'));
+  assert.ok(!heading.includes('className="eyebrow"'));
   assert.ok(!heading.includes('Cargos y cobros'));
 });
 
@@ -52,7 +53,7 @@ test('no operator-facing surface still offers the removed jargon as a destinatio
 
 test('the shared links name the destination with the plain word',()=>{
   assert.ok(source('src/components/organisms/linked-receipt.tsx')
-    .includes('Los documentos agrupados se gestionan en Cobros →'));
+    .includes('regístrelo como anticipo'));
   assert.ok(source('src/components/organisms/rental-periods.tsx')
     .includes('Consultar o aplicar recibos en Cobros'));
   assert.ok(source('src/components/organisms/rental-accounts.tsx')
@@ -61,8 +62,7 @@ test('the shared links name the destination with the plain word',()=>{
   assert.ok(source('src/components/templates/source-workbooks-screen.tsx')
     .includes('Su aplicación se revisa en Cobros.'));
   assert.ok(source('src/components/templates/operational-calendar.tsx').includes('>Ver cobros</Link>'));
-  assert.ok(source('src/components/templates/vehicle-dossier.tsx')
-    .includes('Los cobros y abonos no se suman como ingreso de caja.'));
+  assert.ok(source('src/components/templates/vehicle-dossier.tsx').includes("['Cobrado',value.paid,'']"));
   assert.ok(source('src/components/templates/clientes-screen.tsx')
     .includes("customerHref(customer.id,'Cobros')"));
   // The ledger points at the section that exists today, not at a retired alias.
