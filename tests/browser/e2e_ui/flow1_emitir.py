@@ -1,4 +1,4 @@
-"""FLOW 1 step N: 'Preparar importe a cobrar' modal."""
+"""FLOW 1 step N: 'Emitir importe a cobrar' modal."""
 import json
 import sys
 from pathlib import Path
@@ -28,7 +28,7 @@ def main() -> None:
         page.wait_for_timeout(1500)
         page.get_by_role("button", name="Cobros").first.click()
         page.wait_for_timeout(1200)
-        page.get_by_role("button", name="Preparar importe a cobrar").click()
+        page.get_by_role("button", name="Emitir importe a cobrar").click()
         page.wait_for_timeout(1500)
         note("=== MODAL EMITIR ===")
         dlg = page.locator("[role=dialog]")

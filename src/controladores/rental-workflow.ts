@@ -15,7 +15,7 @@ export function rentalDateTime(value:string):string{
   if(value==='infinity')return 'Sin fecha final definida';
   const date=new Date(value);
   if(!Number.isFinite(date.getTime()))return 'Fecha por revisar';
-  return `${date.toLocaleDateString('es-SV',{day:'numeric',month:'short',year:'numeric',timeZone:zone})} · ${date.toLocaleTimeString('es-SV',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:zone})}`;
+  return `${date.toLocaleDateString('es-SV',{day:'numeric',month:'short',year:'numeric',timeZone:zone})} · ${date.toLocaleTimeString('es-SV',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:zone}).replace(/\s/g,'\u00a0')}`;
 }
 
 export function rentalSection(value:string|null):RentalSection{

@@ -79,7 +79,7 @@ test('the workshop folio keeps exactly one primary in each action stage',()=>{
   // The folio itself offers no primary button outside its stages, and the budget
   // stage keeps exactly one: create or edit the budget in place.
   const screenPrimary=primaryButtons(workshopScreen);
-  assert.equal(screenPrimary.length,2,'only the budget and the empty approval stage carry one');
+  assert.equal(screenPrimary.length,4,'the next step of the summary (or the release once delivered), the budget and the empty approval stage carry one each');
   const budget=workshopScreen.slice(workshopScreen.indexOf("{section==='budget'"),workshopScreen.indexOf("{section==='approval'"));
   assert.equal(primaryButtons(budget).length,1);
   // Its documents section renders the same upload for the same workshop scope,

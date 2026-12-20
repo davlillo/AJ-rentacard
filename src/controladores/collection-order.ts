@@ -30,7 +30,8 @@ function recordInstant(value:string|undefined|null):{at:number;date:string}|null
   const hasTime=/T\d{2}:\d{2}/.test(normalized);
   const at=Date.parse(hasTime?normalized+timezone:normalized+'T12:00:00-06:00');
   if(!Number.isFinite(at))return null;
-  return {at,date};
+  // The stored instant is UTC: an evening in El Salvador is already the next day there.
+  return {at,date:new Date(at).toLocaleDateString('en-CA',{timeZone:'America/El_Salvador'})};
 }
 
 export function collectionActivity(row:CollectionActivityRow):CollectionActivity{

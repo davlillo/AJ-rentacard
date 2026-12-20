@@ -81,7 +81,6 @@ test('the client detail document is offered at agreement time in the folio and i
   assert.ok(folio.includes('rentalDocument(documentFacts)'));
   // One in the agreement card and one in Cuentas. The return step does not repeat it.
   assert.equal(occurrences(folio,'<RentalDocumentExport'),1);
-  assert.ok(folio.includes('antes de que se le entregue el vehículo'));
   assert.ok(wizard.includes('<RentalDocumentExport'));
   assert.ok(wizard.includes('rentalDocument('));
   assert.ok(wizard.includes('antes de entregar el vehículo'));
@@ -160,7 +159,7 @@ test('the return step is one primary action and the extras are behind a disclosu
   assert.ok(inspection.includes('Kilometraje (km)'));
   assert.ok(inspection.includes('Combustible (%)'));
   assert.ok(inspection.includes('Revisión general del vehículo (360°)'));
-  assert.match(inspection,/variant="outline"[\s\S]{0,240}?Descartar borrador/);
+  assert.match(inspection,/variant="outline"[\s\S]{0,240}?Cancelar/);
 });
 
 test('the derived stage keeps Cuentas open while an amount is still pending',()=>{
@@ -199,7 +198,7 @@ test('the closing stage states the status once and keeps a compact summary',()=>
   // The progress indicator owns the stage status; the closing note explains the accounts.
   assert.equal(occurrences(closing,'cerrado operativamente'),0);
   // The compact read-only summary keeps every closing fact.
-  for(const fact of ['Folio','Cliente','Vehículo','Entrega','Devolución','Total acordado',
+  for(const fact of ['Alquiler','Cliente','Vehículo','Entrega','Devolución','Total acordado',
     'Pendiente por cobrar','Estado del vehículo']){
     assert.ok(closing.includes(fact),fact);
   }

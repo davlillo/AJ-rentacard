@@ -1,5 +1,5 @@
 .board { display: grid; gap: 14px; min-width: 0; }
-.title { margin: 0; font-size: 16px; font-weight: 750; color: #1f3556; }
+.title { margin: 0; font-size: 16px; font-weight: 750; color: var(--ink); }
 /* One row to add a task: what to do, who does it, add. */
 .create { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; }
 .create :global(.form-field) { margin: 0; }
@@ -9,7 +9,7 @@
 .inlineEdit { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .inlineEdit input { flex: 1 1 160px; }
 .rowActions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
-.notice { margin: 0; padding: 10px 12px; background: #fff7e6; color: #734b0a; border-radius: 8px; font-size: 13px; }
+.notice { margin: 0; padding: 10px 12px; background: var(--amber-soft); color: var(--amber); border-radius: 8px; font-size: 13px; }
 .empty { margin: 0; padding: 18px; border: 1px dashed var(--border); border-radius: 10px; text-align: center; color: var(--muted-foreground); font-size: 13px; }
 .board :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 @media (max-width: 720px) {

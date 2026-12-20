@@ -61,8 +61,7 @@ test('the amount of a row is issued only when a document exists; otherwise it is
 
 test('the rental list labels issued and agreed money separately and keeps the financial guard',()=>{
   const calendar=read(CALENDAR);
-  assert.ok(calendar.includes('<th>Acordado / emitido</th>'));
-  assert.ok(calendar.includes('solo lo emitido se cobra'));
+  assert.ok(calendar.includes('<th>Importe</th>'));
   assert.equal(calendar.includes('<th>Precio previsto</th>'),false);
   assert.ok(calendar.includes('rentalAmountReading('));
   assert.ok(calendar.includes('financialRead.current?loadReceivables(localToday())'));

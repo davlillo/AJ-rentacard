@@ -81,9 +81,9 @@ def main():
             pipeline.get_by_role('button', name=re.compile(r'^Alquileres')).click()
             assert sum(int(value) for value in pipeline.locator('[aria-label="Etapas de alquiler"] button strong').all_text_contents()) == facts['rentals']
             pipeline.get_by_role('button', name=re.compile(r'^Taller')).click()
-            pipeline.get_by_role('button', name=re.compile(r'Diagnóstico')).click()
+            pipeline.get_by_role('button', name=re.compile(r'En diagnóstico')).click()
             for text in pipeline.locator('article').all_text_contents():
-                assert 'Diagnóstico' in text
+                assert 'En diagnóstico' in text
             pipeline.get_by_role('button', name='Ver todas las etapas', exact=True).click()
 
             nav = page.get_by_role('navigation', name='Secciones del cliente', exact=True)

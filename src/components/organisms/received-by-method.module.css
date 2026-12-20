@@ -1,0 +1,12 @@
+.panel{margin-bottom:24px;padding:20px;border:1px solid var(--line);border-radius:12px;background:#fff;display:grid;gap:16px;min-width:0}
+.panel>header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px}
+.panel h2{font-size:14px;font-weight:650;color:var(--ink-2)}
+.panel header strong{display:block;font-size:28px;font-weight:800;letter-spacing:-.7px;color:var(--ink);font-variant-numeric:tabular-nums}
+.panel header select{max-width:200px}
+.empty{font-size:14px;color:var(--ink-2)}
+.rows{list-style:none;margin:0;padding:0}
+.rows li+li{border-top:1px solid var(--line)}
+.rows a{display:flex;justify-content:space-between;gap:16px;align-items:center;min-height:56px;padding:9px 4px}
+.rows a:hover strong{text-decoration:underline;text-underline-offset:3px}
+.rows strong{display:block;font-size:14px;font-weight:650;color:var(--ink)}.rows small{font-size:12px;color:var(--ink-2)}
+.amount{text-align:right;display:grid}.amount b{font-size:15px;font-variant-numeric:tabular-nums}.amount small{color:var(--amber)}

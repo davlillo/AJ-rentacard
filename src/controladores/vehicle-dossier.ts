@@ -1,4 +1,4 @@
-import type {EChartsOption} from 'echarts';
+import {documentConcept} from './document-concept';
 import type {CaseFile,VehicleFile} from '../lib/supabase/cases';
 import type {Reservation} from '../lib/supabase/reservations';
 import {operationMoney} from './operation-money';
@@ -63,7 +63,7 @@ export function dossierLedger(file:CaseFile,allowed:boolean):DossierLedgerRow[]|
   const documents=file.documents??[];
   const rows:DossierLedgerRow[]=[
     ...documents.map(row=>({
-      id:`document:${row.id}`,kind:'Cargo' as const,date:row.issued_on,description:row.description,
+      id:`document:${row.id}`,kind:'Cargo' as const,date:row.issued_on,description:documentConcept(row.description),
       origin:row.grouped?'Documento agrupado':'Documento emitido',amount:finite(row.scope_amount),
     })),
     ...(file.applications??[]).map(row=>{
@@ -126,17 +126,3 @@ export function dossierDate(value:string|undefined):string{
   return date.toLocaleDateString('es-SV',{day:'numeric',month:'short',year:'numeric',timeZone:'America/El_Salvador'});
 }
 
-export function dossierChartOption(points:{name:string;value:number}[],currency=false):EChartsOption{
-  return{
-    textStyle:{fontFamily:'Manrope, sans-serif',color:'#1c304b'},
-    grid:{left:12,right:35,top:12,bottom:12,containLabel:true},
-    tooltip:{trigger:'axis',renderMode:'richText',confine:true},
-    xAxis:{type:'value',minInterval:currency?undefined:1,splitNumber:3,
-      axisLabel:{hideOverlap:true},splitLine:{lineStyle:{color:'#edf1f6'}}},
-    yAxis:{type:'category',data:points.map(point=>point.name),axisTick:{show:false},
-      axisLine:{show:false},axisLabel:{fontSize:11,width:140,overflow:'break'}},
-    series:[{name:currency?'Importe (USD)':'Registros',type:'bar',barMaxWidth:22,
-      data:points.map(point=>point.value),itemStyle:{color:currency?'#087b70':'#2563eb',borderRadius:[0,4,4,0]},
-      label:{show:true,position:'right',color:'#1c304b',fontSize:11}}],
-  };
-}

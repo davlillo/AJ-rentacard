@@ -23,15 +23,16 @@ export function VehiculosScreen(){
   const fleet=data.vehicles.filter(v=>source==='demo'||v.inRentalFleet);
   const reservations=source==='supabase'?data.reservationHistory??[]:data.rentals.map(r=>({
     id:r.id,vehicleId:r.vehicleId,customerId:r.customerId,start:r.start,end:r.end,status:r.status,rentalState:'Preparado'}));
-  const states=new Map(fleet.map(vehicle=>[vehicle.id,fleetStatus(vehicle,reservations)]));
+  const states=new Map(fleet.map(vehicle=>[vehicle.id,fleetStatus(vehicle,reservations,undefined,data.orders)]));
   const vehicles=fleet.filter(v=>`${v.brand} ${v.model} ${v.plate} ${v.commercialLine??''}`
     .toLowerCase().includes(query.toLowerCase())&&(status==='Todos'||status===states.get(v.id)))
     .sort((a,b)=>(a.commercialLine??'').localeCompare(b.commercialLine??'','es')||a.plate.localeCompare(b.plate));
   const page=usePagination(vehicles,query+status,12);
   return <>
-    <PageHeading title="Vehículos" description="Tu flota de alquiler."/>
+    <PageHeading title="Vehículos" description="La flota de alquiler: qué está disponible y qué no."/>
     <div className={styles.toolbar}><div className={`tabs ${styles.filters}`} role="tablist" aria-label="Estado de la flota">
-      {([['Todos','Toda la flota'],['Disponible','Disponibles'],['Alquilado','Alquilados'],['Reservado','Reservados']] as const)
+      {([['Todos','Toda la flota'],['Disponible','Disponibles'],['Alquilado','Alquilados'],['Reservado','Reservados'],['En taller','En taller'],['Por liberar','Por liberar']] as const)
+        .filter(([value])=>!['En taller','Por liberar'].includes(value)||status===value||fleet.some(v=>states.get(v.id)===value))
         .map(([value,label])=><button role="tab" aria-selected={status===value} className={status===value?'active':''}
         key={value} onClick={()=>setStatus(value)}>{label}<span>
           {value==='Todos'?fleet.length:fleet.filter(v=>states.get(v.id)===value).length}</span></button>)}
@@ -41,12 +42,11 @@ export function VehiculosScreen(){
     <div className="vehicle-grid">{page.items.map(v=><article className={`vehicle-card ${styles.card}`} key={v.id}>
       {source==='supabase'?<VehicleImage vehicleId={v.id} plate={v.plate} fileId={v.primaryPhotoId} editable/>:
         <div className="vehicle-image"><VehicleArt color={v.color} category={v.category} model={`${v.brand} ${v.model}`}/></div>}
-      <div className="vehicle-card-top"><span className="vehicle-category">{v.commercialLine||v.category}</span>
-        <Badge tone={states.get(v.id)==='Reservado'?'amber':statusTone(v.status)}>{states.get(v.id)}</Badge></div>
-      <div className="vehicle-card-info"><div><h2>{v.brand} {v.model}</h2><span>{v.year}{v.color?' · '+v.color:''}</span></div>
-        <span className="plate">{v.plate||'Sin placa'}</span></div>
+      <div className="vehicle-card-top"><span className="plate">{v.plate||'Sin placa'}</span>
+        <Badge tone={['Reservado','Por liberar'].includes(states.get(v.id)??'')?'amber':statusTone(v.status)}>{states.get(v.id)}</Badge></div>
+      <div className="vehicle-card-info"><div><h2>{v.brand} {v.model}</h2><span>{v.year}{v.color?' · '+v.color:''}</span></div></div>
       <div className="vehicle-facts"><span><Gauge size={14}/>{v.unverified_fields?.includes('km')?'Kilometraje pendiente':`${v.km.toLocaleString()} km`}</span>
-        <span>Titular: {v.registeredHolder||'Sin registrar'}</span></div>
+        {v.registeredHolder&&<span>Titular: {v.registeredHolder}</span>}</div>
       <div className="vehicle-card-footer"><div>{v.unverified_fields?.includes('daily')?<span className="muted text-xs">Tarifa pendiente</span>:<><strong>{money(v.daily)}</strong><small>/ día</small></>}</div>
         {source==='supabase'?<Button asChild variant="outline" size="sm"><Link href={vehicleHref(v.id)}>
           Ver expediente<ArrowUpRight size={14}/></Link></Button>:<Button variant="outline" size="sm"

@@ -1,11 +1,15 @@
 # Guía de despliegue en Supabase (proyecto hosteado)
 
-Este paquete contiene dos archivos SQL para crear el proyecto AJ Rentacar en un
+Este paquete contiene tres archivos SQL para crear el proyecto AJ Rentacar en un
 Supabase nuevo (hosteado en supabase.com):
 
 - **`aj-esquema.sql`** — esquema completo (tablas, funciones, triggers, índices y
   políticas RLS) de los schemas `public` y `private`, sin las tablas de respaldo ni
   los artefactos de migraciones de la base local.
+- **`aj-actualizacion.sql`** — cambios posteriores a ese esquema (cierre del trabajo,
+  permisos de la sesión, cobros del asistente, gastos contra el presupuesto, alquileres
+  sin emitir, medio de pago en devoluciones y liberación de vehículos del taller).
+  Sin este archivo la aplicación actual **no funciona**.
 - **`aj-configuracion.sql`** — datos iniciales de configuración (6 centros de costo,
   4 tarifas de taller, 5 reglas de comisión).
 
@@ -17,6 +21,7 @@ Supabase nuevo (hosteado en supabase.com):
 2. **Aplicar el esquema.** Abrir el *SQL Editor* del proyecto y ejecutar el
    contenido completo de `aj-esquema.sql`. Crea el schema `private`, las tablas,
    la extensión `btree_gist`, las funciones, los triggers y las políticas RLS.
+   Después, en otra consulta, ejecutar completo `aj-actualizacion.sql`.
 
 3. **Crear la cuenta del dueño (owner).** En *Authentication → Users*, crear la
    cuenta del usuario dueño (email y contraseña reales). Este paso es
@@ -51,6 +56,22 @@ Supabase nuevo (hosteado en supabase.com):
    Configuration*:
    - **Site URL**: el origen público de la app (por ejemplo `https://mi-dominio.com`).
    - **Redirect URLs**: agregar ese mismo origen (y variantes si corresponden).
+
+## Si el proyecto hosteado ya existe
+
+1. Hacer un respaldo de la base desde Supabase.
+2. Averiguar qué migraciones tiene. Si se instaló solo con `aj-esquema.sql`, ejecutar
+   completo `aj-actualizacion.sql`, **una sola vez**. Si ya tiene algunas de las
+   migraciones que contiene, aplicar solo las que faltan desde `supabase/migrations/`,
+   en orden de nombre.
+3. Desplegar la función del asistente (`docs/ASISTENTE_DESPLIEGUE.md`).
+4. Compilar y publicar la aplicación. Siempre al final: la aplicación nueva necesita
+   las funciones nuevas de la base.
+
+Cada migración tiene su reversión en `supabase/rollback/`, con el mismo nombre.
+
+Al agregar una migración, regenerar el archivo con `node scripts/build-deploy-update.mjs`.
+La prueba `tests/deploy-schema.test.ts` falla si se olvida.
 
 ## Notas importantes
 

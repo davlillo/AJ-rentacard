@@ -76,12 +76,12 @@ export function VehicleReleaseReview({file,booking,onChange}:{file:CaseFile;book
   return <section className={styles.card} data-tone={conflict?'error':'pending'} aria-label="Liberación del vehículo">
     {conflict?<TriangleAlert size={20} aria-hidden/>:<Clock3 size={20} aria-hidden/>}
     <div className={styles.body}>
-      <h3 className={styles.title}>Liberación pendiente</h3>
+      <h3 className={styles.title}>Falta dejar el vehículo disponible</h3>
       <p className={styles.meta}>Devuelto {booking.actual_return_at?rentalDateTime(booking.actual_return_at):''} · Vehículo {file.vehicle.status.toLowerCase()}</p>
       {conflict&&<p className={styles.blocker} role="alert">{conflictBlock?.reason??'Compromiso en conflicto'}
         {conflictBlock&&<> · {rentalDateTime(conflictBlock.starts_at)} – {rentalDateTime(conflictBlock.ends_at)}</>}</p>}
       {!reviewable&&<p className={styles.blocker}>{upcoming?`Se puede liberar desde ${rentalDateTime(upcoming.starts_at)}`:
-        cleaning.length?'No hay un compromiso de esta devolución listo para liberar. Actualice el folio.':
+        cleaning.length?'No hay un compromiso de esta devolución listo para liberar. Actualice el alquiler.':
         'No se encontró el compromiso de esta devolución. Revise los compromisos de la flota.'}</p>}
       {canRelease&&reviewable&&<form className={styles.form} onSubmit={event=>{
         event.preventDefault();const f=new FormData(event.currentTarget);const block=reviewable;
@@ -112,7 +112,7 @@ export function VehicleReleaseReview({file,booking,onChange}:{file:CaseFile;book
           <blockquote>{String(confirmation.payload.reason)}</blockquote>
           <p>Vuelve a estar disponible si no tiene otros compromisos. Liberarlo no cobra nada ni cancela deuda.</p>
           {(booking.version!==confirmation.payload.expectedVersion||file.vehicle.version!==confirmation.payload.expectedVehicleVersion)&&
-            <p className="inline-note" role="status">El folio o el vehículo cambió desde que abrió esta confirmación. Revise antes de reintentar.</p>}
+            <p className="inline-note" role="status">El alquiler o el vehículo cambió desde que abrió esta confirmación. Revise antes de reintentar.</p>}
           {error&&<p className="form-error" role="alert">{error}</p>}
           <div className={styles.dialogActions}>
             <Button type="button" variant="outline" disabled={busy} onClick={()=>setConfirmation(null)}>Volver</Button>

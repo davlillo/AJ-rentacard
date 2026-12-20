@@ -43,7 +43,7 @@ def main() -> None:
         page.goto(APP + "/alquileres")
         row = page.locator("tbody tr").filter(has_text=FOLIO)
         expect(row).to_be_visible(timeout=60000)
-        href = row.get_by_role("link", name="Abrir folio").get_attribute("href")
+        href = row.get_by_role("link", name="Abrir alquiler").get_attribute("href")
         page.goto(APP + href)
         page.wait_for_load_state("networkidle")
         expect(page.locator("nav").filter(has_text=FOLIO)).to_be_visible()

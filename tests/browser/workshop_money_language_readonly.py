@@ -123,8 +123,8 @@ def check_cobros(page):
     expect(card).to_have_count(1)
     # Both facts are stated: the state of the work and the state of the money.
     expect(card.locator('.collection-statuses')).to_have_attribute(
-        'aria-label', 'En proceso · Cobro parcial, pendiente por cobrar')
-    expect(card).to_contain_text('En proceso')
+        'aria-label', 'En trabajo · Cobro parcial, pendiente por cobrar')
+    expect(card).to_contain_text('En trabajo')
     expect(card).to_contain_text('Cobro parcial, pendiente por cobrar')
     # The three key amounts lead the card.
     row = card.locator('dl.collection-money')

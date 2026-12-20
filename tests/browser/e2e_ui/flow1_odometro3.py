@@ -71,7 +71,7 @@ def main() -> None:
         page.wait_for_timeout(400)
         page.get_by_role("button", name="Continuar").click()
         page.wait_for_timeout(800)
-        page.get_by_label("Motivo del ingreso").fill("PRUEBA UI taller - odometro de la unidad")
+        page.get_by_label("Trabajo solicitado").fill("PRUEBA UI taller - odometro de la unidad")
         page.get_by_role("button", name="Crear folio OT").click()
         page.wait_for_timeout(3000)
         hrefs = page.evaluate(

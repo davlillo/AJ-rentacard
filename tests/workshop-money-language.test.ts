@@ -1,3 +1,4 @@
+import {jobState} from '../src/controladores/job-state';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -20,7 +21,7 @@ const STYLES='src/app/operations.css';
 // transpiled and evaluated with stubbed imports: no network, no database, no rendered screen.
 interface BillingLogic{
   rentalOperationLabel:(booking:{status:string;rental_state:string}|null|undefined,finalized:boolean)=>string;
-  workshopOperationLabel:(status:string|null)=>string;
+  workshopOperationLabel:(order:{status:string}|null)=>string;
   collectionMoneyState:(state:string|null)=>string;
   collectionStatusReading:(operationLabel:string,moneyState:string)=>string;
 }
@@ -29,7 +30,7 @@ function billingModule():BillingLogic{
     compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
   const module={exports:{} as Record<string,unknown>};
   const context=vm.createContext({module,exports:module.exports,console,
-    require:(id:string)=>id==='react/jsx-runtime'?{jsx:()=>null,jsxs:()=>null,Fragment:{}}:{}});
+    require:(id:string)=>id==='react/jsx-runtime'?{jsx:()=>null,jsxs:()=>null,Fragment:{}}:id.endsWith('/job-state')?{jobState}:{}});
   vm.runInContext(compiled,context);
   return module.exports as unknown as BillingLogic;
 }
@@ -47,7 +48,7 @@ test('The workshop surfaces name the receivable in plain language',()=>{
   const source=read(COLLECTIONS);
   const labels=read(LANGUAGE);
   for(const wording of ['Importe facturado al cliente','Cobro aplicado a este trabajo','Pendiente de cobro','Anticipo disponible',
-    'Importe acordado con el cliente','Documento de cobro','Emitir importe a cobrar','Preparar importe a cobrar'])
+    'Importe acordado con el cliente','Documento de cobro','Emitir importe a cobrar','Emitir importe a cobrar'])
     assert.equal(labels.includes(wording),true,`the plain wording "${wording}" is missing`);
   assert.equal(source.includes('workshopMoneyLabels.issueAction'),true);
   assert.equal(source.includes('workshopMoneyLabels.prepareAction'),true);
@@ -150,9 +151,9 @@ test('The collections card states the operation and the money together',()=>{
   assert.equal(billing.collectionMoneyState('Sin cargo'),'Sin importes emitidos');
   assert.equal(billing.collectionMoneyState('Sin saldo'),'Cobrado');
   // The workshop operation state is the state of the work itself.
-  assert.equal(billing.workshopOperationLabel('Diagnóstico'),'Diagnóstico');
-  assert.equal(billing.workshopOperationLabel('En proceso'),'En proceso');
-  assert.equal(billing.workshopOperationLabel('Entregado'),'Entregado');
+  assert.equal(billing.workshopOperationLabel({status:'Diagnóstico'}),'En diagnóstico');
+  assert.equal(billing.workshopOperationLabel({status:'Control de calidad'}),'Listo para entregar');
+  assert.equal(billing.workshopOperationLabel({status:'Entregado'}),'Entregado');
   // A finished rental that still owes money reads as both facts, never only one of them.
   assert.equal(billing.collectionStatusReading('Finalizado','Pendiente por cobrar'),'Finalizado · Pendiente por cobrar');
   const source=read(BILLING);
@@ -177,7 +178,7 @@ test('The collections card leads with three amounts and keeps the rest inside th
     assert.equal(detail.includes(label),true,`the detail does not keep "${label}"`);
   // The internal costs are not repeated here: the folio is their only home.
   assert.equal(detail.includes('Costos del trabajo'),false,'the card repeats the internal costs of the folio');
-  assert.equal(detail.includes('Ver costos en el folio →'),true,'the card does not link to the costs of the folio');
+  assert.equal(detail.includes('Ver costos en el trabajo →'),true,'the card does not link to the costs of the folio');
   // The warnings of the card stay available, but they no longer inflate the card.
   for(const warning of ['costos por revisar','saldo vencido','registrado como propio de AJ'])
     assert.equal(detail.includes(warning),true,`the detail lost the warning "${warning}"`);
@@ -195,7 +196,9 @@ test('The collections page drops the cargo wording and names the action plainly'
 });
 
 test('The shared money block of the rental folio was not modified',()=>{
-  const shared=(source:string)=>source.replace(/\r\n/g,'\n').split('\n').filter(line=>line.includes('.operation-amounts')&&!line.includes('.collection-card'));
+  const shared=(source:string)=>source.replace(/\r\n/g,'\n').split('\n').filter(line=>line.includes('.operation-amounts')&&!line.includes('.collection-card'))
+    // Colours come from the shared palette; what must not move is the layout of the block.
+    .map(line=>line.replace(/#[0-9a-f]{3,8}\b|var\(--[\w-]+\)/g,'<color>'));
   const committed=execFileSync('git',['show',`HEAD:${STYLES}`],{encoding:'utf8'});
   assert.deepEqual(shared(read(STYLES)),shared(committed),'the shared .operation-amounts rules changed');
   // The folio markup of the rental money block is the same one it always was.

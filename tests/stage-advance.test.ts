@@ -149,8 +149,10 @@ test('the automatic advance is wired to the successful reload of each folio',()=
   assert.match(workshop,/<WorkshopStageProgress pipeline=\{pipeline\} onSelect=\{select\} selected=\{section\}/);
 });
 
-test('a confirmed workshop action returns from a manually selected section even when the derived stage stays unchanged',()=>{
-  assert.deepEqual(stageAdvance({previous:'work',current:'work',selected:'approval',confirmed:true,dirty:false,manual:false}),
-    {advance:true,stage:'work',reason:'advanced'});
-  assert.equal(stageAdvance({previous:'work',current:'work',selected:'approval',confirmed:true,dirty:true,manual:false}).advance,false);
+test('an action that does not change the stage keeps the operator where the result is shown',()=>{
+  assert.deepEqual(stageAdvance({previous:'work',current:'work',confirmed:true,dirty:false,manual:false}),
+    {advance:false,stage:'work',reason:'unchanged'});
+  // The stage can arrive after a superseded read: the workshop folio waits for it instead of giving up.
+  assert.match(source(WORKSHOP),/decision\.reason==='unchanged'\)return;/);
+  assert.match(source(WORKSHOP),/\[actionReload,pipeline\.current\]/);
 });

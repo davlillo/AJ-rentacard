@@ -1,92 +1,82 @@
 .editor {
-  --estimate-ink: #243c5a;
-  --estimate-border: #b9c8da;
-  --estimate-focus: #315d89;
-  border-color: #c5d2e2;
+  --estimate-ink: var(--ink);
+  --estimate-border: var(--line-strong);
+  --estimate-focus: var(--ink);
+  border-color: var(--line-strong);
   box-shadow: 0 4px 18px #243c5a08;
 }
-.contextTabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 12px; scroll-margin-top: 96px; }
 .contextBack { display: block; margin-top: 12px; }
-.contextTabs button { min-height: 44px; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; text-align: left; cursor: pointer; }
-.contextTabs button[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); }
-.contextTabs button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
-.costContext { background: var(--card); border: 1px solid var(--border); border-left: 3px solid var(--primary); padding: 18px; margin-bottom: 16px; border-radius: 8px; }
-.costContext p { font-size: 13px; line-height: 1.6; margin-top: 8px; overflow-wrap: anywhere; }
-.costContext summary { cursor: pointer; color: #344d69; font-size: 13px; font-weight: 650; margin-top: 10px; }
-.costContext summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .editor :global(.budget-paper-heading) {
-  border-bottom-color: #c5d2e2;
+  border-bottom-color: var(--line-strong);
 }
 .editor :global(.budget-paper-heading) h2 { color: var(--estimate-ink); }
 .editor :global(.form-field) > span {
-  color: #344d69;
+  color: var(--ink-2);
   font-size: 13px;
   font-weight: 650;
 }
 .editor input:not([type="checkbox"]), .editor select, .editor textarea {
   border: 1px solid var(--estimate-border);
   background-color: #fff;
-  color: #233c59;
+  color: var(--ink);
   box-shadow: inset 0 1px 2px #20395806;
   min-height: 36px;
   transition: border-color .15s, box-shadow .15s;
 }
-.editor input::placeholder, .editor textarea::placeholder { color: #697c92; }
-.editor :is(input, select, textarea):hover:not(:disabled) { border-color: #7e98b7; }
+.editor input::placeholder, .editor textarea::placeholder { color: var(--ink-3); }
+.editor :is(input, select, textarea):hover:not(:disabled) { border-color: var(--line-strong); }
 .editor :is(input, select, textarea):focus-visible {
   border-color: var(--estimate-focus);
   outline: 2px solid var(--estimate-focus);
   outline-offset: 2px;
   box-shadow: 0 0 0 4px #315d8910;
 }
-.editor :is(input, select, textarea):disabled { background-color: #eef2f6; color: #5d7086; }
+.editor :is(input, select, textarea):disabled { background-color: var(--wash); color: var(--ink-3); }
 .editor :global(.budget-internal) {
-  color: #344d69;
+  color: var(--ink-2);
   font-weight: 550;
 }
 .editor input[type="checkbox"] { accent-color: var(--estimate-focus); width: 18px; height: 18px; }
 .editor :global(.budget-line) {
   grid-template-columns: minmax(150px, 2fr) minmax(110px, 1.1fr) minmax(65px, .6fr) minmax(100px, 1fr) minmax(100px, 1fr) minmax(90px, .85fr) 44px;
-  border: 1px solid #c9d6e6;
-  border-radius: 9px;
-  background: #f3f6fb;
-  padding: 16px;
+  border: 0;
+  padding: 12px 0;
 }
 .editor :global(.budget-line).internalLine { grid-template-columns: minmax(150px, 2fr) minmax(110px, 1.1fr) minmax(65px, .6fr) minmax(100px, 1fr) minmax(90px, .85fr) 44px; }
-.editor .loss strong { color: #ad3046; }
-.kindRow span { padding-left: 12px; font-size: 12px; color: #4b5f76; }
+.editor .loss strong { color: var(--red); }
+.kindRow span { padding-left: 12px; font-size: 12px; color: var(--ink-2); }
 .kindRow strong { font-weight: 600; }
 .additionalTag { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 11px; font-weight: 700;
-  letter-spacing: .04em; text-transform: uppercase; color: #8a5a10; background: #fdf3dd; border: 1px solid #ecd29a;
+  color: var(--amber); background: var(--amber-soft); border: 1px solid var(--amber-line);
   border-radius: 999px; padding: 2px 9px; }
-.additionalBlock { margin: 16px 0 0; padding: 16px 18px; border: 1px solid #d9e2ec; border-left: 3px solid #b8791f;
-  border-radius: 9px; background: #fffdf7; }
-.additionalBlock h3 { font-size: 14px; font-weight: 700; color: #243c5a; }
+.additionalBlock { margin: 16px 0 0; padding: 16px 18px; border: 1px solid var(--line);
+  border-radius: 9px; background: var(--amber-soft); }
+.additionalBlock h3 { font-size: 14px; font-weight: 700; color: var(--ink); }
 .additionalBlock .field-hint { margin-top: 4px; }
 .additionalList { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
 .additionalList li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline;
-  padding: 8px 0; border-top: 1px solid #eee3cd; min-width: 0; }
-.additionalList li > span:first-child { font-size: 13px; color: #243c5a; overflow-wrap: anywhere; }
-.additionalList small { grid-column: 1 / -1; font-size: 12px; color: #6b6152; }
-.additionalAmount { font-size: 13px; font-weight: 700; color: #243c5a; white-space: nowrap; }
-.outsideAdditional { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: #fdf3dd;
-  border: 1px solid #ecd29a; font-size: 13px; color: #5d4413; overflow-wrap: anywhere; }
-.outsideAdditional span { display: block; margin-top: 4px; font-size: 12px; color: #6b6152; }
+  padding: 8px 0; border-top: 1px solid var(--amber-line); min-width: 0; }
+.additionalList li > span:first-child { font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
+.additionalList small { grid-column: 1 / -1; font-size: 12px; color: var(--amber); }
+.additionalAmount { font-size: 13px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.outsideAdditional { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--amber-soft);
+  border: 1px solid var(--amber-line); font-size: 13px; color: var(--amber); overflow-wrap: anywhere; }
+.outsideAdditional span { display: block; margin-top: 4px; font-size: 12px; color: var(--amber); }
 .editor :global(.budget-line-total) strong { color: var(--estimate-ink); font-size: 17px; }
-.editor :global(.budget-line-cost) summary { color: #365e85; font-weight: 600; }
-.editor :global(.text-link) { color: #315d89; font-weight: 600; }
+.editor :global(.budget-line-cost) summary { color: var(--ink-2); font-weight: 600; }
+.editor :global(.text-link) { color: var(--ink-2); font-weight: 600; }
 .editor :global(.budget-tally) {
-  background: #edf3fa;
-  border: 1px solid #c7d6e8;
+  background: var(--wash);
+  border: 1px solid var(--line);
   border-radius: 9px;
   padding: 12px 18px;
   margin-bottom: 20px;
 }
-.editor :global(.grand-total) { border-top-color: #b9cce1; color: var(--estimate-ink); }
+.editor :global(.grand-total) { border-top-color: var(--line-strong); color: var(--estimate-ink); }
 .editor :global(.grand-total) strong { font-size: 23px; color: var(--estimate-ink); }
 .editor button { min-height: 36px; }
-.editor button[aria-label^="Quitar partida"] { color: #a43042; }
-.editor :global(.budget-actions) { border-top-color: #c5d2e2; }
+.editor button[aria-label^="Quitar partida"] { color: var(--red); }
+.editor :global(.budget-actions) { border-top-color: var(--line-strong); }
 .editor textarea { min-height: 96px; }
 @media (max-width: 1200px) {
   .editor :global(.budget-line), .editor :global(.budget-line).internalLine { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -103,3 +93,14 @@
 @media (prefers-reduced-motion: reduce) {
   .editor :is(input, select, textarea) { transition: none; }
 }
+/* The client document ends above; this is what the business follows up, never printed. */
+.followUp { display: grid; gap: 22px; max-width: 1100px; margin: 22px auto 0; padding: 26px; background: #fff; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.followUp > * { min-width: 0; }
+.collections h3 { font-size: 18px; font-weight: 750; color: var(--ink); margin-bottom: 12px; }
+.collections small { display: block; font-size: 12px; color: var(--amber); margin-top: 4px; }
+.overspent { color: var(--red) !important; font-weight: 650; }
+@media (max-width: 600px) { .followUp { padding: 16px; } }
+
+/* Inside a job the editor already sits in a panel: no second card. */
+:global(.operations-app) :global(.vehicle-case) .editor.editor { border: 0; box-shadow: none; border-radius: 0; background: none; }
+.contextBack { margin: 0 0 12px; }

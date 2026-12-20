@@ -15,10 +15,11 @@ import Link from 'next/link';
 import {vehicleHref} from '@/lib/supabase/cases';
 import {rentalDepartureReadiness,type DepartureVehicle} from '@/controladores/rental-departure';
 
-type DepartureContext={vehicle?:DepartureVehicle&{id:string};onExtend?:()=>void};
+/** `autoStart`: the operator already asked for this inspection in the previous step, so its form opens by itself. */
+type DepartureContext={vehicle?:DepartureVehicle&{id:string};onExtend?:()=>void;autoStart?:boolean};
 
-export function RentalInspectionReview({booking,onChange,vehicle,onExtend}:{booking:Reservation;onChange:()=>Promise<void>}&DepartureContext){
-  return <InspectionReview key={booking.id} booking={booking} onChange={onChange} vehicle={vehicle} onExtend={onExtend}/>;
+export function RentalInspectionReview({booking,onChange,vehicle,onExtend,autoStart}:{booking:Reservation;onChange:()=>Promise<void>}&DepartureContext){
+  return <InspectionReview key={booking.id} booking={booking} onChange={onChange} vehicle={vehicle} onExtend={onExtend} autoStart={autoStart}/>;
 }
 
 // The state of an extra, said plainly: an approved extra that still has no document is a pending
@@ -37,7 +38,7 @@ export function rentalExtraCanIssue(extra:RentalExtra):boolean{
   return extra.status==='Aprobado'&&!extra.document_id&&!!extra.amount&&Number(extra.amount)>0;
 }
 
-function InspectionReview({booking,onChange,vehicle,onExtend}:{booking:Reservation;onChange:()=>Promise<void>}&DepartureContext){
+function InspectionReview({booking,onChange,vehicle,onExtend,autoStart}:{booking:Reservation;onChange:()=>Promise<void>}&DepartureContext){
   const {can}=useBusiness();const [inspections,setInspections]=useState<RentalInspection[]>([]);const [extras,setExtras]=useState<RentalExtra[]>([]);
   const [busy,setBusy]=useState(false);const [error,setError]=useState('');const sending=useRef(false);const attempt=useRef<{body:string;key:string}|null>(null);
   const issuance=useRef<{body:string;key:string}|null>(null);
@@ -54,6 +55,10 @@ function InspectionReview({booking,onChange,vehicle,onExtend}:{booking:Reservati
     try{setDraft(startInspection(current,intent));setConfirmation(null);setError('');attempt.current=null;}
     catch(error){setError((error as Error).message);}
   }
+  useEffect(()=>{
+    if(!autoStart||!can('orders.write')||current.status!=='Confirmada'||(departure&&!departure.ready))return;
+    if(current.rental_state==='Preparado')begin('departure');else if(current.rental_state==='Entregado')begin('return');
+  },[]);
   async function submit(command:string,payload:Record<string,unknown>){
     if(sending.current)return;sending.current=true;setBusy(true);setError('');
     const body=JSON.stringify({command,payload});if(attempt.current?.body!==body)attempt.current={body,key:crypto.randomUUID()};
@@ -113,11 +118,10 @@ function InspectionReview({booking,onChange,vehicle,onExtend}:{booking:Reservati
       try{setConfirmation(confirmInspection(draft,baseline));setError('');}
       catch(error){setError((error as Error).message);}
     }}><fieldset className={styles.draft} disabled={busy||!can('orders.write')}>
-      <legend>{draft.intent==='departure'?'Inspección de entrega al cliente':'Inspección de devolución'}</legend>
-      <p className="field-hint">{draft.folio} · {draft.customer} · {draft.vehicle}</p>
-      {current.version!==draft.expectedVersion&&<p className="inline-note" role="status">El folio cambió. Su borrador se conserva con la versión original; no se convertirá en otra operación. Revise el estado antes de reintentar.</p>}
+      <legend className="sr-only">{draft.intent==='departure'?'Inspección de entrega al cliente':'Inspección de devolución'}</legend>
+      {current.version!==draft.expectedVersion&&<p className="inline-note" role="status">El alquiler cambió. Su borrador se conserva con la versión original; no se convertirá en otra operación. Revise el estado antes de reintentar.</p>}
       {draft.intent==='return'&&<p className="field-hint">Al entregar: {readingLabel(outgoing?.km,'km')} · {readingLabel(outgoing?.fuel,'%')} de combustible</p>}
-      <p className="field-hint">Último kilometraje conocido: {readingLabel(baseline,'km')}</p>
+      {(draft.intent!=='return'||baseline!==outgoing?.km)&&<p className="field-hint">Último kilometraje conocido: {readingLabel(baseline,'km')}</p>}
       <div className={styles.readings}>
         <label className="form-field"><span>Kilometraje (km)</span><input name="km" type="number" required min={baseline??0} max="2147483647" step="1"
           value={draft.km} readOnly={Boolean(confirmation)} onChange={event=>setDraft({...draft,km:event.target.value})}/></label>
@@ -127,9 +131,10 @@ function InspectionReview({booking,onChange,vehicle,onExtend}:{booking:Reservati
       <label className="form-field"><span>Revisión general del vehículo (360°)</span>
         <textarea name="review" aria-label="Revisión general del vehículo (360°)" required maxLength={4000} rows={6} value={draft.review} readOnly={Boolean(confirmation)}
           onChange={event=>setDraft({...draft,review:event.target.value})}
-          placeholder="Describa daños, accesorios, documentos, herramientas, luces y otras observaciones."/>
+          placeholder="Golpes, rayones, accesorios, documentos, herramientas y cualquier otro detalle."/>
       </label>
-      {!confirmation?<Button type="submit">{draft.intent==='departure'?'Registrar entrega':'Registrar devolución'}</Button>:
+      {!confirmation?<div className={styles.actions}><Button type="submit">{draft.intent==='departure'?'Registrar entrega':'Registrar devolución'}</Button>
+        <Button type="button" variant="outline" onClick={()=>{setDraft(null);setError('');attempt.current=null;}}>Cancelar</Button></div>:
         <section className={styles.confirmation} aria-label="Confirmación de inspección">
           <h4>Confirmar {confirmation.command==='depart'?'entrega al cliente':'devolución del cliente'}</h4>
           <p>{confirmation.folio} · {confirmation.customer} · {confirmation.vehicle}</p>
@@ -138,11 +143,9 @@ function InspectionReview({booking,onChange,vehicle,onExtend}:{booking:Reservati
           <div className={styles.actions}>
             <Button type="button" onClick={()=>void submit(confirmation.command,confirmation.payload)}>
               {confirmation.command==='depart'?'Confirmar entrega':'Confirmar devolución'}</Button>
-            <Button type="button" variant="outline" onClick={()=>setConfirmation(null)}>Volver al borrador</Button>
+            <Button type="button" variant="outline" onClick={()=>setConfirmation(null)}>Corregir</Button>
           </div>
         </section>}
-      <Button type="button" variant="outline" onClick={()=>{setDraft(null);setConfirmation(null);setError('');attempt.current=null;}}>
-        Descartar borrador</Button>
     </fieldset></form>}
     {extras.length>0&&<Disclosure label={`Diferencias detectadas en la inspección · ${extras.map(extra=>rentalExtraState(extra)).join(' · ')}`}>
       <p className="field-hint mt-3">Si no va a cobrar una diferencia, elija Rechazado y explique por qué.</p>
@@ -155,7 +158,7 @@ function InspectionReview({booking,onChange,vehicle,onExtend}:{booking:Reservati
           if(decision==='Aprobado'&&!(Number(amount)>0)){setError('Indique el importe del extra que se va a cobrar.');return;}
           void submit('decide_extra',{proposalId:extra.id,expectedVersion:extra.version,decision,amount:decision==='Aprobado'?amount:null,reason:String(f.get('reason'))});
         }}><label className="form-field"><span>Decisión del extra</span><select aria-label="Decisión del extra" name="decision"><option>Aprobado</option><option>Rechazado</option></select></label>
-          <label className="form-field"><span>Importe que se va a cobrar (USD)</span><input name="amount" type="number" min="0.01" step="0.01" placeholder="Solo si lo apruebas"/></label>
+          <label className="form-field"><span>Importe que se va a cobrar (USD)</span><input name="amount" type="number" min="0.01" step="0.01" placeholder="Solo si lo aprueba"/></label>
           <label className="form-field"><span>Motivo y autorización del extra</span><input name="reason" required/></label><Button type="submit" variant="outline" disabled={busy}>Guardar decisión del extra</Button>
         </form>}
         {rentalExtraCanIssue(extra)&&can('expenses.write')&&can('orders.write')&&<form className="operation-form" onSubmit={event=>{event.preventDefault();const f=new FormData(event.currentTarget);

@@ -25,9 +25,9 @@ test('The money surfaces of the rental and the workshop never show cargo, abono 
 });
 
 test('The collection dialog asks for the document and the received amount in plain words',()=>{
-  assert.match(RECEIPT,/A qué documento se aplica el cobro/);
+  assert.match(RECEIPT,/¿Qué está pagando?/);
   assert.match(RECEIPT,/Importe recibido \(USD\)/);
-  assert.match(RECEIPT,/Guardar cobro y aplicar al documento/);
+  assert.match(RECEIPT,/Guardar cobro/);
 });
 
 test('The collection state is spoken in the words of the operator',()=>{

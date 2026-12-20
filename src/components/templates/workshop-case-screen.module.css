@@ -1,9 +1,6 @@
 .screen { min-width: 0; }
-.identity { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 20px; }
-.identity span { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; background: var(--card); font-size: 12px; font-weight: 600; }
 /* The polite line that states the stage the folio moved to after a successful action. */
-.advanceNotice { margin: 0 0 20px; padding: 10px 14px; border-inline-start: 3px solid var(--primary); border-radius: 10px;
-  background: color-mix(in srgb,var(--primary) 8%,var(--card)); font-size: 13px; font-weight: 650; }
+.advanceNotice { margin: 0 0 16px; padding: 11px 16px; border-radius: 10px; background: var(--green-soft); color: var(--green); font-size: 14px; font-weight: 650; }
 /* Previous / next stage, above the pipeline. A discreet shortcut: the stepper below is the
    main navigation, so these two never repeat the name of the stage on screen. */
 .stageNav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
@@ -11,19 +8,23 @@
 .sections button { min-height: 44px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
 .sections button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
 .sections button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
-.next { padding: 18px; margin-top: 20px; border: 1px solid var(--border); border-left: 3px solid var(--primary); border-radius: 8px; background: var(--background); }
-.next p { font-size: 14px; line-height: 1.6; margin: 8px 0 14px; }
+.next { align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding: 22px 24px; border-radius: var(--r-m); background: var(--wash); }
+.next strong { font-size: 13px; font-weight: 650; color: var(--ink-3); }
+.next p { max-width: 60ch; font-size: 18px; font-weight: 650; line-height: 1.45; margin: 4px 0 16px; color: var(--ink); }
+.next p:last-child { margin-bottom: 0; }
+.nextActions { display: flex; flex-wrap: wrap; gap: 10px; }
 .money { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
-.money h2 { font-weight: 700; }
+.money h2 { margin-bottom: 12px; font-size: 16px; font-weight: 800; }
 .money p { font-size: 13px; line-height: 1.6; margin: 8px 0 16px; }
-.money dl { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
-.money dl > div { min-width: 0; background: var(--background); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
-.money dt { font-size: 12px; color: var(--muted-foreground); }
-.money dd { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 8px; overflow-wrap: anywhere; }
+.money dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 0; border-radius: var(--r-m); background: var(--wash); overflow: hidden; }
+.money dl > div { min-width: 0; padding: 16px 18px; }
+.money dl > div + div { border-inline-start: 1px solid var(--line); }
+.money dt { font-size: 13px; color: var(--ink-3); }
+.money dd { font-size: 24px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin-top: 2px; overflow-wrap: anywhere; }
 .money small { font-size: 12px; }
 /* The issuance is the operator's next money action right after an approval:
    it is a bordered card of its own so it is never buried under the decision. */
-.issueCard { margin: 0 0 22px; padding: 20px; border: 1px solid var(--border); border-left: 4px solid var(--primary); border-radius: 10px; background: var(--card); }
+.issueCard { margin: 0 0 22px; padding: 20px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
 .issueCard h3 { font-size: 17px; font-weight: 750; margin: 0 0 8px; }
 .issueCard p { font-size: 14px; line-height: 1.7; margin: 6px 0; }
 .issueCard :global(input) { min-height: 44px; min-width: 0; }
@@ -31,15 +32,18 @@
 @media (max-width: 480px) {
   .money dl { grid-template-columns: 1fr; }
   .sections button { width: 100%; }
-  .identity span { max-width: 100%; overflow-wrap: anywhere; }
   .screen :global(.workshop-quotes) :global(.adaptive-table) tbody { padding: 0; background: transparent; }
   .screen :global(.workshop-quotes) :global(.adaptive-table) tbody tr { grid-template-columns: 1fr; padding: 14px; gap: 14px; }
   .screen :global(.workshop-quotes) :global(.adaptive-table) tbody td { grid-column: 1; }
   .screen :global(.workshop-quotes) :is(a,button) { max-width: 100%; white-space: normal; height: auto; min-height: 44px; overflow-wrap: anywhere; }
   .screen :is(button,summary) { min-height: 44px; }
 }
-.sectionTitle { margin: 0 0 12px; font-size: 15px; font-weight: 750; color: #1f3556; }
+.sectionTitle { margin: 0 0 12px; font-size: 15px; font-weight: 750; color: var(--ink); }
 /* Why the folio cannot move on, and the one place to fix it. */
-.blocker { margin: 0 0 16px; padding: 12px 14px; border: 1px solid #ecd29a; border-inline-start: 4px solid #b8791f; border-radius: 10px;
-  background: #fffbf2; font-size: 13px; line-height: 1.55; color: #5d4413; }
+.blocker { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--amber-line); border-radius: 10px;
+  background: var(--amber-soft); font-size: 13px; line-height: 1.55; color: var(--amber); }
 @media (max-width: 480px) { .stageNav > button { flex: 1 1 0; } }
+/* Inside the folio panel the editor is part of the stage, not a sheet of paper on top of it. */
+.inlineEditor { margin-top: 16px; }
+.inlineEditor :global(.budget-paper) { max-width: none; padding: 0; border: 0; box-shadow: none; }
+.inlineEditor :global(.budget-paper-heading) h2 { font-size: 16px; }

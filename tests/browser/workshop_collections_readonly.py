@@ -169,7 +169,7 @@ def check_alarm(page):
     # The line it replaces is gone: the same fact is never stated twice.
     expect(workspace).not_to_contain_text('Acordado y aún sin documento de cobro emitido')
     # The alarm never blocks the actions of the section.
-    for name in ['Registrar cobro', 'Preparar importe a cobrar']:
+    for name in ['Registrar cobro', 'Emitir importe a cobrar']:
         expect(workspace.get_by_role('button', name=name, exact=True)).to_be_enabled()
     for width in [1440, 1024, 390, 320]:
         page.set_viewport_size({'width': width, 'height': 1000})
@@ -190,7 +190,7 @@ def check_alarm(page):
 
 def fill_new(page, amount='150'):
     page.get_by_role('button', name='Registrar cobro', exact=True).click()
-    page.get_by_label('A qué documento se aplica el cobro').select_option('doc')
+    page.get_by_label('¿Qué está pagando?').select_option('doc')
     page.get_by_label('Importe recibido (USD)').fill(amount)
     page.get_by_label('Fecha del cobro', exact=True).fill('2026-11-10')
     page.get_by_label('Medio de pago', exact=True).select_option('Tarjeta')
@@ -232,31 +232,31 @@ def rental_defaults(browser, storage_key, session):
     page.on('pageerror', lambda error: ERRORS.append(str(error)))
     page.goto(fixture.APP + '/alquileres/folio/?id=' + rental.FIXTURE_ID, wait_until='networkidle')
     # The collection control lives only in the Cuentas stage of the folio.
-    page.get_by_role('region', name='Fases del folio').get_by_role('button', name=re.compile('^Cuentas:')).click()
+    page.get_by_role('region', name='Fases del alquiler').get_by_role('button', name=re.compile('^Cuentas:')).click()
     page.get_by_role('button', name='Realizar cobro', exact=True).click()
     dialog = page.get_by_role('dialog', name='Cobro o anticipo', exact=True)
     expect(dialog.get_by_role('heading', name='Cobro o anticipo', exact=True)).to_be_visible()
     form = dialog.get_by_role('region', name='Cobro o anticipo vinculado', exact=True)
     expect(form.get_by_label('Origen del dinero')).to_contain_text('Recibir un pago nuevo')
     expect(form.get_by_label('Origen del dinero')).to_have_value('')
-    expect(form.get_by_label('A qué documento se aplica el cobro')).to_have_value(rental.document['id'])
+    expect(form.get_by_label('¿Qué está pagando?')).to_have_value(rental.document['id'])
     expect(form.get_by_label('Importe recibido (USD)')).to_have_value('60.00')
     expect(form.get_by_label('Fecha del cobro', exact=True)).to_be_visible()
     expect(form.get_by_label('Medio de pago', exact=True)).to_have_value('Efectivo')
     expect(form.get_by_label('Cuenta o caja receptora')).to_be_visible()
     expect(form.get_by_label('Referencia del pago', exact=True)).to_be_visible()
-    expect(form.get_by_role('button', name='Guardar cobro y aplicar al documento', exact=True)).to_be_visible()
-    expect(form.get_by_label('A qué documento se aplica el cobro').locator('option')).to_have_count(3)
-    expect(form.get_by_label('A qué documento se aplica el cobro')).not_to_contain_text('Unrelated rental charge')
-    expect(form.get_by_label('A qué documento se aplica el cobro')).not_to_contain_text('Grouped fixture charge')
+    expect(form.get_by_role('button', name=re.compile('^Guardar cobro'))).to_be_visible()
+    expect(form.get_by_label('¿Qué está pagando?').locator('option')).to_have_count(3)
+    expect(form.get_by_label('¿Qué está pagando?')).not_to_contain_text('Unrelated rental charge')
+    expect(form.get_by_label('¿Qué está pagando?')).not_to_contain_text('Grouped fixture charge')
     form.get_by_label('Origen del dinero').select_option(rental.advance['id'])
     expect(form.get_by_label('Medio de pago', exact=True)).to_have_count(0)
     expect(form.get_by_label('Cuenta o caja receptora')).to_have_count(0)
     expect(form.get_by_label('Referencia del pago', exact=True)).to_have_count(0)
     expect(form.get_by_label('Fecha de aplicación', exact=True)).to_be_visible()
-    expect(form.get_by_label('A qué documento se aplica el cobro')).to_have_value('choose')
-    expect(form.get_by_label('A qué documento se aplica el cobro').locator('option[value="advance"]')).to_have_count(0)
-    form.get_by_label('A qué documento se aplica el cobro').select_option(rental.document['id'])
+    expect(form.get_by_label('¿Qué está pagando?')).to_have_value('choose')
+    expect(form.get_by_label('¿Qué está pagando?').locator('option[value="advance"]')).to_have_count(0)
+    form.get_by_label('¿Qué está pagando?').select_option(rental.document['id'])
     expect(form.get_by_label('Importe recibido (USD)')).to_have_attribute('max', '10')
     form.get_by_label('Importe recibido (USD)').fill('10')
     expect(form).to_contain_text('La aplicación no volverá a sumar dinero al diario.')
@@ -304,7 +304,7 @@ def main():
                 page.keyboard.press('Enter')
                 expect(page.get_by_role('button', name='Cerrar editor')).to_be_visible()
                 assert page.evaluate('document.activeElement.tabIndex') == -1
-                page.get_by_label('A qué documento se aplica el cobro').select_option('doc')
+                page.get_by_label('¿Qué está pagando?').select_option('doc')
                 page.get_by_label('Importe recibido (USD)').fill('150')
                 expect(page.get_by_text('Después de aplicar:', exact=False)).to_contain_text('$250.00')
                 shot(page, 'new-money-editor', width)
@@ -326,7 +326,7 @@ def main():
             assert STATE['balance'] == 250
             page.get_by_role('button', name='Usar anticipo disponible', exact=True).click()
             page.get_by_label('Origen del dinero').select_option(RECEIPT['id'])
-            page.get_by_label('A qué documento se aplica el cobro').select_option('doc')
+            page.get_by_label('¿Qué está pagando?').select_option('doc')
             page.get_by_label('Importe recibido (USD)').fill('100')
             page.get_by_label('Fecha de aplicación', exact=True).fill('2026-11-11')
             expect(page.get_by_label('Medio de pago', exact=True)).to_have_count(0)
@@ -353,7 +353,7 @@ def main():
             page.get_by_role('button', name='Revisé los saldos actualizados').click()
             expect(page.get_by_role('button', name='Registrar cobro de $50.00', exact=True)).to_be_enabled()
             page.get_by_role('button', name='Cerrar editor').click()
-            page.get_by_role('button', name='Preparar importe a cobrar', exact=True).click()
+            page.get_by_role('button', name='Emitir importe a cobrar', exact=True).click()
             expect(page.get_by_role('button', name='Emitir importe a cobrar de $200.00', exact=True)).to_be_visible()
             assert len(COMMANDS) == 3, 'Preparing the amount cannot issue it'
             shot(page, 'explicit-issuance-review', 1440)
@@ -386,7 +386,7 @@ def main():
             page.set_viewport_size({'width': 320, 'height': 1000})
             go(page)
             page.get_by_role('button', name='Registrar anticipo', exact=True).click()
-            expect(page.get_by_label('A qué documento se aplica el cobro')).to_have_value('advance')
+            expect(page.get_by_label('¿Qué está pagando?')).to_have_value('advance')
             expect(page.get_by_text('No se marca el trabajo como pagado', exact=False)).to_be_visible()
             shot(page, 'no-charge-advance', 320)
             STATE['unknown'] = True

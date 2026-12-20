@@ -30,7 +30,7 @@ export function WorkshopDeliveryReview({orderId,onChange,quoteLabels}:{orderId:s
     ...pendingCosts.map(cost=><>{deliveryPendingCost(cost)} — clasificar en <Link href={href('Costos')}>Costos del trabajo</Link></>),
     ...(!pendingCosts.length&&checklist.pendingCosts>0?[<>Costos sin clasificar: <strong>{checklist.pendingCosts}</strong> — clasificar en <Link href={href('Costos')}>Costos del trabajo</Link></>]:[]),
     // The server reports either a draft to decide (a quote id) or an approved amount still to issue (a label).
-    ...(pending?.kind==='decision'?[<>Presupuesto pendiente de decisión · {pending.label} — <Link href={href('Aprobación del cliente')}>decidir en Aprobación</Link></>]:[]),
+    ...(pending?.kind==='decision'?[<>Presupuesto pendiente de decisión · {pending.label} — <Link href={href('Aprobación del cliente')}>registrar la decisión</Link></>]:[]),
     ...(pending?.kind==='issuance'?[<>{pending.label} — <Link href={href('Cobros')}>emitir en Cobros</Link></>]:[]),
     ...(checklist.estimatedUnpaid>0?[<>Saldo por cobrar: <strong>{money(checklist.estimatedUnpaid)}</strong> — <Link href={href('Cobros')}>revisar Cobros</Link> o autorice crédito abajo</>]:[]),
     ...(checklist.pendingFields.length?[<>Datos de recepción pendientes: {checklist.pendingFields.join(', ')}</>]:[]),

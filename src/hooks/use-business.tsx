@@ -189,7 +189,7 @@ export function BusinessProvider({children}: {children: React.ReactNode}) {
       if (live && kind) {
         const permission = modalPermissions[kind];
         if (!permission) {setNotice('Esta historia todavía no está habilitada en la base operativa.'); return;}
-        if (!can(permission)) {setNotice('Tu usuario no tiene permiso para esta acción.'); return;}
+        if (!can(permission)) {setNotice('Su usuario no tiene permiso para esta acción.'); return;}
       }
       setModal({kind, id});
     },

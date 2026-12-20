@@ -97,7 +97,7 @@ def main():
                 page.screenshot(path=str(ROOT / f'calendario-{width}.png'), full_page=True)
                 page.locator('.calendar-booking-select').first.click()
                 expect(page.locator('[role="gridcell"][aria-selected="true"]').first).to_be_visible()
-                page.get_by_role('navigation', name='Vistas de alquileres').get_by_role('button', name='Folios', exact=True).click()
+                page.get_by_role('navigation', name='Vistas de alquileres').get_by_role('button', name='Alquileres', exact=True).click()
                 assert_fits(page, f'Calendar reservation records {width}px')
 
                 page.goto(APP + '/libro-diario/', wait_until='networkidle')
@@ -117,7 +117,7 @@ def main():
                 assert_fits(page, f'Expanded diary event {width}px')
                 advanced.click()
                 expect(page.get_by_label('Cuenta o caja', exact=True)).to_be_visible()
-                expect(page.get_by_label('Folio de taller o contrato de alquiler', exact=True)).to_be_visible()
+                expect(page.get_by_label('Trabajo o alquiler', exact=True)).to_be_visible()
                 assert_fits(page, f'Expanded diary filters {width}px')
                 if width == 1440:
                     with page.expect_download() as pending:

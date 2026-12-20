@@ -77,15 +77,15 @@ function CaseReception({file,orderId,onChange}:{file:CaseFile;orderId:string;onC
         }catch(cause){setFormError((cause as Error).message);}
       }}>
         <div className="form-grid">
-          <label className="form-field"><span>Kilometraje (km)</span><input name="km" type="number" required min={knownKm} step="1" defaultValue={knownKm}
+          <label className="form-field"><span>Kilometraje (km)</span><input name="km" type="number" required min={knownKm} step="1" defaultValue={knownKm||''} placeholder="Como lo marca el tablero"
             aria-label="Kilometraje de ingreso (km)"/></label>
           <label className="form-field"><span>Combustible (%)</span><input name="fuel" type="number" required min="0" max="100" step="0.01"
             aria-label="Combustible de ingreso (%)" placeholder="Por ejemplo, 75"/></label>
         </div>
         <label className="form-field"><span>Accesorios y herramientas (opcional)</span><input name="accessories" maxLength={2000}
-          aria-label="Accesorios de ingreso" placeholder="Llanta de repuesto,aires, documentos, herramientas"/></label>
+          aria-label="Accesorios de ingreso" placeholder="Llanta de repuesto, documentos, herramientas"/></label>
         <VehicleReviewField/>
-        <p className="inline-note">La inspección queda congelada. Las fotos de ingreso se cargan en Fotos y documentos.</p>
+        <p className="inline-note">Revise antes de guardar: la inspección no se puede cambiar después. Las fotos van en «Fotos y documentos».</p>
         <Button type="submit" disabled={busy}>Guardar inspección del ingreso</Button>
       </form>}{(error||formError)&&<p role="alert" className="form-error">{error||formError}</p>}
   </section>;

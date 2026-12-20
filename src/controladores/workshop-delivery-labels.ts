@@ -9,7 +9,7 @@ export interface DeliveryCost{id:string;description:string;amount:number;disposi
 // The pending revision is named by its folio, the same way the budget list names it.
 export function deliveryPendingVersion(pendingEstimate:string|null|undefined,labels:Record<string,string>):string{
   if(!pendingEstimate)return 'Ninguna';
-  return labels[pendingEstimate]??'Versión sin folio visible';
+  return labels[pendingEstimate]??'Versión sin número visible';
 }
 
 export type DeliveryPendingKind='decision'|'issuance'|null;
@@ -29,7 +29,7 @@ export function deliveryPendingEstimate(
   const label=labels[pendingEstimate];
   if(label)return{kind:'decision',label,action:'approval'};
   const isId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pendingEstimate);
-  return isId?{kind:'decision',label:'Versión sin folio visible',action:'approval'}
+  return isId?{kind:'decision',label:'Versión sin número visible',action:'approval'}
     :{kind:'issuance',label:pendingEstimate,action:'collections'};
 }
 

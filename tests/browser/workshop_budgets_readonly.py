@@ -200,7 +200,7 @@ def main():
             screenshot(page, 'extra-item-ready', 1440)
             for width in [1024, 390, 320]:
                 page.set_viewport_size({'width': width, 'height': 1000})
-                expect(page.get_by_role('button', name='Agregar partida (material o adicional)')).to_be_visible()
+                expect(page.get_by_role('button', name='Agregar repuesto o material')).to_be_visible()
                 expect(page.get_by_role('button', name='Agregar mano de obra')).to_be_visible()
                 screenshot(page, 'extra-item-ready', width)
             page.set_viewport_size({'width': 1440, 'height': 1000})

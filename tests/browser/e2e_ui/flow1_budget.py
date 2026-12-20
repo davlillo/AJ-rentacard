@@ -28,7 +28,6 @@ def main() -> None:
         page.wait_for_timeout(1200)
         page.get_by_label("Descripción 1").fill("PRUEBA UI taller - repuesto original")
         page.get_by_label("Costo unitario 1").fill("40")
-        page.get_by_role("button", name="Definir precio al cliente").click()
         page.wait_for_timeout(900)
         note("=== STEP 2 PRECIO ===")
         note(dump(page))
@@ -36,12 +35,12 @@ def main() -> None:
         note(page.inner_text("main")[:4000])
         shot(page, "f1-07-presupuesto-precio")
         page.get_by_label("Precio unitario 1").fill("100")
-        page.get_by_role("button", name="Agregar partida (material o adicional)").click()
+        page.get_by_role("button", name="Agregar repuesto o material").click()
         page.wait_for_timeout(700)
         page.get_by_label("Descripción 2").fill("PRUEBA UI taller - mano de obra")
         page.get_by_label("Costo unitario 2").fill("20")
         page.get_by_label("Precio unitario 2").fill("50")
-        page.get_by_placeholder("Alcance del trabajo, condiciones o motivo de esta versión").fill(
+        page.get_by_label("Observaciones (opcional)").fill(
             "PRUEBA UI taller - alcance inicial"
         )
         page.wait_for_timeout(400)

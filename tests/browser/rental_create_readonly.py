@@ -137,7 +137,7 @@ def main():
             for width in [1440, 1024, 390, 320]:
                 page.set_viewport_size({'width': width, 'height': 1000})
                 page.goto(APP + '/alquileres/', wait_until='networkidle')
-                expect(page.get_by_role('region', name='Folios de alquiler')).to_contain_text('ALQ-99003')
+                expect(page.get_by_role('region', name='Alquileres')).to_contain_text('ALQ-99003')
                 expect(page.get_by_role('main')).to_contain_text('Reserva sin confirmar')
                 expect(page.get_by_role('link', name='Nuevo alquiler', exact=True)).to_have_attribute('href', '/alquileres/nuevo/')
                 fits(page)
@@ -145,7 +145,7 @@ def main():
             for width in [1440, 1024, 390, 320]:
                 page.set_viewport_size({'width': width, 'height': 1000})
                 page.goto(APP + '/alquileres/nuevo/', wait_until='networkidle')
-                if page.get_by_role('heading', name='Historia pendiente', exact=True).count():
+                if page.get_by_role('heading', name='Esta página no existe', exact=True).count():
                     page.screenshot(path=str(ROOT / 'route-gate-blocker.png'), full_page=True)
                     raise AssertionError('Parent integration required: /alquileres/nuevo orders.read gate entry')
                 expect(page.get_by_role('heading', name='Nuevo alquiler', exact=True)).to_be_visible()
@@ -174,14 +174,14 @@ def main():
             page.get_by_role('button', name='Reintentar el mismo borrador', exact=True).evaluate('(b)=>{b.click();b.click()}')
             expect(page.get_by_role('main')).to_contain_text('Borrador guardado')
             assert commands[0] == commands[1] and len(commands) == 2
-            page.get_by_role('button', name='Confirmar reserva y abrir folio', exact=True).click()
+            page.get_by_role('button', name='Confirmar reserva y abrir alquiler', exact=True).click()
             expect(page.locator('main p[role="alert"]')).to_contain_text('La reserva cambió')
             assert commands[-1]['payload']['expectedVersion'] == 7
             page.screenshot(path=str(ROOT / 'confirmation-conflict-320.png'), full_page=True)
             # Refresh must preserve the saved ID and must not create or silently confirm anything.
             before = len(commands)
             page.reload(wait_until='networkidle')
-            expect(page.get_by_role('link', name='Abrir folio guardado', exact=True)).to_have_attribute('href', '/alquileres/folio/?id=' + ID)
+            expect(page.get_by_role('link', name='Abrir alquiler guardado', exact=True)).to_have_attribute('href', '/alquileres/folio/?id=' + ID)
             assert len(commands) == before
             page.screenshot(path=str(ROOT / 'saved-draft-refresh.png'), full_page=True)
             # Re-enter with a deliberate new agreement and prove confirm retry identity.
@@ -190,11 +190,11 @@ def main():
             page.get_by_role('button', name='Revisar acuerdo', exact=True).click()
             page.get_by_role('button', name='Guardar borrador', exact=True).click()
             expect(page.get_by_role('main')).to_contain_text('Borrador guardado')
-            page.get_by_role('button', name='Confirmar reserva y abrir folio', exact=True).click()
+            page.get_by_role('button', name='Confirmar reserva y abrir alquiler', exact=True).click()
             expect(page.locator('main p[role="alert"]')).to_contain_text('La reserva cambió')
             previous = copy.deepcopy(commands[-1])
             mode['confirmFail'] = False
-            page.get_by_role('button', name='Confirmar reserva y abrir folio', exact=True).evaluate('(b)=>{b.click();b.click()}')
+            page.get_by_role('button', name='Confirmar reserva y abrir alquiler', exact=True).evaluate('(b)=>{b.click();b.click()}')
             page.wait_for_url('**/alquileres/folio/**')
             assert commands[-1] == previous
             assert not errors, errors

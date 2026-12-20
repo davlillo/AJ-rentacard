@@ -73,7 +73,7 @@ def fit(page, name):
     for width in [1440, 1024, 390, 320]:
         page.set_viewport_size({'width': width, 'height': 1000})
         fixture.assert_fits(page)
-        for button in page.get_by_role('region', name='Fases del folio').get_by_role('button').all():
+        for button in page.get_by_role('region', name='Fases del alquiler').get_by_role('button').all():
             assert button.bounding_box()['height'] >= 44
         page.evaluate('window.scrollTo(0, 0)')
         page.screenshot(path=str(ROOT / f'{name}-{width}.png'), full_page=True)
@@ -85,7 +85,7 @@ def accounts_section(page):
 
 def stage(page, label):
     # The circles are the only navigation of the folio.
-    return page.get_by_role('region', name='Fases del folio').get_by_role('button', name=re.compile('^' + label + ':'))
+    return page.get_by_role('region', name='Fases del alquiler').get_by_role('button', name=re.compile('^' + label + ':'))
 
 
 def main():
@@ -146,11 +146,11 @@ def main():
             expect(status).not_to_contain_text('Saldo pendiente por cobrar: $80.00')
 
             # The stage is honest: money pending keeps Cuentas as the current step.
-            progress = page.get_by_role('region', name='Fases del folio')
+            progress = page.get_by_role('region', name='Fases del alquiler')
             expect(progress.get_by_role('button', name='Cuentas: fase actual', exact=True)).to_be_visible()
             expect(progress.get_by_role('button', name='Finalizado: pendiente', exact=True)).to_be_visible()
             expect(progress.locator('[aria-current=step]')).to_contain_text('Cuentas')
-            expect(progress).to_contain_text('Etapa actual: Cuentas')
+            expect(progress).to_contain_text('Pendiente por cobrar')
             expect(progress).to_contain_text('Pendiente por cobrar: $310.00')
 
             # The period is issued only after an explicit review of the amount and the version.
@@ -192,22 +192,22 @@ def main():
             expect(dialog).to_be_visible()
             expect(dialog.get_by_role('heading', name='Emitir importe a cobrar', exact=True)).to_be_visible()
             # The consequence is stated in plain words, without the jargon of a charge.
-            expect(dialog).to_contain_text('Registra el documento de cobro de este período')
-            expect(dialog).to_contain_text('No recibe dinero ni cancela la deuda pendiente')
+            expect(dialog).to_contain_text('El cliente quedará debiendo este importe')
+            expect(dialog).to_contain_text('El pago se registra después')
             expect(dialog).not_to_contain_text('cargo')
             # The agreed facts are read-only context: customer, vehicle, period, days and totals.
             facts = dialog.get_by_role('region', name='Datos ya conocidos del período')
             expect(facts).to_contain_text('Synthetic inspection customer')
             expect(facts).to_contain_text('FIXTURE-ONLY')
-            expect(facts.get_by_text('Días del período', exact=True)).to_be_visible()
+            expect(facts).to_contain_text('días')
             expect(facts.get_by_text('Total acordado', exact=True)).to_be_visible()
             expect(facts).to_contain_text('$350.00')
             expect(facts).to_contain_text('$310.00')
-            expect(facts).to_contain_text('$230.00')
+            expect(dialog).to_contain_text('Queda por emitir $230.00')
             # Only what needs a decision is editable, and the amount starts with the agreed one.
-            expect(dialog.get_by_label('Importe del período USD', exact=True)).to_have_value('230.00')
-            expect(dialog.get_by_label('Fecha de emisión del período', exact=True)).not_to_have_value('')
-            expect(dialog.get_by_label('Vencimiento del período', exact=True)).not_to_have_value('')
+            expect(dialog.get_by_label('Importe a cobrar (USD)', exact=True)).to_have_value('230.00')
+            expect(dialog.get_by_label('Fecha', exact=True)).not_to_have_value('')
+            expect(dialog.get_by_label('Fecha límite de pago', exact=True)).not_to_have_value('')
             expect(dialog.get_by_label('Acuerdo del período', exact=True)).to_be_visible()
             expect(dialog).to_contain_text('Total acordado de referencia: $350.00')
             # The period dates are prefilled from the agreement, inside a collapsed disclosure.
@@ -223,7 +223,7 @@ def main():
             state['periodFail'] = True
             dialog.get_by_role('button', name='Emitir importe a cobrar de $230.00', exact=True).click()
             expect(dialog.get_by_role('alert')).to_contain_text('No se guardó')
-            expect(dialog.get_by_label('Importe del período USD', exact=True)).to_have_value('230.00')
+            expect(dialog.get_by_label('Importe a cobrar (USD)', exact=True)).to_have_value('230.00')
             expect(dialog.locator('textarea[name=reason]')).to_have_value('Synthetic agreed amount from Cuentas')
             state['periodFail'] = False
             dialog.get_by_role('button', name='Emitir importe a cobrar de $230.00', exact=True).click()
@@ -269,8 +269,8 @@ def main():
             dialog = page.get_by_role('dialog')
             expect(dialog.get_by_role('region', name='Cobro o anticipo vinculado', exact=True)).to_have_count(1)
             expect(page.get_by_role('region', name='Cobro o anticipo vinculado', exact=True)).to_have_count(1)
-            expect(dialog.get_by_label('A qué documento se aplica el cobro', exact=True)).not_to_contain_text('Unrelated rental charge')
-            expect(dialog.get_by_label('A qué documento se aplica el cobro', exact=True)).not_to_contain_text('Grouped fixture charge')
+            expect(dialog.get_by_label('¿Qué está pagando?', exact=True)).not_to_contain_text('Unrelated rental charge')
+            expect(dialog.get_by_label('¿Qué está pagando?', exact=True)).not_to_contain_text('Grouped fixture charge')
             # Only the individual charge is collectible here; the grouped share is not offered.
             expect(dialog.get_by_label('Importe recibido (USD)', exact=True)).to_have_value('60.00')
 
@@ -296,7 +296,7 @@ def main():
             expect(dialog.get_by_label('Cuenta o caja receptora', exact=True)).to_have_count(0)
             expect(dialog.get_by_label('Referencia del pago', exact=True)).to_have_count(0)
             dialog.get_by_label('Origen del dinero', exact=True).select_option('fixture-advance')
-            destination = dialog.get_by_label('A qué documento se aplica el cobro', exact=True)
+            destination = dialog.get_by_label('¿Qué está pagando?', exact=True)
             expect(destination).to_contain_text('Scoped fixture charge')
             expect(destination).not_to_contain_text('Grouped fixture charge')
             destination.select_option('fixture-document')
@@ -356,13 +356,13 @@ def main():
             fixture.document['scope_balance'] = 0
             fixture.grouped['scope_balance'] = 0
             open_folio(page, 'Cuentas')
-            progress = page.get_by_role('region', name='Fases del folio')
+            progress = page.get_by_role('region', name='Fases del alquiler')
             expect(progress.get_by_role('button', name='Cuentas: fase actual', exact=True)).to_be_visible()
             expect(accounts_section(page).get_by_test_id('reconciliation-alarm')).to_contain_text('faltan $230.00 por emitir')
             # Only the agreed amount that was really issued lets the folio move on.
             fixture.booking.update(total=120)
             open_folio(page, 'Cuentas')
-            progress = page.get_by_role('region', name='Fases del folio')
+            progress = page.get_by_role('region', name='Fases del alquiler')
             expect(progress.get_by_role('button', name='Cuentas: completado', exact=True)).to_be_visible()
             expect(progress.get_by_role('button', name='Finalizado: fase actual', exact=True)).to_be_visible()
             # Everything that was agreed was issued: there is no difference and no alarm.

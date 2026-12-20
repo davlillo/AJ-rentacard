@@ -144,7 +144,7 @@ test('the alarm never disables a button and never changes a command or a payload
 test('the workshop card and the rental section state the same fact once',()=>{
   // The workshop section replaces its own line about the agreed difference with the alarm.
   const workshop=read(WORKSHOP_COLLECTIONS);
-  assert.match(workshop,/\{alarm\?<p className=\{styles\.alarm\}/);
+  assert.match(workshop,/\{alarm&&!unissued\?<p className=\{styles\.alarm\}/);
   assert.match(workshop,/!overview\.notInvoiced\.available&&<p className=\{styles\.agreement\}/);
   // The rental section shows either the alarm or its one status line, never both.
   const accounts=read(RENTAL_ACCOUNTS);

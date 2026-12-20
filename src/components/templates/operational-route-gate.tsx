@@ -34,11 +34,11 @@ export function OperationalRouteGate({children}: {children: React.ReactNode}) {
   if (source === 'demo') return children;
   if (pathname === '/' || pathname === '/inicio') return <OperationalDashboard/>;
   const permission = permissions[pathname];
-  if (!permission) return <section className="panel p-6"><h1 className="text-xl font-semibold">Historia pendiente</h1>
-    <p className="mt-3">Este módulo todavía pertenece al prototipo. No se permiten acciones ficticias en el modo operativo.</p>
+  if (!permission) return <section className="panel p-6"><h1 className="text-xl font-semibold">Esta página no existe</h1>
+    <p className="mt-3">Revise la dirección o vuelva al inicio.</p>
     <Button asChild variant="outline" className="mt-4"><Link href="/inicio">Volver al inicio</Link></Button>
   </section>;
   if (!can(permission)) return <section className="panel p-6" role="alert"><h1 className="text-xl font-semibold">Acceso restringido</h1>
-    <p className="mt-3">Tu usuario no tiene permiso para consultar este módulo.</p></section>;
+    <p className="mt-3">Su usuario no tiene permiso para consultar este módulo.</p></section>;
   return children;
 }

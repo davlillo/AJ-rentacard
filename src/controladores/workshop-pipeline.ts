@@ -2,7 +2,7 @@ import type {CaseFile,CaseOrder} from '../lib/supabase/cases';
 import {operationMoney} from './operation-money';
 import {budgetAdditionalItems} from './budget-draft';
 
-// The folio has six customer stages and four internal ones. "Trabajo" is the stage
+// The folio has six customer stages and three internal ones. "Trabajo" is the stage
 // where the tasks and the progress notes are registered while the job is done; the
 // tasks stay optional and never block the delivery.
 export type WorkshopSection='summary'|'diagnosis'|'budget'|'approval'|'work'|'collections'|'delivery'|'documents';
@@ -15,9 +15,10 @@ export function workshopSection(value:string|null):WorkshopSection{
   // point at the "Trabajo" stage, which holds their content again.
   const aliases:Record<string,WorkshopSection>={
     Resumen:'summary','Recepción':'diagnosis','Diagnóstico':'diagnosis','Ingreso y diagnóstico':'diagnosis',
-    Presupuestos:'budget','Costos previstos y presupuesto':'budget','Costos y presupuesto':'budget','Aprobación':'approval','Aprobación del cliente':'approval',
+    Presupuesto:'budget',Presupuestos:'budget','Costos previstos y presupuesto':'budget','Costos y presupuesto':'budget','Aprobación':'approval','Aprobación del cliente':'approval',
     Trabajo:'work','Avance del trabajo':'work',Tareas:'work',tasks:'work',
-    Costos:'collections','Trabajo y costos reales':'collections','Cargos y abonos':'collections',Cobros:'collections',
+    // What was spent is read next to the budget, in the work stage; what the customer pays, in Cobros.
+    Costos:'work','Trabajo y costos reales':'work','Cargos y abonos':'collections',Cuentas:'collections',Cobros:'collections',
     Salida:'delivery',Entrega:'delivery','Fotos y documentos':'documents',
   };
   const key=value??'';
@@ -25,21 +26,11 @@ export function workshopSection(value:string|null):WorkshopSection{
 }
 
 // A restricted or internal journey can point at a section its own circles do not
-// carry. The internal journey has no budget or approval stage, so both resolve to
-// the real costs stage instead of leaving an unhighlighted section.
+// carry. The internal journey sells nothing: its budget, the decision about it and its
+// costs are all read in the work stage.
 export function resolvedSection(section:WorkshopSection,job:CaseOrder):WorkshopSection{
-  if(job.internal_job&&(section==='budget'||section==='approval'))return 'collections';
+  if(job.internal_job&&['budget','approval','collections'].includes(section))return 'work';
   return section;
-}
-
-// The explicit step before and after a stage. It only navigates the folio: the
-// command guards, stage-advance and the persisted evidence keep deciding what can
-// be saved in each section.
-export function adjacentWorkshopStages(stages:WorkshopStage[],section:WorkshopSection){
-  const index=stages.findIndex(stage=>stage.key===section);
-  return index<0?{previous:null,next:null}:{
-    previous:index>0?stages[index-1].key:null,
-    next:index<stages.length-1?stages[index+1].key:null};
 }
 
 export function workshopPipeline(file:CaseFile,job:CaseOrder,financialAllowed=true){
@@ -67,31 +58,41 @@ export function workshopPipeline(file:CaseFile,job:CaseOrder,financialAllowed=tr
   // The work stage closes with explicit persisted work evidence: the completion
   // command (status "Control de calidad") or the delivery. Payment/issuance does not
   // finish the work, and open tasks never decide it.
-  const workComplete=delivered||job.status==='Control de calidad';
+  const finished=delivered||job.status==='Control de calidad';
+  // The server does not deliver an internal job while its own budget waits for a decision.
+  const internalPending=job.internal_job&&!delivered&&latest?.status==='Borrador';
+  const workComplete=finished&&!internalPending;
   const collectionEvidence=!financial?'Información financiera restringida.':
     outstanding?'Saldo pendiente del importe emitido.':settled?'Importe emitido sin saldo pendiente.':
     amounts?.unbilled?'Trabajo acordado con importe pendiente de emitir.':
     issued?'Cobros del importe emitido por revisar.':'Sin importe a cobrar emitido.';
+  // A budget prepared before the inspection never sends the operator back: the journey follows the
+  // budget, and the missing inspection stays announced here and among the delivery checks.
+  const mustInspect=!diagnosed&&(job.internal_job||!budgeted);
   // The recommendation is always a stage the journey renders; a delivered job closes it.
-  const current:WorkshopSection|null=delivered?null:!diagnosed?'diagnosis':job.internal_job?
-    (workComplete?'collections':'work'):!budgeted?'budget':!decided?'approval':!workComplete?'work':'collections';
+  const current:WorkshopSection|null=delivered?null:mustInspect?'diagnosis':job.internal_job?
+    (workComplete?'delivery':'work'):!budgeted?'budget':!decided?'approval':!workComplete?'work':settled?'delivery':'collections';
   const definitions:[WorkshopSection,string,boolean][]=job.internal_job
     ?[['diagnosis','Ingreso y diagnóstico',diagnosed],['work','Trabajo',workComplete],
-      ['collections','Costos reales',delivered],['delivery','Entrega',delivered]]
+      ['delivery','Entrega',delivered]]
     :[['diagnosis','Ingreso y diagnóstico',diagnosed],['budget','Costos y presupuesto',budgeted],
       ['approval','Aprobación',decided],['work','Trabajo',workComplete],['collections','Cobros',settled],
       ['delivery','Entrega',delivered]];
-  const description=delivered?`Entrega registrada. ${!job.internal_job&&outstanding?'Permanece saldo pendiente del alcance emitido. ':''}La deuda y la disponibilidad de flota se revisan por separado.`:
-    !diagnosed?'Recepción física pendiente. Un presupuesto no confirma que el vehículo esté en taller.':
-    job.internal_job?'Mantenimiento interno: registre las tareas y costos del trabajo. No es una venta al cliente.':
-    !financial?'Diagnóstico disponible. El alcance económico requiere autorización financiera.':
-    approved&&!decided?`Trabajo acordado vigente: versión ${approved.revision}. La última revisión está ${latest?.status==='Rechazado'?'rechazada':'pendiente de decisión'}; no reemplaza lo ya acordado.`:
-    latest?.status==='Rechazado'?'Presupuesto rechazado. Revise el trabajo acordado antes de solicitar una nueva decisión.':
-    !budgeted?'Prepare los costos internos y defina por separado el precio del presupuesto al cliente.':
-    !decided?'Registre la decisión del cliente sobre la última revisión. Descargar una imagen no registra envío ni aprobación.':
-    current==='work'?'Trabajo acordado y vigente. Registre el avance y marque el trabajo como terminado para cerrar esta etapa; las tareas abiertas no impiden la entrega.':
-    current==='collections'&&issued&&!settled?`Trabajo acordado y vigente. ${collectionEvidence} Revise los cobros; el trabajo aún no consta finalizado. La entrega requiere su revisión independiente.`:
-    'Trabajo acordado y vigente. Revise los cobros; la entrega requiere revisión final.';
+  const guidance=delivered?`Trabajo entregado.${!job.internal_job&&outstanding?' El cliente todavía tiene saldo pendiente.':''}`:
+    mustInspect?'Falta la inspección de ingreso. Puede ir preparando el presupuesto mientras tanto.':
+    job.internal_job?(workComplete?'Trabajo terminado. Falta entregar el vehículo.':
+      finished?'Trabajo terminado. Falta aprobar o rechazar el presupuesto interno.':
+      'Registre cada gasto y marque el trabajo como terminado al acabar. Es mantenimiento interno: es costo del negocio y no se le cobra a nadie.'):
+    !financial?'Puede trabajar en el diagnóstico; los importes requieren autorización.':
+    approved&&!decided?`Sigue vigente la versión ${approved.revision}, ya aprobada. La última versión está ${latest?.status==='Rechazado'?'rechazada':'pendiente de decisión'}.`:
+    latest?.status==='Rechazado'?'El cliente rechazó el presupuesto. Prepare una nueva versión.':
+    !budgeted?'Falta el presupuesto: qué se le hará, cuánto cuesta y cuánto pagará el cliente.':
+    !decided?'Falta que el cliente apruebe el presupuesto.':
+    current==='work'?'Presupuesto aprobado. Registre cada gasto y marque el trabajo como terminado al acabar.':
+    current==='collections'&&issued&&!settled?`Trabajo terminado. ${collectionEvidence}`:
+    current==='delivery'?'Trabajo terminado y cobrado. Falta entregar el vehículo.':
+    'Trabajo terminado. Falta emitir y cobrar lo acordado.';
+  const description=!delivered&&!diagnosed&&!mustInspect?`${guidance} Sigue pendiente la inspección de ingreso.`:guidance;
   return{stages:definitions.map(([key,label,complete]):WorkshopStage=>({key,label,complete,current:key===current,
     ...(key==='collections'&&!job.internal_job?{evidence:collectionEvidence}:{})})),
     current,description,latest,approved};
@@ -142,3 +143,14 @@ export function workshopUnbudgetedAdditionals(file:CaseFile,orderId:string):Work
       hint:`Está en la revisión ${match.revision}, todavía en borrador: falta la aprobación del cliente y la emisión del importe.`};
   });
 }
+
+// What to do in the stage that now applies, as an instruction and as the name of its button.
+export const workshopNextStep:Record<WorkshopSection,{text:string;action:string}>={
+  summary:{text:'Revise el trabajo.',action:'Ver resumen'},documents:{text:'Agregue fotos o comprobantes.',action:'Ver fotos'},
+  diagnosis:{text:'Anote kilometraje, combustible y cómo llegó el vehículo.',action:'Hacer la inspección de ingreso'},
+  budget:{text:'Detalle repuestos y mano de obra, con su costo y el precio para el cliente.',action:'Hacer el presupuesto'},
+  approval:{text:'Registre si el cliente aprobó o rechazó el presupuesto.',action:'Registrar la decisión del cliente'},
+  work:{text:'Registre cada gasto en su partida y avise cuando el trabajo esté terminado.',action:'Ir al trabajo y sus gastos'},
+  collections:{text:'Emita lo acordado y registre lo que pague el cliente.',action:'Cobrar al cliente'},
+  delivery:{text:'Revise lo pendiente y entregue el vehículo.',action:'Entregar el vehículo'},
+};

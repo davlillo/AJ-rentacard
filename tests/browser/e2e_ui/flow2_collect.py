@@ -1,4 +1,5 @@
 """FLOW 2 step K: collect the pending balance and verify the final state."""
+import re
 import json
 import sys
 from pathlib import Path
@@ -41,7 +42,7 @@ def main() -> None:
             dlg.get_by_label("Referencia del pago").fill("PRUEBA UI alquiler - cobro del alquiler")
             page.wait_for_timeout(400)
             shot(page, "f2-22-cobro-lleno")
-            dlg.get_by_role("button", name="Guardar cobro y aplicar al documento").click()
+            dlg.get_by_role("button", name=re.compile("^Guardar cobro")).click()
             page.wait_for_timeout(4000)
             shot(page, "f2-23-cobrado")
             state["collected"] = True

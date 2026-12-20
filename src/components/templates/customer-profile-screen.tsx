@@ -1,5 +1,8 @@
 'use client';
 import Link from 'next/link';
+import {accountOf,type CustomerAccount} from '@/controladores/open-accounts';
+import {documentConcept,shortDay} from '@/controladores/document-concept';
+import {loadCustomerAccounts} from '@/lib/supabase/open-accounts';
 import {useSearchParams} from 'next/navigation';
 import {useEffect,useState} from 'react';
 import {ArrowLeft,ArrowUpRight,CarFront,Check,FileText,Mail,PencilLine,Phone,ShieldCheck,Wallet,Wrench} from 'lucide-react';
@@ -35,15 +38,15 @@ function CustomerProfile({id,section}:{id:string;section:CustomerSection}){
   const [kind,setKind]=useState<'Taller'|'Alquiler'>('Taller');
   const [stage,setStage]=useState('Todas');
   const [query,setQuery]=useState('');
-  const [financial,setFinancial]=useState<{documents?:Receivable[];error:string}>({error:''});
+  const [financial,setFinancial]=useState<{documents?:Receivable[];account?:CustomerAccount;error:string}>({error:''});
   const [retry,setRetry]=useState(0);
   const finance=can('expenses.read')&&source==='supabase';
   const today=localToday();
   useEffect(()=>{
     if(!finance||!customer)return;
     let active=true;
-    void billingRpc<Receivable[]>('receivables_at',{cutoff:today}).then(documents=>{
-      if(active)setFinancial({documents:customerDocumentsAt(documents,id),error:''});
+    void Promise.all([billingRpc<Receivable[]>('receivables_at',{cutoff:today}),loadCustomerAccounts(data.orders)]).then(([documents,accounts])=>{
+      if(active)setFinancial({documents:customerDocumentsAt(documents,id),account:accountOf(accounts,id),error:''});
     }).catch(()=>{if(active)setFinancial(previous=>({...previous,error:'No se pudieron actualizar los saldos. Reintente la consulta.'}));});
     return()=>{active=false;};
   },[finance,id,today,data,retry,!!customer]);
@@ -57,12 +60,12 @@ function CustomerProfile({id,section}:{id:string;section:CustomerSection}){
   const stages=kind==='Taller'?customerWorkshopStages:customerRentalStages;
   const current=operations.filter(operation=>operation.kind===kind&&(stage==='Todas'||operation.stage===stage));
   const documents=financial.documents?.filter(document=>
-    `${document.description} ${folio('DOC',document.folio_number)} ${document.external_reference??''}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+    `${documentConcept(document.description)} ${folio('CAR',document.folio_number)} ${document.external_reference??''}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   const documentPage=usePagination(documents??[],query+id,10);
   const operationPage=usePagination(current,id+kind+stage,6);
   const balances=financial.documents?dashboardReceivables(financial.documents):undefined;
   if(!customer)return <section className={styles.missing} role="alert"><h1>Cliente no disponible</h1>
-    <p>{id?'La ficha no existe, fue fusionada o no está disponible para tu usuario.':'Falta el identificador del cliente.'}</p>
+    <p>{id?'La ficha no existe, fue fusionada o no está disponible para su usuario.':'Falta el identificador del cliente.'}</p>
     <Link href="/clientes">Volver a clientes</Link></section>;
   const missing=customerMissingFields(customer);
   return <div className={styles.profile}>
@@ -85,7 +88,7 @@ function CustomerProfile({id,section}:{id:string;section:CustomerSection}){
           {can('orders.read')&&<><article><Wrench size={18}/><span>Taller en curso</span><strong>{customerJobs.filter(operation=>operation.active).length}</strong></article>
             <article><CarFront size={18}/><span>Alquileres en curso</span><strong>{rentals.filter(operation=>operation.active).length}</strong></article></>}
           {can('vehicles.read')&&<article><CarFront size={18}/><span>Vehículos vinculados</span><strong>{vehicles.length}</strong></article>}
-          {finance&&<article><Wallet size={18}/><span>Saldo por cobrar</span><strong>{balances?money(balances.balance):'—'}</strong></article>}
+          {finance&&<article><Wallet size={18}/><span>Debe en total</span><strong>{financial.account?money(financial.account.owed):'—'}</strong></article>}
         </div>
         {finance&&financial.error&&<div className={styles.error} role="alert"><p>{financial.error}{financial.documents&&' Los importes corresponden a la última lectura disponible.'}</p>
           <Button variant="outline" onClick={()=>setRetry(value=>value+1)}>Reintentar saldos</Button></div>}
@@ -136,7 +139,7 @@ function CustomerProfile({id,section}:{id:string;section:CustomerSection}){
         {section==='Datos y documentos'&&<div className={styles.dataSections}>
           <section className={styles.panel}><header><h2>Datos del cliente</h2><p>Completa o corrige la ficha sin perder sus operaciones ni su historial.</p></header>
             <div className={styles.formBody}>{source==='supabase'&&can('customers.write')?
-              <RegistryDetails key={id} customer={customer} onChange={refresh} expanded/>:<p>Tu usuario no tiene permiso para editar estos datos.</p>}</div></section>
+              <RegistryDetails key={id} customer={customer} onChange={refresh} expanded/>:<p>Su usuario no tiene permiso para editar estos datos.</p>}</div></section>
           <section className={styles.panel}><header><h2>Documentos de identidad</h2><p>Fotos privadas de DUI y licencia. No se comparten con presupuestos ni galerías de vehículos.</p></header>
             <div className={styles.formBody}>{source==='supabase'&&can('customers.write')?<CustomerDocuments key={id} customerId={id} customerName={customer?.name}/>:
               <p>Los documentos personales están restringidos al personal autorizado que administra clientes.</p>}</div></section>
@@ -146,13 +149,14 @@ function CustomerProfile({id,section}:{id:string;section:CustomerSection}){
         </div>}
 
         {section==='Cobros'&&<section className={styles.panel} aria-labelledby="customer-billing-heading">
-          <header><h2 id="customer-billing-heading">Cobros y saldos del cliente</h2><p>Documentos emitidos al {today}. Los presupuestos no se suman como deuda.</p></header>
-          {finance?<><div className={styles.billingSummary}><div><span>Saldo por cobrar</span><strong>{balances?money(balances.balance):'—'}</strong></div>
-            <div><span>Saldo vencido</span><strong>{balances?money(balances.overdueBalance):'—'}</strong></div></div>
-            <label className={styles.search}>Buscar documento<input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Descripción, folio o referencia"/></label>
+          <header><h2 id="customer-billing-heading">Cobros y saldos del cliente</h2></header>
+          {finance?<><div className={styles.billingSummary}><div><span>Por cobrar, ya emitido</span><strong>{balances?money(balances.balance):'—'}</strong></div>
+            <div><span>Acordado, falta emitir</span><strong>{financial.account?money(financial.account.unissued):'—'}</strong></div>
+            <div><span>Vencido</span><strong>{balances?money(balances.overdueBalance):'—'}</strong></div></div>
+            <label className={styles.search}>Buscar documento<input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Descripción, número o referencia"/></label>
             {!financial.documents&&<p role="status" className={styles.empty}>{financial.error?'Saldos no disponibles.':'Consultando documentos…'}</p>}
             <div className={styles.documentList}>{documentPage.items.map(document=><article key={document.id}><FileText size={21}/>
-              <div><strong>{folio('DOC',document.folio_number)}</strong><h3>{document.description}</h3><p>Vence: {document.due_on} · {Number(document.balance)<=0?'Sin saldo pendiente':Number(document.days_overdue)>0?'Vencido':'Dentro del plazo'}</p>
+              <div><strong>{folio('CAR',document.folio_number)}</strong><h3>{documentConcept(document.description)}</h3><p>Vence: {shortDay(document.due_on)} · {Number(document.balance)<=0?'Sin saldo pendiente':Number(document.days_overdue)>0?'Vencido':'Dentro del plazo'}</p>
                 {document.external_reference&&<p>Referencia: {document.external_reference}</p>}
                 <span>Emitido: {money(Number(document.amount))} · Saldo: <b>{money(Number(document.balance))}</b></span>
                 {(document.order_id||document.reservation_id)&&<Link href={'/cobros/?'+new URLSearchParams({operacion:document.order_id??document.reservation_id!})}>Ver documentos y pagos de la operación <ArrowUpRight size={15}/></Link>}
@@ -160,7 +164,7 @@ function CustomerProfile({id,section}:{id:string;section:CustomerSection}){
                 {document.grouped&&<p>Documento compartido: el saldo corresponde al documento completo.</p>}</div></article>)}</div>
             {financial.documents&&!documents?.length&&<p className={styles.empty}>No hay documentos en esta vista.</p>}
             <Pagination {...documentPage}/><p className={styles.note}>Los abonos, aplicaciones y recibos se consultan en cada operación. El saldo no equivale a dinero recibido en caja.</p>
-          </>:<p className={styles.empty}>Tu usuario no tiene permiso para consultar información financiera.</p>}
+          </>:<p className={styles.empty}>Su usuario no tiene permiso para consultar información financiera.</p>}
         </section>}
       </div>
     </div>

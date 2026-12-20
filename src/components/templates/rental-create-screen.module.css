@@ -1,10 +1,10 @@
-.screen{--ink:#233c59;--teal:#14645f;--line:#d7e0e8;color:var(--ink);min-width:0;max-width:880px}
+.screen{color:var(--ink);min-width:0;max-width:880px}
 .paper{position:relative;min-width:0;margin-top:20px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:24px;box-shadow:0 4px 12px #233c5905}
 .paperHeading{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap}
 .paper h2{font-size:20px;font-weight:750;margin:0}
-.stamp{border:1px solid #cbd6de;padding:4px 10px;border-radius:999px;color:#4a6175;font-size:12px;font-weight:650;background:#f6f8fa}
-.stamp[data-state=Borrador]{color:#8a5a12;border-color:#ecd8b0;background:#fffbf2}
-.stamp[data-state=Confirmada]{color:#1f5f40;border-color:#b9dcc8;background:#f0f8f3}
+.stamp{border:1px solid var(--line-strong);padding:4px 10px;border-radius:999px;color:var(--ink-2);font-size:12px;font-weight:650;background:var(--wash)}
+.stamp[data-state=Borrador]{color:var(--amber);border-color:var(--amber-line);background:var(--amber-soft)}
+.stamp[data-state=Confirmada]{color:var(--green);border-color:var(--green-line);background:var(--green-soft)}
 .form fieldset{display:grid;gap:16px;min-width:0;border:0;padding:0;margin:0 0 20px}
 .pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
 .pick>button{min-height:40px;min-width:158px;justify-content:center}
@@ -12,24 +12,24 @@
 .actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .check{display:flex;align-items:flex-start;gap:10px;font-size:13px;font-weight:600;margin-top:-4px}
 .check input{width:18px;height:18px;margin-top:1px;flex:none}
-.check small{display:block;font-size:12px;font-weight:400;color:#5b6f80;margin-top:2px}
-.estimate{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0;min-height:40px;padding:9px 14px;border-radius:9px;background:#f3f7f9;font-size:13px;color:#4a6175;font-variant-numeric:tabular-nums}
+.check small{display:block;font-size:12px;font-weight:400;color:var(--ink-3);margin-top:2px}
+.estimate{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0;min-height:40px;padding:9px 14px;border-radius:9px;background:var(--wash);font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums}
 .estimate strong{font-size:16px;font-weight:750;color:var(--ink)}
 .options{margin-top:2px}
 .options :global(.form-field){max-width:260px;padding-top:12px}
-.note{font-size:12px;line-height:1.6;color:#4a6175;margin:12px 0 0}
+.note{font-size:12px;line-height:1.6;color:var(--ink-2);margin:12px 0 0}
 .review dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 24px;margin:0 0 4px}
 .review dl>div{display:grid;gap:3px;min-width:0}
-.review dt{font-size:12px;color:#5b6f80}
+.review dt{font-size:12px;color:var(--ink-3)}
 .review dd{margin:0;font-size:14px;font-weight:650;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .review .actions{margin-top:18px}
 .review .options{margin-top:20px}
 .paper>p{font-size:13px;line-height:1.7;margin:10px 0}
-.error{padding:12px 14px;border:1px solid #dcb0b0;background:#fff3f3;color:#8f2632;border-radius:8px;margin:0 0 16px;font-size:13px}
+.error{padding:12px 14px;border:1px solid var(--red-line);background:var(--red-soft);color:var(--red);border-radius:8px;margin:0 0 16px;font-size:13px}
 .back{display:inline-flex;align-items:center;min-height:44px;margin-top:16px;font-size:13px;text-decoration:underline;text-underline-offset:4px}
 .screen input,.screen select{min-width:0;max-width:100%}
-.screen input[readonly]{color:#5b6f80;background:#f6f8fa}
-.screen button:focus-visible,.screen a:focus-visible,.screen input:focus-visible,.screen select:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
+.screen input[readonly]{color:var(--ink-3);background:var(--wash)}
+.screen button:focus-visible,.screen a:focus-visible,.screen input:focus-visible,.screen select:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .screen button:disabled{opacity:.6}.screen h2:focus{outline:none}
 @media(max-width:600px){
   .paper{padding:18px 14px}
@@ -40,3 +40,7 @@
   .screen button,.actions a{min-height:44px;white-space:normal}
   .actions>*{width:100%}
 }
+.screen{max-width:820px}
+.paper{margin-top:0;padding:26px;border:0;border-radius:var(--r-l);box-shadow:var(--shadow-1),0 0 0 1px rgb(21 25 34/.045)}
+.estimate{min-height:42px;align-items:center;border-radius:10px;font-size:14px}.estimate strong{font-size:20px;font-weight:800}
+.back{text-decoration:none;font-size:14px;color:var(--ink-2)}.back:hover{text-decoration:underline}

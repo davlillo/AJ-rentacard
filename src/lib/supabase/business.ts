@@ -9,7 +9,7 @@ export const emptyBusiness: BusinessData = {
 };
 
 const messages: Record<string, string> = {
-  PERMISSION_DENIED: 'Tu usuario no tiene permiso para esta acción.',
+  PERMISSION_DENIED: 'Su usuario no tiene permiso para esta acción.',
   CUSTOMER_MATCH_EXISTS: 'Ya existe un cliente con ese teléfono o documento. Revisá las coincidencias.',
   IDEMPOTENCY_CONFLICT: 'Esta solicitud ya se usó con otros datos. Abrí un nuevo formulario.',
   VERSION_CONFLICT: 'El registro cambió. Actualice la vista antes de guardar.',

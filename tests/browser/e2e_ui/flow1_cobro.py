@@ -32,7 +32,7 @@ def main() -> None:
             page.get_by_role("button", name="Registrar cobro").click()
             page.wait_for_timeout(1000)
             editor = page.locator("[class*=editor]").first
-            editor.get_by_label("A qué documento se aplica el cobro").select_option(
+            editor.get_by_label("¿Qué está pagando?").select_option(
                 label="CAR-00012 · Alcance aprobado OT-37 V1 · saldo $150.00"
             )
             editor.get_by_label("Importe recibido (USD)").fill("100")

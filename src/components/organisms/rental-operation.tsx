@@ -75,9 +75,8 @@ export function RentalOperation({file,onSection,onConfirm,onFinish,onExtend,busy
       <div><dt>Emitido al cliente</dt><dd>{money(accounts.charged)}</dd></div>
       <div><dt>Cobros aplicados</dt><dd className="amount-paid">{money(accounts.paid)}</dd></div>
       <div className="amount-outstanding"><dt>Lo pendiente</dt><dd>{money(accounts.pending)}</dd>
-        <small>{rentalPendingSentence(accounts)}</small></div>
+        {amount.advances>0&&accounts.pending>0&&<small>Ya dejó {money(amount.advances)} de anticipo: quedarían {money(Math.max(0,Math.round((accounts.pending-amount.advances)*100)/100))}</small>}</div>
     </dl>}
-    {financial&&amount.advances>0&&<p className="rental-advance">Anticipo disponible: <strong>{money(amount.advances)}</strong>.</p>}
     <div className="rental-actions">{departureAction??primary}
       {financial&&onSection&&<button className="text-link" onClick={()=>onSection('Cuentas')}>Ver cuentas →</button>}</div>
     {departureNote??(flow.action==='depart'&&<p className="rental-action-note"><CarFront size={15}/>Requiere la inspección de entrega.</p>)}
@@ -116,7 +115,7 @@ export function RentalOperation({file,onSection,onConfirm,onFinish,onExtend,busy
     </div>
     {departureNote??(flow.action==='depart'&&<p className="rental-action-note"><CarFront size={15}/>Requiere la inspección de entrega.</p>)}
     {flow.action==='return'&&<p className="rental-action-note">La devolución no registra pagos ni elimina el saldo.</p>}
-    {flow.action==='clean'&&<p className="rental-action-note"><CarFront size={15}/>El vehículo ya fue devuelto. Libérelo en este folio, en la etapa Devolución o en el Cierre.</p>}
+    {flow.action==='clean'&&<p className="rental-action-note"><CarFront size={15}/>El vehículo ya fue devuelto. Libérelo en este alquiler, en la etapa Devolución o en el Cierre.</p>}
   </section>;
 }
 

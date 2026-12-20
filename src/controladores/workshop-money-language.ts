@@ -10,8 +10,6 @@ export const workshopMoneyLabels={
   receivableNote:'Lo acordado, lo que ya se emitió, lo cobrado y lo que falta cobrar de este trabajo.',
   costsHeading:'Costos del trabajo',
   costsNote:'Lo que el taller gastó en este trabajo. No es lo que el cliente debe, así que no forma parte del saldo de cobro.',
-  paidToSupplier:'Pagado al proveedor',
-  paidToSupplierNote:'Dinero que el taller ya pagó por los costos de este trabajo',
   pendingWithSupplier:'Pendiente con el proveedor',
   pendingWithSupplierNote:'Dinero que el taller todavía debe a sus proveedores',
   agreedHeading:'Importe acordado con el cliente',
@@ -31,7 +29,7 @@ export const workshopMoneyLabels={
   additionalNote:'Un adicional aprobado sube el importe acordado con el cliente y, por eso, aumenta lo pendiente de cobro hasta que el cliente paga.',
   internalNote:'Mantenimiento interno: no se genera cuenta por cobrar a AJ. No hay importe acordado, facturado ni pendiente para el cliente.',
   document:'Documento de cobro',
-  prepareAction:'Preparar importe a cobrar',
+  prepareAction:'Emitir importe a cobrar',
   issueAction:'Emitir importe a cobrar',
 } as const;
 

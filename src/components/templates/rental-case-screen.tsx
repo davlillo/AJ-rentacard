@@ -3,6 +3,7 @@ import Link from 'next/link';
 import {useSearchParams} from 'next/navigation';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useBusiness} from '@/hooks/use-business';
+import {shortDay} from '@/controladores/document-concept';
 import {useCaseAction} from '@/hooks/use-case-action';
 import {PageHeading} from '@/components/molecules/page-heading';
 import {Button} from '@/components/ui/button';
@@ -14,6 +15,7 @@ import {loadRentalCase,vehicleHref,type CaseFile} from '@/lib/supabase/cases';
 import {reservationCommand,salvadorDateTime,type Reservation,type ReservationCommand,type ReservationEvidence} from '@/lib/supabase/reservations';
 import {readRows} from '@/lib/supabase/business';
 import {money} from '@/controladores/finanzas';
+import {fleetStatus} from '@/controladores/fleet-status';
 import {folio} from '@/controladores/folios';
 import {RentalOperation,RentalDates} from '@/components/organisms/rental-operation';
 import {VehicleReleaseReview} from '@/components/organisms/vehicle-release-review';
@@ -57,6 +59,7 @@ function RentalContent({id}:{id:string}){
   // After a successful action the folio moves to the stage that now applies and says so.
   const [actionReload,setActionReload]=useState(0);const [advanceNotice,setAdvanceNotice]=useState('');
   const sequence=useRef(0);const manualAt=useRef(0);const actionAt=useRef(0);
+  const [handover,setHandover]=useState(false);const [startReturn,setStartReturn]=useState(false);
   const previousCurrent=useRef<number|null>(null);const currentStageRef=useRef<number|null>(null);
   const folioRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{setStage(requestedSection?rentalSectionStage(rentalSection(requestedSection)):null);},[requestedSection]);
@@ -83,7 +86,7 @@ function RentalContent({id}:{id:string}){
       dirty:typingInFolio(folioRef.current),manual:manualAt.current>actionAt.current});
     if(decision.advance&&decision.stage!==null){
       setStage(decision.stage);setFinishReview(false);
-      setAdvanceNotice(`Avanzó a: ${rentalStages[decision.stage]}`);
+      setAdvanceNotice(`Guardado. Sigue: ${rentalStages[decision.stage]}`);
     }
   },[actionReload]);
   function pickStage(index:number|null){
@@ -125,29 +128,37 @@ function RentalContent({id}:{id:string}){
   // The operation carries the next action, so it stays where the rental still waits for one.
   // On the agreement stage the facts are already on screen: the card keeps only the
   // money at a glance and the next action, without repeating dates or explanations.
-  const operation=<RentalOperation file={visibleFile} onChange={reload} onSection={goToSection} busy={busy} compact={shown===0}
+  // Handing the vehicle over happens in place: the agreement stage opens its inspection instead of
+  // sending the operator to the return stage.
+  const handingOver=handover&&booking.status==='Confirmada'&&booking.rental_state==='Preparado';
+  const operation=<RentalOperation file={visibleFile} onChange={reload} busy={busy} compact={shown===0}
+    onSection={section=>{if(section==='Salida y devolución'&&flow.action==='depart')setHandover(true);else goToSection(section);}}
     onFinish={()=>setFinishReview(true)} onExtend={()=>{setStage(1);setOpenExtension(true);}}
     onConfirm={()=>{void mutate('confirm',{reservationId:id,expectedVersion:booking.version});}}/>;
   return <div className={styles.folio} ref={folioRef}><nav aria-label="Ubicación del alquiler" className="mb-5"><Link href="/alquileres/">Alquileres</Link> / {folio('ALQ',booking.folio_number)} · <Link href={vehicleHref(car.id)}>{car.plate}</Link></nav>
-    <PageHeading eyebrow="FOLIO DEL ALQUILER" title={`${folio('ALQ',booking.folio_number)} · ${car.plate}`}
+    <PageHeading title={`${folio('ALQ',booking.folio_number)} · ${car.plate}`}
       description={`${booking.customer_snapshot.name} · ${stateLabel}`}
       actions={<Button variant="outline" disabled={busy} onClick={()=>{void readAndRefresh().catch(error=>setLoadError(error.message));}}>Actualizar alquiler</Button>}/>
     <RentalStageProgress booking={booking} commitments={file.commitments} evidence={evidence}
       shown={shown} onReturnToCurrent={()=>pickStage(null)} onSelect={index=>pickStage(index)}/>
     {advanceNotice&&<p className={styles.advanceNotice} role="status">{advanceNotice}</p>}
     {shown===0&&<>
+      {!handingOver&&(booking.status!=='Confirmada'||booking.rental_state==='Preparado')&&<div className="mb-5">{operation}</div>}
+      {handingOver&&<section className="panel p-5 mb-5" aria-label="Entrega al cliente">
+        <RentalInspectionReview booking={booking} onChange={reload} vehicle={car} autoStart
+          onExtend={()=>{setStage(1);setOpenExtension(true);}}/></section>}
       <section className={styles.agreement} aria-label="Acuerdo del alquiler">
         <header className={styles.agreementHeader}>
-          <div><span className="section-kicker">ACUERDO DEL ALQUILER</span>
+          <div>
             <h2>Acuerdo del alquiler</h2></div>
           <span className={styles.agreementState} aria-label={`Estado del alquiler: ${stateLabel}`}>{stateLabel}</span>
         </header>
         {/* The facts of what was agreed carry the agreement on their own. The state of the
-            rental is the pill above; the next action is the single primary button below. */}
+            rental is the pill above; the next action is the single primary button above. */}
         <dl className={styles.agreementFacts}>
           <div><dt>Cliente</dt><dd>{booking.customer_snapshot.name}</dd></div>
           <div><dt>Vehículo</dt><dd>{car.brand} {car.model} · {car.plate}</dd></div>
-          <div><dt>Estado del vehículo</dt><dd>{car.status}</dd></div>
+          <div><dt>Estado del vehículo</dt><dd>{fleetStatus(car,[])}</dd></div>
           <div><dt>Entrega prevista</dt><dd>{rentalDateTime(booking.starts_at)}</dd></div>
           <div><dt>Devolución prevista</dt><dd>{booking.open_ended?'Sin fecha final definida':rentalDateTime(booking.ends_at)}</dd></div>
           <div><dt>Duración</dt><dd>{duration}</dd></div>
@@ -156,7 +167,7 @@ function RentalContent({id}:{id:string}){
         </dl>
         <div className={styles.agreementFooter}>
           <Disclosure className={styles.optionalBlock} label="Descargar el detalle para el cliente"
-            hint="Opcional · documento informativo antes de que se le entregue el vehículo">
+            hint="Opcional">
             <RentalDocumentExport document={rentalDocument(documentFacts)}/>
           </Disclosure>
           {booking.status!=='Cancelada'&&booking.rental_state==='Preparado'&&can('orders.write')&&
@@ -165,18 +176,19 @@ function RentalContent({id}:{id:string}){
         </div>
         <RentalNotes key={'notes:'+booking.id} reservationId={booking.id}/>
       </section>
-      {(booking.status!=='Confirmada'||booking.rental_state==='Preparado')&&operation}
     </>}
     {shown===1&&<>
       {finishReview&&flow.action==='return'?<RentalFinishReview file={visibleFile}
-        onBack={()=>setFinishReview(false)} onContinue={()=>{setFinishReview(false);setStage(2);}}/>:operation}
+        onBack={()=>setFinishReview(false)} onContinue={()=>{setFinishReview(false);setStartReturn(true);setStage(2);}}/>:operation}
       <section className="mt-5" aria-label="Extensión del alquiler">
         <RentalExtension key={booking.id} booking={booking} onChange={reload} open={openExtension}
           onOpenChange={setOpenExtension} onCharges={()=>setStage(3)}/>
       </section>
     </>}
     {shown===2&&<section className="panel p-5" aria-label="Devolución del vehículo">
-      <RentalInspectionReview booking={booking} onChange={reload} vehicle={car}
+      {financialAccess&&accounts&&accounts.pending>0&&<p className="inline-note mb-4">El cliente debe <strong>{money(accounts.pending)}</strong> de este alquiler.{' '}
+        <button type="button" className="text-link" onClick={()=>pickStage(3)}>Cobrar ahora →</button></p>}
+      <RentalInspectionReview booking={booking} onChange={reload} vehicle={car} autoStart={startReturn}
         onExtend={()=>{setStage(1);setOpenExtension(true);}}/>
       {['Devuelto','Cerrado'].includes(booking.rental_state)&&
         <div className="mt-5"><VehicleReleaseReview file={visibleFile} booking={booking} onChange={reload}/></div>}
@@ -193,20 +205,20 @@ function RentalContent({id}:{id:string}){
             <VehicleReleaseReview file={visibleFile} booking={booking} onChange={reload}/>
           </div>}
           <dl className={styles.agreementFacts}>
-            <div><dt>Folio</dt><dd>{folio('ALQ',booking.folio_number)}</dd></div>
+            <div><dt>Alquiler</dt><dd>{folio('ALQ',booking.folio_number)}</dd></div>
             <div><dt>Cliente</dt><dd>{booking.customer_snapshot.name?.trim()&&booking.customer_snapshot.name.trim()!=='-'?booking.customer_snapshot.name:'Sin registro'}</dd></div>
             <div><dt>Vehículo</dt><dd>{[car.brand,car.model,car.plate].filter(value=>value?.trim()&&value.trim()!=='-').join(' · ')||'Sin registro'}</dd></div>
             <div><dt>Entrega</dt><dd>{booking.actual_departure_at?rentalDateTime(booking.actual_departure_at):'Sin registro'}</dd></div>
             <div><dt>Devolución</dt><dd>{booking.actual_return_at?rentalDateTime(booking.actual_return_at):'Sin registro'}</dd></div>
             <div><dt>Total acordado</dt><dd>{booking.open_ended?'Por definir':booking.total==null?'Sin registro':money(booking.total)}</dd></div>
-            <div><dt>Estado del vehículo</dt><dd>{car.status?.trim()&&car.status.trim()!=='-'?car.status:'Sin registro'}</dd></div>
+            <div><dt>Estado del vehículo</dt><dd>{car.status?.trim()&&car.status.trim()!=='-'?fleetStatus(car,[]):'Sin registro'}</dd></div>
             <div><dt>Pendiente por cobrar</dt><dd>{accounts?(accountsDecision.mode==='undefined-amount'?'Por definir':money(accounts.pending)):'Requiere acceso a los importes'}</dd></div>
           </dl>
         </div>
       </section>
       {financialAccess&&<Disclosure className={styles.optionalBlock} label="Gastos de este alquiler"
         hint="Registre lo que pagó por este alquiler para consultar sus gastos.">
-        {(file.expenses??[]).map(e=><p className="inline-note mt-4" key={e.id}>{e.date} · {e.id} · {e.concept} · {money(e.scope_amount??e.amount)}</p>)}
+        {(file.expenses??[]).map(e=><p className="inline-note mt-4" key={e.id}>{shortDay(e.date)} · {e.id} · {e.concept} · {money(e.scope_amount??e.amount)}</p>)}
         {!file.expenses?.length&&<p className="mt-4">Aún no hay gastos registrados. Agregue un gasto para llevar cuenta de lo pagado por este alquiler.</p>}
         {can('expenses.write')&&<Button className="mt-4" variant="outline" onClick={()=>open('gasto',`reservation:${id}`)}>Registrar gasto en este alquiler</Button>}
       </Disclosure>}
@@ -225,7 +237,6 @@ function RentalContent({id}:{id:string}){
 function RentalFinishReview({file,onContinue,onBack}:{file:CaseFile;onContinue:()=>void;onBack:()=>void}){
   const {can}=useBusiness();const booking=file.reservations[0];const elapsed=rentalElapsed(booking,Date.now());
   return <section className="panel p-5" aria-label="Revisión para terminar alquiler">
-    <span className="section-kicker">REVISIÓN · NO MODIFICA EL FOLIO</span>
     <h2 className="font-semibold">Terminar alquiler</h2>
     <RentalDates booking={booking}/>
     <dl className="detail-list mt-4">
@@ -281,14 +292,14 @@ function RentalExtension({booking,onChange,onCharges,open=false,onOpenChange}:{
           El servidor verifica nuevamente disponibilidad, versión y tarifa al confirmar.</p>
         <p className="inline-note">Este cambio NO emite un importe a cobrar ni registra un cobro. El importe previsto no es un saldo pendiente.
           Después revise y confirme el importe a cobrar del período aquí mismo, junto con la extensión y separado del recibo.</p>
-        {booking.version!==preview.payload.expectedVersion&&<p role="status" className="inline-note">El folio cambió. Esta confirmación conserva su versión original; vuelva a revisar antes de guardar.</p>}
+        {booking.version!==preview.payload.expectedVersion&&<p role="status" className="inline-note">El alquiler cambió. Esta confirmación conserva su versión original; vuelva a revisar antes de guardar.</p>}
         <div className={styles.actions}><Button type="button" onClick={()=>{void execute('reservation.'+preview.command,preview.payload,
           key=>reservationCommand(preview.command,preview.payload,key)).then(ok=>{if(ok){setPreview(null);setEndsAt('');setReason('');setSaved(true);}});}}>
           Confirmar solo cambio de fecha</Button>
           <Button type="button" variant="outline" onClick={()=>setPreview(null)}>Volver a revisar fechas</Button></div>
       </section>}
       {saved&&<div className="inline-note" role="status">Fechas guardadas. No se creó ningún importe a cobrar ni cobro.
-        {can('expenses.read')&&<button type="button" className="text-link" onClick={onCharges}>Revisar el detalle de facturación del folio →</button>}</div>}
+        {can('expenses.read')&&<button type="button" className="text-link" onClick={onCharges}>Revisar el detalle de facturación del alquiler →</button>}</div>}
       {(validation||error)&&<p className="form-error" role="alert">{validation||error}</p>}
     </fieldset></form>
     {allowed&&<section className={styles.extensionPeriods} aria-label="Documentar el período del alquiler">
@@ -312,7 +323,7 @@ function RentalNotes({reservationId}:{reservationId:string}){
     return()=>{active=false;};},[reservationId]);
   if(loadError)return <p className="field-hint" role="status">No se pudieron cargar las observaciones registradas: {loadError}</p>;
   if(!notes.length)return null;
-  return <Disclosure className={styles.optionalBlock} label={`Observaciones registradas (${notes.length})`} hint="Solo lectura · historial del folio">
+  return <Disclosure className={styles.optionalBlock} label={`Observaciones registradas (${notes.length})`} hint="Solo lectura · historial del alquiler">
     <ul className={styles.notes}>{notes.map(note=><li key={note.id}><p>{note.body}</p><small>{rentalDateTime(note.created_at)}</small></li>)}</ul>
   </Disclosure>;
 }

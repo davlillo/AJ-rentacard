@@ -51,7 +51,7 @@ export function CaseQuotes({file,job,onChange}:{file:CaseFile;job:CaseOrder;onCh
    // The pending decision is the gate of this stage: it leads the section, above the versions.
    const deciding=can('expenses.write')&&!!latest&&latest.status==='Borrador'&&job.status!=='Entregado';
    return <section className="workshop-quotes" aria-label={`Presupuestos de ${folio('OT',job.id)}`}>
-    {deciding&&<QuoteDecision estimateId={latest.id} busy={busy} error={error}
+    {deciding&&<QuoteDecision internal={job.internal_job} estimateId={latest.id} busy={busy} error={error}
       versionLabel={`${folio('PRE',latest.folio_number)} · Versión ${latest.revision}`}
       amountLabel={job.internal_job?(latest.snapshot.costComplete===false?clarityLabels.missingCost:money(latest.snapshot.cost)):money(latest.snapshot.total)}
       onDecide={(command,payload)=>execute(command,{...payload},key=>estimateCommand(command,{...payload},key))}/>}
@@ -61,10 +61,9 @@ export function CaseQuotes({file,job,onChange}:{file:CaseFile;job:CaseOrder;onCh
     {quotes.map(quote=>{const added=addedIndexes(quote);const totals=totalsFor(quote);return <Disclosure key={quote.id} className={styles.version} defaultOpen={quote.id===latest?.id}
       label={<><span className="folio-link">{folio('PRE',quote.folio_number)}</span> · Versión {quote.revision} · {job.internal_job?(quote.snapshot.costComplete===false?clarityLabels.missingCost:money(quote.snapshot.cost)):money(quote.snapshot.total)}</>}
       hint={<Badge tone={quote.status==='Aprobado'?'green':quote.status==='Rechazado'?'red':quote.id===latest?.id?'amber':'gray'}>{quote.status!=='Borrador'?quote.status:quote.id===latest?.id?'Pendiente de decisión':'Reemplazada sin decidir'}</Badge>}>
-      <div className="table-scroll mt-4"><AdaptiveTable><thead><tr><th>Partida</th><th>Cantidad</th><th>{job.internal_job?'Costo interno':'Precio'}</th><th>{clarityLabels.internalCost} (interno)</th><th>Costo real asignado (interno)</th></tr></thead>
+      <div className="table-scroll mt-4"><AdaptiveTable><thead><tr><th>Partida</th><th>Cantidad</th>{!job.internal_job&&<th>Precio</th>}<th>{clarityLabels.internalCost}</th></tr></thead>
         <tbody>{quote.snapshot.lines.map((line,index)=><tr key={index}><td>{line.description}{added.has(index)&&<> <Badge tone="amber">Adicional</Badge></>}</td><td>{line.quantity}</td>
-          <td>{job.internal_job?(line.cost===null?clarityLabels.missingCost:money(line.cost)):money(line.price)}</td><td>{line.cost===null?clarityLabels.missingCost:money(line.cost)}</td>
-          <td>{money((file.allocations??[]).filter(a=>a.estimate_id===quote.id&&a.line_index===index).reduce((sum,a)=>sum+Number(a.amount),0))}</td></tr>)}</tbody></AdaptiveTable></div>
+          {!job.internal_job&&<td>{money(line.price)}</td>}<td>{line.cost===null?clarityLabels.missingCost:money(line.cost)}</td></tr>)}</tbody></AdaptiveTable></div>
        <div className="budget-tally">{!job.internal_job&&<><div><span>Subtotal</span><strong>{money(quote.snapshot.subtotal)}</strong></div>
          {kindRows(totals.priceByKind).map(row=><div key={row.label} className={styles.kindRow}><span>{row.label}</span><strong>{money(row.amount)}</strong></div>)}
          <div><span>Descuento</span><strong>{money(quote.snapshot.discount)}</strong></div></>}

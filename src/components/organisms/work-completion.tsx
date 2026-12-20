@@ -17,7 +17,7 @@ export function WorkCompletion({job,onChange}:{job:CaseOrder;onChange:()=>Promis
   if(finished)return <section className={`${styles.card} ${styles.done}`} aria-label="Trabajo terminado">
     <CheckCircle2 size={20} aria-hidden="true"/>
     <div><h3 className={styles.title}>Trabajo terminado</h3>
-      <p className={styles.text}>{job.status==='Entregado'?'El vehículo ya fue entregado.':'Listo para cobros y entrega.'}</p></div>
+      <p className={styles.text}>{job.status==='Entregado'?'El vehículo ya fue entregado.':job.internal_job?'Listo para entregar.':'Listo para cobrar y entregar.'}</p></div>
   </section>;
   const allowed=can('expenses.write')&&job.version!==undefined;
   return <section className={styles.card} aria-label="Terminar el trabajo">

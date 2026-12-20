@@ -1,7 +1,9 @@
 'use client';
+import {jobState,type JobStateSource} from '@/controladores/job-state';
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
 import {exportCobros} from '@/lib/exports/cobros';
+import {applicationLabel,documentConcept,shortDay} from '@/controladores/document-concept';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {ArrowUpRight,RefreshCw,Search,Wallet,FileText,Receipt,Plus} from 'lucide-react';
 import {useBusiness} from '@/hooks/use-business';
@@ -22,10 +24,14 @@ import {rentalAccounts,rentalMoneyEvidence,rentalReconciliationAlarm,reconciliat
 import {rentalWorkflow} from '@/controladores/rental-workflow';
 import {collectionActivity,compareCollectionActivity} from '@/controladores/collection-order';
 import {loadBilling,localToday,type Receivable} from '@/lib/supabase/billing';
+import {loadBudgetExecutions} from '@/lib/supabase/budget-execution';
+import {loadUnissuedRentals} from '@/lib/supabase/open-accounts';
+import {owingOperations,unissuedTotal} from '@/controladores/open-accounts';
 import {loadCalendar} from '@/lib/supabase/reservations';
 import {loadCollectionCaseFiles,orderHref,rentalHref,caseCommand,type CaseFile} from '@/lib/supabase/cases';
 import {CobrosScreen} from './cobros-screen';
 import {ReceiptDialog} from '@/components/organisms/linked-receipt';
+import {ReceivedByMethod} from '@/components/organisms/received-by-method';
 import {diaryHref} from '@/controladores/linked-money';
 
 interface Operation {id:string;kind:'Taller'|'Alquiler';vehicleId:string;customer:string;customerId?:string;title:string;internal?:boolean;active:boolean;createdAt?:string|null;issuedOn?:string|null;}
@@ -36,14 +42,16 @@ function BillingWorkspace(){
   const [query,setQuery]=useState('');const [area,setArea]=useState('Todas');const [loading,setLoading]=useState(true);
   const [refreshing,setRefreshing]=useState(false);
   const [error,setError]=useState('');const [revision,setRevision]=useState(0);const [advanced,setAdvanced]=useState(false);
-  const [operationFilter,setOperationFilter]=useState('');
+  const [operationFilter,setOperationFilter]=useState('');const [unbilled,setUnbilled]=useState<number|null>(null);
+  const [owing,setOwing]=useState<Set<string>>(new Set());const [view,setView]=useState<'owing'|'all'>('owing');
   const readRevision=useRef(0);const loadedOnce=useRef(false);
   useEffect(()=>{setOperationFilter(new URLSearchParams(window.location.search).get('operacion')??'');},[]);
   const reload=useCallback(async(manual=false)=>{
     const request=++readRevision.current;
     if(manual)setRefreshing(true);else if(!loadedOnce.current)setLoading(true);
-    try{const [billing,calendar]=await Promise.all([loadBilling(localToday()),loadCalendar()]);
+    try{const [billing,calendar,executions,unissued]=await Promise.all([loadBilling(localToday()),loadCalendar(),loadBudgetExecutions(),loadUnissuedRentals()]);
       if(request!==readRevision.current)return;
+      setUnbilled(unissuedTotal(executions,unissued));setOwing(owingOperations(billing.documents,executions,unissued));
       setDocuments(billing.documents);setBillingData(billing);setRentals(calendar.reservations.filter(r=>r.status!=='Cancelada'||billing.documents.some(d=>d.reservation_id===r.id))
         .map(r=>({id:r.id,kind:'Alquiler',vehicleId:r.vehicle_id,customer:r.customer_snapshot.name,customerId:r.customer_id,
           active:r.status!=='Cancelada'&&['Preparado','Entregado'].includes(r.rental_state),title:`Alquiler · ${folio('ALQ',r.folio_number)}`,
@@ -76,9 +84,11 @@ function BillingWorkspace(){
     // Newest issued or created first, before the filters and the pagination, with the identifier
     // as a stable tie breaker so page 1 does not jump between reloads.
     .sort(compareCollectionActivity);
-  const filtered=operations.filter(o=>{const car=data.vehicles.find(v=>v.id===o.vehicleId);return(!operationFilter||o.id===operationFilter)&&(area==='Todas'||o.kind===area)&&
+  // A link to one operation always shows it, whatever it owes.
+  const onlyOwing=view==='owing'&&!operationFilter&&!query;
+  const filtered=operations.filter(o=>{const car=data.vehicles.find(v=>v.id===o.vehicleId);return(!operationFilter||o.id===operationFilter)&&(!onlyOwing||owing.has(o.id))&&(area==='Todas'||o.kind===area)&&
     `${o.title} ${o.customer} ${car?.plate} ${car?.brand} ${car?.model}`.toLowerCase().includes(query.toLowerCase());});
-  const page=usePagination(filtered,query+area+operationFilter);const pageKey=page.items.map(o=>o.id).join('|');
+  const page=usePagination(filtered,query+area+operationFilter+view);const pageKey=page.items.map(o=>o.id).join('|');
   useEffect(()=>{let active=true;
     // One authorized batch for the visible page: no per-card case RPC and no N+1 request. The
     // browser asks only for the cards it is showing; the server still applies every case guard.
@@ -91,20 +101,23 @@ function BillingWorkspace(){
   },[pageKey,revision]);
   const pending=documents.reduce((sum,d)=>sum+Number(d.balance),0);
   const overdue=documents.filter(d=>d.days_overdue>0).reduce((sum,d)=>sum+Number(d.balance),0);
-  return <><PageHeading title="Cobros" description="Cada trabajo y alquiler: lo que se emitió, lo que se cobró y lo que falta por cobrar."/>
+  return <><PageHeading title="Cobros" description="Cuánto ha entrado, por qué medio y quién debe todavía."/>
     <WorkbookWorkspace format="receivables"
     actions={<><Button variant="outline" disabled={!can('expenses.read')||loading||refreshing||!!error||!billingData} onClick={()=>{if(billingData){const result=exportCobros(billingData,localToday());XLSX.writeFile(result.workbook,result.filename);}}}>Exportar Excel</Button><Button variant="outline" disabled={loading||refreshing} onClick={()=>{void reload(true).then(()=>toast('Cobros actualizados.')).catch(error=>setError(error.message));}}>
       <RefreshCw size={15} className={loading||refreshing?'animate-spin':''}/>Actualizar</Button></>}>
-      <div className="collection-metrics"><article><span><Wallet size={17}/>Pendiente de cobro</span><strong>{loading?'—':money(pending)}</strong><small>Documentos emitidos con saldo</small></article>
-        <article><span><Receipt size={17}/>Saldo vencido</span><strong>{loading?'—':money(overdue)}</strong><small>Al {new Date(localToday()+'T12:00:00').toLocaleDateString('es-SV')}</small></article>
-        <article><span><FileText size={17}/>Trabajos y alquileres</span><strong>{operations.length}</strong><small>Incluye presupuestos aún sin emitir</small></article></div>
-      <div className="collection-toolbar"><div className="search-field"><Search size={16}/><input aria-label="Buscar operación de cobro" placeholder="Cliente, placa o trabajo" value={query} onChange={e=>setQuery(e.target.value)}/></div>
-        <select aria-label="Tipo de operación" value={area} onChange={e=>setArea(e.target.value)}><option>Todas</option><option>Taller</option><option>Alquiler</option></select></div>
+      <div className="collection-metrics"><article><span><Wallet size={17}/>Por cobrar, ya emitido</span><strong>{loading?'—':money(pending)}</strong></article>
+        <article><span><Receipt size={17}/>Vencido</span><strong>{loading?'—':money(overdue)}</strong></article>
+        <article><span><FileText size={17}/>Acordado, falta emitir</span><strong>{loading||unbilled===null?'—':money(unbilled)}</strong></article></div>
+      {billingData&&<ReceivedByMethod payments={billingData.payments} applications={billingData.applications} refunds={billingData.refunds}/>}
+      <div className="collection-toolbar"><div className="segmented" role="group" aria-label="Operaciones que se muestran">
+        {([['owing','Deben',owing.size],['all','Todas',operations.length]] as const).map(([key,label,count])=><button key={key} type="button" aria-pressed={view===key} onClick={()=>setView(key)}>{label}<span>{count}</span></button>)}</div>
+        <div className="search-field"><Search size={16}/><input aria-label="Buscar operación de cobro" placeholder="Cliente, placa o trabajo" value={query} onChange={e=>setQuery(e.target.value)}/></div>
+        <select aria-label="Tipo de operación" value={area} onChange={e=>setArea(e.target.value)}><option value="Todas">Taller y alquiler</option><option>Taller</option><option>Alquiler</option></select></div>
       {operationFilter&&<button className="text-link mb-4" onClick={()=>setOperationFilter('')}>← Mostrar todas las operaciones</button>}
       <div className="collection-list">{page.items.map(operation=><OperationCollection key={operation.id} operation={operation} file={files[operation.id]} onChange={reloadAfterChange}/>)}</div>
-      {!filtered.length&&<section className="panel collection-empty"><Wallet size={30}/><h2>{loading?'Cargando operaciones…':'No hay operaciones en esta vista'}</h2><p>Los trabajos de taller aparecen aquí con su presupuesto. Un presupuesto por sí solo no es un cobro.</p></section>}
+      {!filtered.length&&<section className="panel collection-empty"><Wallet size={30}/><h2>{loading?'Cargando operaciones…':onlyOwing?'Nadie le debe en este momento':'No hay operaciones en esta vista'}</h2><p>Los trabajos de taller aparecen aquí con su presupuesto. Un presupuesto por sí solo no es un cobro.</p></section>}
       <Pagination {...page}/>
-      <details className="collection-advanced" onToggle={event=>setAdvanced(event.currentTarget.open)}><summary>Importaciones, documentos agrupados y otros ajustes</summary>
+      <details className="collection-advanced" onToggle={event=>setAdvanced(event.currentTarget.open)}><summary>Más opciones: devoluciones, importar de Excel y facturas de varias líneas</summary>
         {advanced&&<div className="mt-5"><AdvancedBilling onChange={reloadAfterChange}/></div>}</details>
     </WorkbookWorkspace>{error&&<p role="alert" className="form-error mt-4">{error}</p>}
   </>;
@@ -122,7 +135,7 @@ export function rentalOperationLabel(booking:{status:string;rental_state:string}
   return finalized?'Finalizado':'Devuelto';
 }
 // The workshop order status is the canonical state of the work itself.
-export function workshopOperationLabel(status:string|null):string{return status??'Cargando…';}
+export function workshopOperationLabel(order:JobStateSource|null|undefined):string{return order?jobState(order):'Cargando…';}
 // The money state keeps the badge tone semantics and says the same fact in plain words.
 export function collectionMoneyState(state:string|null):string{
   if(!state)return 'Cargando…';
@@ -154,7 +167,7 @@ function OperationCollection({operation,file,onChange}:{operation:Operation;file
   // The canonical rental workflow knows whether the operation is closed; the money state is a fact of its own.
   const workflow=rental&&file?rentalWorkflow(rental,file.commitments??[]):null;
   const order=file?.orders.find(o=>o.id===operation.id)??file?.orders?.[0];
-  const operationLabel=isRental?rentalOperationLabel(rental,workflow?.step===3):workshopOperationLabel(order?.status??null);
+  const operationLabel=isRental?rentalOperationLabel(rental,workflow?.step===3):workshopOperationLabel(order);
   const operationTone=isRental?(workflow?.tone??'gray'):statusTone(order?.status??'');
   const moneyState=isRental?(rentalState??'Cargando…'):collectionMoneyState(amount?.collectionState??null);
   const badgeTone=isRental?(rentalState&&rentalState!=='Cobrado'&&rentalState!=='Sin importes emitidos'?'amber':
@@ -171,29 +184,28 @@ function OperationCollection({operation,file,onChange}:{operation:Operation;file
   const agreedValue=isRental?(accounts?accounts.agreed==null?'Sin total acordado':money(accounts.agreed):'—'):
     !amount?'—':operation.internal?(amount.quote?.snapshot.costComplete===false?'Sin costo aún':money(amount.quote?.snapshot.cost??0)):
       agreedScope!==null?money(agreedScope):amount.quoted===null?'Sin presupuesto':money(amount.quoted);
-  const agreedNote=operation.internal&&!isRental?'Mantenimiento interno, no es una venta':
-    isRental?'Lo pactado con el cliente en este alquiler.':'Importe del presupuesto vigente con el cliente.';
+  const agreedNote=operation.internal&&!isRental?'Mantenimiento interno, no es una venta':'';
   // The reconciliation alarm: what was agreed against what was already issued. It only informs
   // the operator: no button, no command and no permission changes because of it. Without the
   // financial access there is no money to compare and therefore no alarm.
   const alarm=!file?.financialAccess?null:isRental?rentalReconciliationAlarm(accounts):
     (operation.internal?null:reconciliationAlarm(agreedScope,amount?amount.charged:null));
   const collectedValue=isRental?(accounts?money(accounts.paid):'—'):amount?money(amount.paid):'—';
-  const collectedNote=isRental?'Pagos reales vinculados.':'Cobros aplicados a este trabajo.';
+  // An advance is already in the business: it must be visible beside what was applied.
+  const collectedNote=amount?.advances?`Más ${money(amount.advances)} de anticipo sin aplicar`:'';
+  // Approved work not issued yet is money the customer owes too: it always counts as pending.
   const pendingValue=isRental?(accounts?money(accounts.pending):'—'):
-    !amount?'—':amount.charged?money(amount.balance):'Sin importes emitidos';
-  const pendingNote=alarm
-    ?(isRental?'Saldo emitido e importe acordado que falta emitir.':'Saldo de los importes emitidos al cliente.')
-    :isRental?(accounts&&accounts.pendingToEmit>0?'Falta emitir el documento de cobro.':'Saldo pendiente.'):
-      amount?.unbilled?'Hay presupuesto aprobado por emitir.':amount?.quote?.status==='Borrador'?'Presupuesto pendiente de aprobar.':'Saldo pendiente.';
+    !amount?'—':operation.internal?'No aplica':money(Math.round((amount.balance+amount.unbilled)*100)/100);
+  const advance=amount?.advances??0;const owed=isRental?accounts?.pending??0:(amount?amount.balance+amount.unbilled:0);
+  const pendingNote=advance>0&&owed>0?`Con el anticipo quedarían ${money(Math.max(0,Math.round((owed-advance)*100)/100))}`:!isRental&&!operation.internal&&amount?.quote?.status==='Borrador'&&!amount.charged&&!amount.unbilled?'El presupuesto todavía no está aprobado.':'';
   const overdue=!!file?.documents?.some(d=>d.scope_balance>0&&d.due_on<localToday());
   const activity=collectionActivity(operation);
-  const activityLabel=activity.date?`${activity.kind==='issued'?'Emitido':'Creado'} ${activity.date}`:null;
+  const activityLabel=activity.date?`${activity.kind==='issued'?'Emitido':'Creado'} el ${new Date(activity.date+'T12:00:00Z').toLocaleDateString('es-SV',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}`:null;
   return <article className="collection-card" aria-label={`${operation.customer} · ${car?.plate||car?.model||operation.kind}`}>
     <header><VehicleImage vehicleId={operation.vehicleId} plate={car?.plate??''} fileId={car?.primaryPhotoId} size="thumbnail"/>
-      <div className="collection-identity"><span className="collection-kind">{operation.kind}{operation.kind==='Taller'?` · ${folio('OT',operation.id)}`:''}</span>
+      <div className="collection-identity"><span className="collection-kind">{operation.kind==='Taller'?folio('OT',operation.id):detailLabel}</span>
         <h2>{operation.customer} · {car?.brand} {car?.model}{car?.plate?` · ${car.plate}`:''}</h2>
-        <small>{detailLabel}{activityLabel?` · ${activityLabel}`:''}</small></div>
+        <small>{[isRental?'Alquiler':detailLabel,activityLabel].filter(Boolean).join(' · ')}</small></div>
       <div className="collection-statuses" role="group" aria-label={collectionStatusReading(operationLabel,moneyState)}
         title={isRental?workflow?.description:undefined}>
         <Badge tone={operationTone}>{operationLabel}</Badge>
@@ -201,13 +213,12 @@ function OperationCollection({operation,file,onChange}:{operation:Operation;file
         <Badge tone={badgeTone}>{moneyState}</Badge></div>
     </header>
     <dl className="collection-money" aria-label="Resumen de cobros de la operación">
-      <div><dt>{agreedLabel}</dt><dd>{agreedValue}</dd><small>{agreedNote}</small></div>
-      <div><dt>Cobrado</dt><dd className="collection-money-paid">{collectedValue}</dd><small>{collectedNote}</small></div>
-      <div className="collection-money-pending"><dt>Por cobrar</dt><dd>{pendingValue}</dd><small>{pendingNote}</small></div>
+      <div><dt>{agreedLabel}</dt><dd>{agreedValue}</dd>{agreedNote&&<small>{agreedNote}</small>}</div>
+      <div><dt>Cobrado</dt><dd className="collection-money-paid">{collectedValue}</dd>{collectedNote&&<small className="collection-advance">{collectedNote}</small>}</div>
+      <div className="collection-money-pending" data-owed={owed>0&&!operation.internal}><dt>Por cobrar</dt><dd>{pendingValue}</dd>{pendingNote&&<small>{pendingNote}</small>}</div>
     </dl>
     {alarm&&<p className="collection-alarm" data-testid="reconciliation-alarm"
-      style={{margin:0,padding:'8px 24px',borderInlineStart:'3px solid #c99a2e',background:'#fdf7e8',color:'#6f5518',fontSize:'11.5px',lineHeight:1.5}}>
-      {alarm.text}</p>}
+      >      {alarm.text}</p>}
     <div className="collection-actions">
       {(!isRental||amount?.quote)&&<Button variant="outline" size="sm" asChild><Link href={quoteHref}>{amount?.quote?'Ver presupuesto':'Ver presupuesto del trabajo'}</Link></Button>}
       {can('expenses.write')&&operation.kind==='Taller'&&<Button variant="ghost" size="sm" onClick={()=>open('gasto',operation.id)}><Plus size={14}/>Registrar gasto</Button>}
@@ -227,7 +238,7 @@ function OperationCollection({operation,file,onChange}:{operation:Operation;file
         <label className="form-field"><span>Fecha de vencimiento</span><input name="dueOn" type="date" defaultValue={localToday()} required/></label></div>
       <div className="flex flex-wrap gap-3"><Button type="submit" disabled={busy}>{busy?'Guardando…':'Confirmar emisión'}</Button><Button type="button" variant="outline" disabled={busy} onClick={()=>setForm(null)}>Cancelar</Button></div>
     </form>}
-    <details className="collection-detail"><summary>Detalle</summary>
+    <details className="collection-detail"><summary>Ver documentos, pagos y anticipos</summary>
       <dl className="operation-amounts">{isRental?<>
         <div><dt>Importe acordado</dt><dd>{!accounts?'—':accounts.agreed==null?'Sin total acordado':money(accounts.agreed)}</dd>
           <small>Lo pactado con el cliente en este alquiler.</small></div>
@@ -244,19 +255,19 @@ function OperationCollection({operation,file,onChange}:{operation:Operation;file
         <div className="amount-outstanding"><dt>Por cobrar</dt><dd>{!amount?'—':amount.charged?money(amount.balance):'Sin importes emitidos'}</dd><small>{amount?.unbilled?'Hay presupuesto aprobado por emitir':amount?.quote?.status==='Borrador'?'Presupuesto pendiente de aprobar':'Saldo pendiente'}</small></div>
       </>}</dl>
       {!!amount?.pendingCosts&&<p className="inline-note">{amount.pendingCosts} costos por revisar: confirme si ya están incluidos, son adicionales o los asume el negocio.
-        <Link className="text-link ml-2" href={href+'&seccion=Costos'}>Revisar en el folio →</Link></p>}
+        <Link className="text-link ml-2" href={href+'&seccion=Costos'}>Revisar en el trabajo →</Link></p>}
       {!!amount?.advances&&<p className="inline-note">Anticipos vinculados sin aplicar: <strong>{money(amount.advances)}</strong>. Ya están recibidos; no los registre otra vez.</p>}
       {overdue&&<p className="inline-note">Este trabajo tiene saldo vencido. La entrega no cierra su cuenta por cobrar.</p>}
       {inconsistentWorkshop&&<p className="inline-note">Este expediente tiene cliente, pero el vehículo está registrado como propio de AJ. Revise el tipo de ingreso antes de cobrar; no se cambió su historial.</p>}
       {file&&<div className="collection-breakdown"><h3>Importes emitidos, pagos y gastos</h3>
-        {!!file.documents?.length&&<AdaptiveTable><thead><tr><th>Importe emitido</th><th>Importe</th><th>Saldo</th></tr></thead><tbody>{file.documents.map(d=><tr key={d.id}><td>{d.description}<small>{folio('CAR',d.folio_number)}</small></td><td>{money(d.scope_amount)}</td><td>{money(d.scope_balance)}</td></tr>)}</tbody></AdaptiveTable>}
+        {!!file.documents?.length&&<AdaptiveTable><thead><tr><th>Importe emitido</th><th>Importe</th><th>Saldo</th></tr></thead><tbody>{file.documents.map(d=><tr key={d.id}><td>{documentConcept(d.description)}<small>{folio('CAR',d.folio_number)}</small></td><td>{money(d.scope_amount)}</td><td>{money(d.scope_balance)}</td></tr>)}</tbody></AdaptiveTable>}
         {!file.documents?.length&&<p>Todavía no hay importes emitidos para esta operación.</p>}
         <h3 className="font-semibold mt-4">Pagos aplicados</h3>
-        {(file.applications??[]).map(a=><p key={a.id}>{a.effective_on} · {a.kind==='Aplicacion'?'Pago aplicado':'Reversión de pago'} · <strong>{money(a.scope_amount)}</strong>
+        {(file.applications??[]).map(a=><p key={a.id}>{shortDay(a.effective_on)} · {applicationLabel(a.kind)} · <strong>{money(a.scope_amount)}</strong>
           <br/><Link className="text-link" href={diaryHref(operation.id,'receipt:'+a.payment_id,file.payments?.find(p=>p.id===a.payment_id)?.paid_on)}>Ver recibo original →</Link></p>)}
         {!file.applications?.length&&<p>No hay pagos aplicados a esta operación.</p>}
-        {operation.kind==='Taller'&&<p className="mt-4">Los costos del trabajo y los gastos de caja se administran en el folio, no en esta tarjeta.
-          <Link className="text-link" href={href+'&seccion='+encodeURIComponent('Trabajo y costos reales')}>Ver costos en el folio →</Link></p>}
+        {operation.kind==='Taller'&&<p className="mt-4">Los costos del trabajo y los gastos de caja se administran en el trabajo, no en esta tarjeta.
+          <Link className="text-link" href={href+'&seccion='+encodeURIComponent('Trabajo y costos reales')}>Ver costos en el trabajo →</Link></p>}
         <Link className="text-link" href={`/libro-diario/?operacion=${encodeURIComponent(operation.id)}`}>Ver movimientos en Libro diario →</Link></div>}
     </details>{receiptOpen&&<ReceiptDialog customerId={operation.customerId} orderId={operation.kind==='Taller'?operation.id:undefined}
       reservationId={operation.kind==='Alquiler'?operation.id:undefined} onChange={onChange} onClose={()=>setReceiptOpen(false)}/>}{error&&<p role="alert" className="form-error mt-4">{error}</p>}

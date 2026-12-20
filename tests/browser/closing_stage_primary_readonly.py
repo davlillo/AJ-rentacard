@@ -80,7 +80,7 @@ def main():
         try:
             page.goto(APP + '/alquileres/folio/?id=' + fixture.FIXTURE_ID, wait_until='networkidle')
             expect(page.get_by_role('heading', level=1, name=re.compile('ALQ-99001'))).to_be_visible()
-            page.get_by_role('region', name='Fases del folio').get_by_role(
+            page.get_by_role('region', name='Fases del alquiler').get_by_role(
                 'button', name=re.compile('^Finalizado:')).click()
             expect(page.get_by_role('region', name='Cierre del alquiler')).to_be_visible()
             # The upload is still there and still reachable: the demotion is visual only.

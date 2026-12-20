@@ -43,7 +43,7 @@ def main() -> None:
             page.get_by_label("Año").fill("2023")
             page.get_by_role("button", name="Continuar").click()
             page.wait_for_timeout(800)
-            page.get_by_label("Motivo del ingreso").fill("PRUEBA UI taller - lecturas de recepcion")
+            page.get_by_label("Trabajo solicitado").fill("PRUEBA UI taller - lecturas de recepcion")
             page.get_by_role("button", name="Crear folio OT").click()
             page.wait_for_timeout(3000)
             hrefs = page.evaluate(

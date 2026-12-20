@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {useBusiness} from '@/hooks/use-business';
+import {documentConcept,shortDay} from '@/controladores/document-concept';
 import {useCaseAction} from '@/hooks/use-case-action';
 import {Button} from '@/components/ui/button';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
@@ -9,6 +10,8 @@ import {paymentAvailable,rentalLabel,workLabel} from '@/controladores/linked-mon
 import {loadBilling,localToday,type Receivable,type CustomerPayment,type PaymentApplication,type PaymentRefund} from '@/lib/supabase/billing';
 import {recordLinkedReceipt} from '@/lib/supabase/connected-money';
 import {folio} from '@/controladores/folios';
+import {usePayment} from '@/hooks/use-payment';
+import {PaymentFields} from '@/components/molecules/payment-fields';
 import {MoneyOperationSelect} from './money-operation-select';
 import styles from './money-workspace.module.css';
 
@@ -35,7 +38,7 @@ export function ReceiptForm(props:ReceiptProps){
   return <ReceiptEditor {...props}/>;
 }
 function ReceiptEditor({customerId:initialCustomer,orderId,reservationId,paymentId:initialPayment,documentId,initialAmount,onChange,onSaved,onBusyChange,revision,presentation='standalone',workshopContext,staleGuard}:ReceiptProps){
-  const {data,refresh}=useBusiness();
+  const {data,refresh}=useBusiness();const payment=usePayment();
   const [customerId,setCustomerId]=useState(initialCustomer??'');
   const [operation,setOperation]=useState(orderId?'order:'+orderId:reservationId?'reservation:'+reservationId:'');
   const [paymentId,setPaymentId]=useState(initialPayment??'');const [target,setTarget]=useState(documentId??(workshopContext?.mode==='new'&&!workshopContext.documents.length?'advance':'choose'));const [amount,setAmount]=useState(initialAmount?.toFixed(2)??'');
@@ -73,12 +76,31 @@ function ReceiptEditor({customerId:initialCustomer,orderId,reservationId,payment
     (!workshopContext||workshopContext.advanceIds.includes(p.id)))??[];
   const document=documents.find(d=>d.id===target);const selectedPayment=availablePayments.find(p=>p.id===paymentId);
   const maximum=Math.min(document?Number(document.balance):Infinity,selectedPayment&&records?paymentAvailable(selectedPayment,records.applications,records.refunds):Infinity);
+  // With a single open document there is nothing to choose, and its balance is the likeliest amount. The
+  // suggestion follows the document until the operator types another amount; nothing is saved by itself.
+  const only=documents.length===1&&(!workshopContext||workshopContext.mode==='new'||!!selectedPayment)?documents[0].id:'';
+  const suggested=useRef(amount);
+  // A scoped form without any open document can only receive an advance.
+  const usingAdvance=workshopContext?.mode==='existing';
+  const onlyAdvance=usingAdvance&&availablePayments.length===1?availablePayments[0].id:'';
+  useEffect(()=>{if(!paymentId&&onlyAdvance)setPaymentId(onlyAdvance);},[onlyAdvance,paymentId]);
+  // Money the customer already left must be seen before asking for more of it.
+  const unusedAdvance=!usingAdvance&&!paymentId&&document?availablePayments.reduce((sum,p)=>sum+paymentAvailable(p,records!.applications,records!.refunds),0):0;
+  const advanceOnly=!!currentRecords&&!documents.length&&!!operation&&!paymentId&&workshopContext?.mode!=='existing';
+  useEffect(()=>{if(target==='choose'&&(only||advanceOnly))setTarget(only||'advance');},[only,advanceOnly,target]);
+  useEffect(()=>{
+    const next=document&&Number.isFinite(maximum)?maximum.toFixed(2):'';
+    // Read the previous suggestion now: the updater runs later, when the ref already holds the new one,
+    // and a $80 advance would keep offering the $120 the document owes.
+    const previous=suggested.current;suggested.current=next;
+    setAmount(current=>current===''||current===previous?next:current);
+  },[document?.id,maximum]);
   return <section className={presentation==='embedded'?styles.receiptEmbedded:styles.receipt} aria-label="Cobro o anticipo vinculado">
     {presentation==='standalone'&&<><h3>{paymentId?'Aplicar dinero ya recibido':'Registrar cobro o anticipo'}</h3>
       <p>Un recibo entra una sola vez en el diario. Aplicar uno existente no registra otro ingreso.</p></>}
     {loading&&<p role="status">Consultando documentos y recibos…</p>}
     {loadError&&<><p role="alert" className="form-error">{loadError}</p><Button variant="outline" onClick={()=>{void reload().catch(e=>setLoadError(e.message));}}>Reintentar consulta</Button></>}
-    {workshopContext&&<p>{workshopContext.mode==='new'?'Registra dinero que ya recibiste del cliente. Indica su fecha, medio y destino.':'Este dinero ya fue recibido. Aplicarlo no registra otro ingreso.'}</p>}
+    {usingAdvance&&presentation==='standalone'&&<p>Este dinero ya fue recibido. Aplicarlo no registra otro ingreso.</p>}
     {stale&&<p role="alert">Los importes o movimientos cambiaron. Se conservaron los campos; revise el saldo y el destino antes de continuar.
       <Button variant="outline" disabled={loading||!!loadError||recordsRevision!==revision} onClick={()=>setIntentRevision(revision)}>Revisé los saldos actualizados</Button></p>}
     <form className="operation-form" onSubmit={event=>{
@@ -88,54 +110,54 @@ function ReceiptEditor({customerId:initialCustomer,orderId,reservationId,payment
       const date=String(f.get('date'));
       const payload={customerId,amount,date,
         ...(scopedOrder?{orderId:scopedOrder}:scopedRental?{reservationId:scopedRental}:{}),
-        ...(target!=='advance'?{documentId:target}:{}),...(paymentId?{paymentId}:{method:String(f.get('method')),account:String(f.get('account')),reference:receiptReference(date)})};
+        ...(target!=='advance'?{documentId:target}:{}),...(paymentId?{paymentId}:{method:payment.method,account:payment.account.trim(),reference:receiptReference(date)})};
       void execute('money.receipt',payload,key=>recordLinkedReceipt(payload,key)).then(async saved=>{
         if(saved&&alive.current){setAmount('');if(onSaved)onSaved();else{setTarget('choose');await reload().catch(e=>setLoadError(e.message));}}
       });
     }}><fieldset disabled={busy||loading||!!loadError} className={styles.fieldset}>
-      {initialCustomer?<div className={styles.context}>
-       {orderId?workLabel(data,orderId):reservationId?rentalLabel(data,reservationId):customer?.name??'Recibos del cliente'}
-       {workshopContext&&<p>Cliente: {customer?.name??initialCustomer}</p>}</div>:
+      {initialCustomer?!workshopContext&&<div className={styles.context}>
+       {orderId?workLabel(data,orderId):reservationId?rentalLabel(data,reservationId):customer?.name??'Recibos del cliente'}</div>:
         <label className="form-field"><span>Cliente del cobro</span><select aria-label="Cliente del cobro" required value={customerId} onChange={event=>{
           setCustomerId(event.target.value);setOperation('');setPaymentId('');setTarget('choose');
         }}><option value="">Seleccionar cliente</option>{data.customers.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
-      {!orderId&&!reservationId&&<MoneyOperationSelect label="Folio de taller o contrato del cobro (opcional)"
-        emptyLabel="Sin folio / contrato" customerId={customerId}
+      {!orderId&&!reservationId&&<MoneyOperationSelect label="Trabajo o alquiler del cobro (opcional)"
+        emptyLabel="Sin trabajo ni alquiler" customerId={customerId}
         value={operation} onChange={value=>{setOperation(value);setTarget('choose');}}/>}
-      <div className={styles.receiptPair}>{(!workshopContext||workshopContext.mode==='existing')&&<label className="form-field"><span>Origen del dinero</span><select aria-label="Origen del dinero" value={paymentId} onChange={event=>{setPaymentId(event.target.value);setTarget('choose');}}>
+      <div className={styles.receiptPair}>{/* Without an unused advance there is only one origin: the money the customer hands over now. */}
+      {(workshopContext?workshopContext.mode==='existing':availablePayments.length>0||!!paymentId)&&<label className="form-field"><span>Origen del dinero</span><select aria-label="Origen del dinero" value={paymentId} onChange={event=>{setPaymentId(event.target.value);setTarget('choose');}}>
         <option value="">{workshopContext?'Seleccionar anticipo disponible':'Recibir un pago nuevo'}</option>{availablePayments.map(p=><option key={p.id} value={p.id}>
-          Usar {folio('REC',p.folio_number)} · {p.reference} · disponible {money(paymentAvailable(p,records!.applications,records!.refunds))}</option>)}</select>
-          {selectedPayment&&<small className="selected-option-description">{folio('REC',selectedPayment.folio_number)} · {selectedPayment.reference} · disponible {money(paymentAvailable(selectedPayment,records!.applications,records!.refunds))}
-            {workshopContext&&<> · Recibido el {selectedPayment.paid_on}</>}</small>}</label>}
-      <label className="form-field"><span>A qué documento se aplica el cobro</span><select aria-label="A qué documento se aplica el cobro" required value={target} onChange={event=>setTarget(event.target.value)}>
+          {folio('REC',p.folio_number)} · recibido el {shortDay(p.paid_on)} · disponible {money(paymentAvailable(p,records!.applications,records!.refunds))}</option>)}</select>
+          {selectedPayment&&!usingAdvance&&<small className="selected-option-description">{folio('REC',selectedPayment.folio_number)} · {selectedPayment.reference} · disponible {money(paymentAvailable(selectedPayment,records!.applications,records!.refunds))}
+          </small>}</label>}
+      <label className="form-field"><span>¿Qué está pagando?</span><select aria-label="¿Qué está pagando?" required value={target} onChange={event=>setTarget(event.target.value)}>
         <option value="choose" disabled>Elija el documento a cobrar</option>
-        {!paymentId&&workshopContext?.mode!=='existing'&&<option value="advance">Anticipo recibido · todavía sin aplicar</option>}
-        {documents.map(d=><option key={d.id} value={d.id}>{folio('CAR',d.folio_number)} · {d.description} · saldo {money(d.balance)}</option>)}</select>
-        {document&&<small className="selected-option-description">{folio('CAR',document.folio_number)} · {document.description} · saldo {money(document.balance)}</small>}</label></div>
-      {!loading&&!loadError&&!documents.length&&customerId&&<p className="inline-note">No hay documentos de cobro con saldo en esta vista. Puede registrar un anticipo sin inventar deuda.
-        Los documentos agrupados se gestionan en Cobros → Importaciones, documentos agrupados y otros ajustes.</p>}
-      {target==='advance'&&<p className={styles.receiptNotice}>El dinero queda recibido y disponible para aplicar después. No se marca el trabajo como pagado ni se crea una deuda.</p>}
-      {!!paymentId&&<p className={styles.receiptNotice}>Este recibo ya está en caja. La aplicación no volverá a sumar dinero al diario.</p>}
-      <div className="form-grid"><label className="form-field"><span>Importe recibido (USD)</span><input required type="number" min="0.01" step="0.01"
+        {!paymentId&&workshopContext?.mode!=='existing'&&<option value="advance">Es un anticipo (se aplica después)</option>}
+        {documents.map(d=><option key={d.id} value={d.id}>{folio('CAR',d.folio_number)} · {documentConcept(d.description)} · saldo {money(d.balance)}</option>)}</select>
+        {document&&!workshopContext&&documents.length>1&&<small className="selected-option-description">{folio('CAR',document.folio_number)} · {documentConcept(document.description)} · saldo {money(document.balance)}</small>}</label></div>
+      {!loading&&!loadError&&!documents.length&&customerId&&target!=='advance'&&<p className="inline-note">Este cliente no tiene saldo emitido por cobrar. Si ya entregó dinero, regístrelo como anticipo.</p>}
+      {target==='advance'&&<p className={styles.receiptNotice}>El dinero entra hoy a la caja y queda a favor del cliente hasta aplicarlo a un cobro.</p>}
+      {!!paymentId&&!usingAdvance&&<p className={styles.receiptNotice}>Este dinero ya está en caja: no se suma otra vez.</p>}
+      {unusedAdvance>0&&<p className={styles.receiptNotice} role="status">Este cliente tiene <strong>{money(unusedAdvance)}</strong> de anticipo sin usar.
+        {!workshopContext&&availablePayments.length===1&&<> <button type="button" className="text-link" onClick={()=>setPaymentId(availablePayments[0].id)}>Usarlo en lugar de cobrar →</button></>}</p>}
+      <div className="form-grid"><label className="form-field"><span>{usingAdvance?'Importe a usar (USD)':'Importe recibido (USD)'}</span><input required type="number" min="0.01" step="0.01"
         max={Number.isFinite(maximum)?maximum:undefined} value={amount} onChange={event=>setAmount(event.target.value)}/></label>
         <label className="form-field"><span>{paymentId||workshopContext?.mode==='existing'?'Fecha de aplicación':'Fecha del cobro'}</span><input name="date" type="date" required max={localToday()} defaultValue={localToday()}/></label></div>
-      {!paymentId&&workshopContext?.mode!=='existing'&&<><div className="form-grid"><label className="form-field"><span>Medio de pago</span><select aria-label="Medio de pago" name="method" required={!!workshopContext}><option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option></select></label>
-        <label className="form-field"><span>Cuenta o caja receptora</span><input name="account" required/></label></div></>}
+      {!paymentId&&workshopContext?.mode!=='existing'&&<><PaymentFields payment={payment} methodLabel="¿Cómo pagó?" accountLabel="¿A dónde entró?"/>
+        <p className="field-hint">¿El cliente paga después? No registre un cobro: el saldo sigue en «Por cobrar» hasta que entre el dinero.</p></>}
       {error&&<p role="alert" className="form-error">{error}</p>}
-      {workshopContext&&document&&<p className={styles.receiptNotice}>Saldo de este trabajo en {folio('CAR',document.folio_number)}: {money(document.balance)}
-        {Number(amount)>0&&Number(amount)<=maximum&&<> · Después de aplicar: {money(Number(document.balance)-Number(amount))}</>}</p>}
+      {workshopContext&&document&&<p className={styles.receiptNotice}>Debe {money(document.balance)}{Number(amount)>0&&Number(amount)<=maximum&&<> · {usingAdvance?'después de usar el anticipo':'después de este cobro'} deberá {money(Number(document.balance)-Number(amount))}</>}</p>}
       <Button type="submit" disabled={!customerId||target==='choose'||(target!=='advance'&&!document)||stale||
         (guarded&&(recordsRevision!==revision||(workshopContext?.mode==='existing'&&!selectedPayment)))}>{busy?'Guardando…':
-          workshopContext?(paymentId?`Aplicar ${money(Number(amount)||0)} sin nuevo ingreso`:target==='advance'?`Registrar anticipo de ${money(Number(amount)||0)}`:`Registrar cobro de ${money(Number(amount)||0)}`):
-          paymentId?'Aplicar recibo sin nuevo ingreso':target==='advance'?'Guardar anticipo vinculado':'Guardar cobro y aplicar al documento'}</Button>
+          usingAdvance?`Usar ${money(Number(amount)||0)} del anticipo`:workshopContext?(paymentId?`Aplicar ${money(Number(amount)||0)} sin nuevo ingreso`:target==='advance'?`Registrar anticipo de ${money(Number(amount)||0)}`:`Registrar cobro de ${money(Number(amount)||0)}`):
+          paymentId?'Aplicar recibo sin nuevo ingreso':`${target==='advance'?'Guardar anticipo':'Guardar cobro'}${Number(amount)>0?` de ${money(Number(amount))}`:''}`}</Button>
     </fieldset></form>
   </section>;
 }
 export function ReceiptDialog({onClose,...props}:ReceiptProps&{onClose:()=>void}){
-  const [busy,setBusy]=useState(false);
+  const [busy,setBusy]=useState(false);const usingAdvance=props.workshopContext?.mode==='existing';
   return <Dialog open onOpenChange={open=>{if(!open&&!busy)onClose();}}><DialogContent closeDisabled={busy} className={styles.dialog}>
-    <DialogTitle className="text-xl font-semibold">Cobro o anticipo</DialogTitle>
-    <DialogDescription className="text-sm text-muted-foreground mt-2">Reciba un pago nuevo o aplique un recibo existente sin duplicar el ingreso.</DialogDescription>
+    <DialogTitle className="text-xl font-semibold">{usingAdvance?'Usar anticipo':'Registrar cobro o anticipo'}</DialogTitle>
+    <DialogDescription className="text-sm text-muted-foreground mt-2">{usingAdvance?'Se descuenta de lo que debe el cliente. No entra dinero nuevo.':'Registre el dinero que entregó el cliente.'}</DialogDescription>
     <ReceiptForm {...props} presentation="embedded" onSaved={onClose} onBusyChange={setBusy}/>
   </DialogContent></Dialog>;
 }

@@ -115,11 +115,11 @@ test('the issuing modal shows the agreed facts as read-only context, never as qu
   // The customer, the vehicle, the period, the days and the agreed total are already known.
   assert.match(markup,/Ana Rivas/);
   assert.match(markup,/P-123 · Toyota Yaris/);
-  assert.match(markup,/2026-11-01 al 2026-11-07/);
-  assert.match(markup,/Días del período<\/dt><dd>7<\/dd>/);
+  assert.match(markup,/1 nov 2026 al 7 nov 2026/);
+  assert.match(markup,/ · 7 días/);
   assert.match(markup,/Total acordado<\/dt><dd>\$350\.00<\/dd>/);
   assert.match(markup,/Pendiente por cobrar<\/dt><dd>\$310\.00<\/dd>/);
-  assert.match(markup,/Pendiente de emitir<\/dt><dd>\$230\.00<\/dd>/);
+  assert.match(markup,/Queda por emitir \$230\.00/);
   // None of them is an input: the operator never retypes what the system already knows.
   const inputs=[...markup.matchAll(/<input[^>]*>/g)].map(match=>match[0]);
   assert.equal(inputs.length,5);
@@ -152,7 +152,7 @@ test('the amount starts with the agreed amount of the period and the agreed tota
 
 test('the modal states the consequence in plain words and never speaks of a cargo',()=>{
   assert.equal(rentalIssueTitle,'Emitir importe a cobrar');
-  assert.equal(rentalIssueConsequence,'Registra el documento de cobro de este período. No recibe dinero ni cancela la deuda pendiente.');
+  assert.equal(rentalIssueConsequence,'El cliente quedará debiendo este importe. El pago se registra después.');
   assert.equal(rentalIssuePeriodReason('2026-11-01','2026-11-07'),
     'Período acordado del alquiler emitido · 2026-11-01 al 2026-11-07');
   const source=readFileSync('src/components/organisms/rental-periods.tsx','utf8');
@@ -224,8 +224,7 @@ test('an undefined amount renders as "Por definir" with an empty, required manua
   const markup=render({facts:undefinedFacts,prefill:rentalIssuePrefill(period,'2026-12-03',null,0)});
   assert.match(markup,/Total acordado<\/dt><dd>Por definir<\/dd>/);
   assert.match(markup,/Pendiente por cobrar<\/dt><dd>Por definir<\/dd>/);
-  assert.match(markup,/Pendiente de emitir<\/dt><dd>Por definir<\/dd>/);
-  assert.doesNotMatch(markup,/Pendiente de emitir<\/dt><dd>\$0\.00/);
+  assert.doesNotMatch(markup,/<dd>\$0\.00/);
   assert.match(markup,/Escriba el importe acordado con el cliente para este período\./);
   // The amount is never invented: the field is empty, required and at least one cent.
   const amount=markup.match(/<input[^>]*name="amount"[^>]*>/)?.[0]??'';

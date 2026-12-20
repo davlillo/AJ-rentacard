@@ -85,14 +85,14 @@ def collect(page):
 
 def stage(page, label):
     # The circles are the only navigation of the folio.
-    return page.get_by_role('region', name='Fases del folio').get_by_role('button', name=re.compile('^' + label + ':'))
+    return page.get_by_role('region', name='Fases del alquiler').get_by_role('button', name=re.compile('^' + label + ':'))
     page.get_by_role('button', name='Realizar cobro', exact=True).click()
     dialog = page.get_by_role('dialog')
     expect(dialog.get_by_role('region', name='Cobro o anticipo vinculado')).to_have_count(1)
     expect(page.get_by_role('region', name='Cobro o anticipo vinculado')).to_have_count(1)
     expect(dialog.get_by_label('Origen del dinero')).to_contain_text('Existing advance')
-    expect(dialog.get_by_label('A qué documento se aplica el cobro')).not_to_contain_text('Unrelated rental charge')
-    expect(dialog.get_by_label('A qué documento se aplica el cobro')).not_to_contain_text('Grouped fixture charge')
+    expect(dialog.get_by_label('¿Qué está pagando?')).not_to_contain_text('Unrelated rental charge')
+    expect(dialog.get_by_label('¿Qué está pagando?')).not_to_contain_text('Grouped fixture charge')
     assert page.locator('button button, form form').count() == 0
     dialog.get_by_role('button', name='Cerrar', exact=True).click()
     expect(page.get_by_role('region', name='Cobro o anticipo vinculado')).to_have_count(0)
@@ -102,7 +102,7 @@ def fit(page, name):
     for width in [1440, 1024, 390, 320]:
         page.set_viewport_size({'width': width, 'height': 1000})
         fixture.assert_fits(page)
-        for button in page.get_by_role('region', name='Fases del folio').get_by_role('button').all():
+        for button in page.get_by_role('region', name='Fases del alquiler').get_by_role('button').all():
             assert button.bounding_box()['height'] >= 44
         page.screenshot(path=str(ROOT / f'{name}-{width}.png'), full_page=True)
 
@@ -142,7 +142,7 @@ def main():
                 if rental_state in ['Devuelto', 'Cerrado']:
                     fixture.booking['actual_return_at'] = (now-timedelta(days=1)).isoformat()
                 open_folio(page)
-                progress = page.get_by_role('region', name='Fases del folio')
+                progress = page.get_by_role('region', name='Fases del alquiler')
                 if phase:
                     expect(progress.locator('[aria-current=step]')).to_contain_text(phase)
                 else:
@@ -158,10 +158,10 @@ def main():
                 if name == 'returned':
                     expect(page.locator('main')).not_to_contain_text('Proceso finalizado.')
                     # The money still pending keeps the flow in Cuentas.
-                    expect(page.locator('main')).to_contain_text('Etapa actual: Cuentas.')
+                    expect(page.locator('main')).to_contain_text('Pendiente por cobrar')
                 if name == 'complete':
                     expect(page.locator('main')).not_to_contain_text('Proceso finalizado.')
-                    expect(page.locator('main')).to_contain_text('Etapa actual: Cuentas.')
+                    expect(page.locator('main')).to_contain_text('Pendiente por cobrar')
                     stage(page, 'Alquilado').click()
                     expect(page.locator('.rental-money')).to_contain_text('$80.00')
                 collect(page)
@@ -225,10 +225,10 @@ def main():
             dialog.get_by_label('Importe recibido (USD)').fill('10')
             dialog.get_by_label('Cuenta o caja receptora').fill('Synthetic cash')
             dialog.get_by_label('Referencia del pago').fill('Synthetic collection only')
-            dialog.get_by_role('button', name='Guardar cobro y aplicar al documento').click()
+            dialog.get_by_role('button', name=re.compile('^Guardar cobro')).click()
             expect(dialog.get_by_role('alert')).to_contain_text('No se completó')
             state['receiptFail'] = False
-            dialog.get_by_role('button', name='Guardar cobro y aplicar al documento').evaluate('(b)=>{b.click();b.click()}')
+            dialog.get_by_role('button', name=re.compile('^Guardar cobro')).evaluate('(b)=>{b.click();b.click()}')
             expect(dialog).to_have_count(0)
             assert len(receipts) == 2 and receipts[0] == receipts[1]
             # The finish review is opened again to read the balance after the collection.

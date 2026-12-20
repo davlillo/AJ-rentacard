@@ -66,7 +66,7 @@ function ExtraPriceDialog({extra,file,job,onChange,onClose}:{
   const [refreshing,setRefreshing]=useState(false);const [notice,setNotice]=useState('');
   async function refreshQuote(){
     setRefreshing(true);setNeedsRefresh(true);
-    try{await onChange();setNeedsRefresh(false);setNotice('Se actualizó el pliego. Revisá el precio y volvé a agregar.');}
+    try{await onChange();setNeedsRefresh(false);setNotice('El presupuesto cambió. Revise el precio y vuelva a agregar.');}
     catch{setNotice('No se pudo actualizar el pliego. Intentá actualizarlo nuevamente.');}
     finally{setRefreshing(false);}
   }

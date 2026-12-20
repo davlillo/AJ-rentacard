@@ -1,9 +1,11 @@
 'use client';
+import {fleetStatus,releasableFromWorkshop} from '@/controladores/fleet-status';
+import {WorkshopVehicleRelease} from '@/components/organisms/workshop-vehicle-release';
+import {jobState} from '@/controladores/job-state';
 import Link from 'next/link';
-import dynamic from 'next/dynamic';
 import {useSearchParams} from 'next/navigation';
-import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
-import {ArrowRight,CarFront,Check,FileText,RefreshCw,Settings2,Wallet,Wrench} from 'lucide-react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {ArrowRight,CarFront,Check,FileText,RefreshCw,Settings2} from 'lucide-react';
 import {useBusiness} from '@/hooks/use-business';
 import {Button} from '@/components/ui/button';
 import {Dialog,DialogContent,DialogDescription,DialogTitle} from '@/components/ui/dialog';
@@ -16,13 +18,11 @@ import {rentalDateTime,rentalWorkflow} from '@/controladores/rental-workflow';
 import {VehicleReleaseReview} from '@/components/organisms/vehicle-release-review';
 import {
   dossierSections,dossierSection,dossierMoney,dossierLedger,dossierFiles,documentChecklist,
-  rentalRows,workshopRows,dossierDate,dossierChartOption,dossierRentalScope,
+  rentalRows,workshopRows,dossierDate,dossierRentalScope,
   type DossierAmounts,type DossierRentalAmounts,type DossierSection,
 } from '@/controladores/vehicle-dossier';
 import styles from './vehicle-dossier.module.css';
 
-const Chart=dynamic(()=>import('@/components/organisms/dashboard-chart').then(module=>module.DashboardChart),
-  {ssr:false,loading:()=> <p role="status">Preparando gráfica…</p>});
 type Selection={kind:'rental'|'workshop';id:string};
 const amountLabel=(amount:number|null)=>amount===null?'Sin importe registrado':money(amount);
 
@@ -37,14 +37,12 @@ function Amounts({value,rental}:{value:DossierAmounts|null;rental?:DossierRental
     ['Cobros aplicados',value.paid,'Aplicaciones netas de reversiones'],
     ['Egresos vinculados',value.expenses,'Solo la parte de este alcance'],
   ]:[
-    ['Importes emitidos al cliente',value.charged,'Documentos · no cobros en caja'],
-    ['Cobros aplicados',value.paid,'Aplicaciones netas de reversiones'],
-    ['Saldo pendiente',value.balance,'Saldo informado por el servidor'],
-    ['Egresos vinculados',value.expenses,'Solo la parte de este alcance'],
+    ['Emitido a clientes',value.charged,''],['Cobrado',value.paid,''],
+    ['Por cobrar',value.balance,''],['Gastos del vehículo',value.expenses,''],
   ];
   return <dl className={styles.amounts} aria-label="Importes del alcance consultado">
     {moneyRows.map(([label,amount,note])=><div key={label}><dt>{label}</dt>
-      <dd>{label==='Lo acordado'&&amount===null?'Sin total acordado':amountLabel(amount)}</dd><small>{note}</small></div>)}
+      <dd>{label==='Lo acordado'&&amount===null?'Sin total acordado':amountLabel(amount)}</dd>{note&&<small>{note}</small>}</div>)}
   </dl>;
 }
 
@@ -126,7 +124,7 @@ function ScopedSummary({selection,vehicleId,finance,onChange}:{selection:Selecti
     {!amounts&&<p className={styles.note}>Información financiera restringida.</p>}
     <p className={styles.note}>Las consultas son de solo lectura. La confirmación de entrega y liberación del vehículo sí modifica el expediente.</p>
     <Link className={styles.link} href={selection.kind==='rental'?rentalHref(selection.id):orderHref(selection.id)}>
-      {selection.kind==='rental'?'Abrir folio':'Ver trabajo'}<ArrowRight size={15}/></Link>
+      {selection.kind==='rental'?'Abrir alquiler':'Ver trabajo'}<ArrowRight size={15}/></Link>
   </div>;
 }
 
@@ -153,29 +151,6 @@ export function VehicleDossier({file,onChange,filesSlot,administrationSlot}:{
   const files=dossierFiles(file,finance);
   const checklist=documentChecklist(files);
   const amounts=dossierMoney(file,finance),ledger=dossierLedger(file,finance);
-  const activity=useMemo(()=>{
-    const groups=new Map<string,number>();
-    for(const row of rentalRows(file)){
-      const name=row.status==='Confirmada'?row.rental_state:row.status;
-      groups.set(name,(groups.get(name)??0)+1);
-    }
-    return [...groups].map(([name,value])=>({name,value}));
-  },[file]);
-  const stages=useMemo(()=>{
-    const groups=new Map<string,number>();
-    for(const row of workshopRows(file)){
-      const name=row.status==='Presupuesto'?'Sin recepción':row.status;
-      groups.set(name,(groups.get(name)??0)+1);
-    }
-    return [...groups].map(([name,value])=>({name,value}));
-  },[file]);
-  const financialPoints=amounts?[
-    {name:'Importes emitidos al cliente',value:amounts.charged},{name:'Cobros aplicados',value:amounts.paid},
-    {name:'Saldo pendiente',value:amounts.balance},{name:'Egresos vinculados',value:amounts.expenses},
-  ].filter((point):point is {name:string;value:number}=>point.value!==null):[];
-  const activityOption=useMemo(()=>dossierChartOption(activity),[activity]);
-  const workshopOption=useMemo(()=>dossierChartOption(stages),[stages]);
-  const financialOption=dossierChartOption(financialPoints,true);
   const cover=files.filter(row=>row.mime.startsWith('image/')&&!row.financial)
     .sort((a,b)=>Number(b.purpose==='Vehículo')-Number(a.purpose==='Vehículo')||
       b.created_at.localeCompare(a.created_at))[0];
@@ -187,20 +162,19 @@ export function VehicleDossier({file,onChange,filesSlot,administrationSlot}:{
   function show(next:Selection,event:React.MouseEvent<HTMLButtonElement>){
     opener.current=event.currentTarget;setSelection(next);
   }
-  function chart(title:string,points:{name:string;value:number}[],option:ReturnType<typeof dossierChartOption>){
+  // The latest operations, one click from their detail, instead of a chart with one bar.
+  function recent(kind:Selection['kind'],title:string,rows:{id:string;name:string;detail:string;state:string}[]){
     return <section className={styles.card}><header className={styles.cardHeader}><h2>{title}</h2>
-      <span>Historial completo</span></header>
-      {points.length?<><div className={styles.chart}><Chart option={option}
-        label={`${title}. ${points.map(point=>`${point.name}: ${point.value}`).join('. ')}`}/></div>
-        <ul className={styles.chartValues} aria-label={`Valores: ${title}`}>
-          {points.map(point=><li key={point.name}><span>{point.name}</span><strong>{point.value}</strong></li>)}</ul></>:
-        <p className={styles.empty}>Sin registros para esta gráfica.</p>}
+      {rows.length>0&&<button onClick={()=>choose(kind==='rental'?'rentals':'maintenance')}>Ver todos ({rows.length})<ArrowRight size={14}/></button>}</header>
+      {rows.length?<ul className={styles.recent}>{rows.slice(0,4).map(row=><li key={row.id}><button type="button" onClick={event=>show({kind,id:row.id},event)}>
+        <span><strong>{row.name}</strong><small>{row.detail}</small></span><em>{row.state}</em></button></li>)}</ul>:
+        <p className={styles.empty}>{kind==='rental'?'Todavía no se ha alquilado.':'Todavía no ha entrado al taller.'}</p>}
     </section>;
   }
   return <div className={styles.dossier} data-testid="vehicle-dossier">
-    <Link className={styles.back} href="/vehiculos">Vehículos / Expediente permanente</Link>
+    <Link className={styles.back} href="/vehiculos">← Volver a vehículos</Link>
     <header className={styles.heading}>
-      <div><p className={styles.kicker}>HISTORIA DEL VEHÍCULO</p><h1>{car.plate||'Sin placa'} <span>· {car.brand} {car.model}</span></h1>
+      <div><h1>{car.brand} {car.model} <span className="plate">{car.plate||'Sin placa'}</span></h1>
         <p>{car.year} · {car.color||'Color sin registrar'} · {car.in_rental_fleet?'Flota de alquiler':'Vehículo de taller'}</p></div>
       <div className={styles.actions}>
         {adminAllowed&&<Button variant="outline" onClick={event=>{opener.current=event.currentTarget;setAdmin(true);}}>
@@ -209,7 +183,7 @@ export function VehicleDossier({file,onChange,filesSlot,administrationSlot}:{
           setRefreshing(true);setError('');
           void onChange().catch(()=>setError('No se pudo actualizar. Se conserva la última consulta.'))
             .finally(()=>setRefreshing(false));
-        }}><RefreshCw size={15}/>{refreshing?'Actualizando…':'Actualizar expediente'}</Button>
+        }}><RefreshCw size={15}/>{refreshing?'Actualizando…':'Actualizar'}</Button>
       </div>
     </header>
     <nav className={styles.tabs} aria-label="Secciones del expediente">
@@ -219,36 +193,26 @@ export function VehicleDossier({file,onChange,filesSlot,administrationSlot}:{
     {error&&<p role="alert" className={styles.note}>{error}</p>}
     <div id={`dossier-${section}`} className={styles.section}>
       {section==='summary'&&<>
-        <div className={styles.summaryTop}>
-          <section className={`${styles.card} ${styles.identity}`}>
-            {cover?<VehiclePhoto fileId={cover.id} plate={car.plate}/>:<CarFront size={40} aria-hidden="true"/>}
-            <div><span className={styles.state}>{car.status}</span><h2>{car.brand} {car.model}</h2>
-              <p>{car.unverified_fields?.includes('km')?'Kilometraje por confirmar':`${car.km.toLocaleString('es-SV')} km`}</p>
-              <p>{car.registered_holder||'Titular sin registrar'}</p></div>
-          </section>
-          <section className={`${styles.card} ${styles.stat}`}><CarFront size={20}/><strong>{rentals.length}</strong>
-            <span>Reservas y alquileres</span><button onClick={()=>choose('rentals')}>Consultar historial <ArrowRight size={14}/></button></section>
-          <section className={`${styles.card} ${styles.stat}`}><Wrench size={20}/><strong>{jobs.length}</strong>
-            <span>Registros de taller</span><button onClick={()=>choose('maintenance')}>Consultar historial <ArrowRight size={14}/></button></section>
-        </div>
+        <section className={`${styles.card} ${styles.identity}`}>
+          {cover?<VehiclePhoto fileId={cover.id} plate={car.plate}/>:<span className={styles.noPhoto}><CarFront size={46} strokeWidth={1.2} aria-hidden="true"/></span>}
+          <dl><div><dt>Estado</dt><dd><span className={styles.state}>{fleetStatus(car,data.reservationHistory??[],undefined,data.orders)}</span></dd></div>
+            <div><dt>Kilometraje</dt><dd>{car.unverified_fields?.includes('km')?'Por confirmar':`${car.km.toLocaleString('es-SV')} km`}</dd></div>
+            <div><dt>Titular</dt><dd>{car.registered_holder||'Sin registrar'}</dd></div></dl>
+        </section>
+        {releasableFromWorkshop(car,data.orders)&&<WorkshopVehicleRelease vehicle={car} onChange={onChange}/>}
         <Amounts value={amounts}/>
         <div className={styles.chartGrid}>
-          {chart('Alquileres por estado',activity,activityOption)}
-          {chart('Taller por estado',stages,workshopOption)}
+          {recent('rental','Alquileres',rentals.map(row=>({id:row.id,name:row.customer_snapshot?.name??data.customers.find(customer=>customer.id===row.customer_id)?.name??folio('ALQ',row.folio_number??row.id),
+            detail:`${folio('ALQ',row.folio_number??row.id)} · ${dossierDate(row.starts_at)}`,state:rentalWorkflow(row,file.commitments).label})))}
+          {recent('workshop','Trabajos de taller',jobs.map(row=>({id:row.id,name:row.service,
+            detail:`${folio('OT',row.id)} · ${row.status==='Presupuesto'?'Sin recepción':dossierDate(row.occurred_at)}`,state:jobState(row)})))}
         </div>
-        {finance&&<section className={styles.card}><header className={styles.cardHeader}><h2><Wallet size={17}/>Importes históricos del vehículo</h2>
-          <button onClick={()=>choose('financial')}>Ver movimientos <ArrowRight size={14}/></button></header>
-          <p className={styles.note}>Los cobros y abonos no se suman como ingreso de caja. El saldo incluye los ajustes reconocidos por el servidor.</p>
-          {financialPoints.length?<div className={styles.chart}><Chart option={financialOption}
-            label={`Importes históricos en USD. ${financialPoints.map(point=>`${point.name}: ${point.value}`).join('. ')}`}/></div>:
-            <p className={styles.empty}>Sin importes registrados.</p>}
-        </section>}
       </>}
       {section==='rentals'&&<section className={styles.card}>
         <header className={styles.cardHeader}><h2>Historial de alquileres</h2><span>{rentals.length} registros</span></header>
         {rentals.length?<table className={styles.table} aria-label="Historial de alquileres"><thead><tr>
-          <th>Folio / cliente</th><th>Fechas acordadas</th><th>Estado</th><th>Consulta</th></tr></thead><tbody>
-          {rentals.map(row=><tr key={row.id}><td data-label="Folio / cliente"><strong>{folio('ALQ',row.folio_number??row.id)}</strong>
+          <th>Número / cliente</th><th>Fechas acordadas</th><th>Estado</th><th>Consulta</th></tr></thead><tbody>
+          {rentals.map(row=><tr key={row.id}><td data-label="Número / cliente"><strong>{folio('ALQ',row.folio_number??row.id)}</strong>
             <small>{row.customer_snapshot?.name??data.customers.find(customer=>customer.id===row.customer_id)?.name??'Sin acceso al cliente'}</small></td>
             <td data-label="Fechas acordadas">{dossierDate(row.starts_at)}<small>Hasta {dossierDate(row.ends_at)}</small></td>
             <td data-label="Estado"><span className={styles.state}>{row.status}</span><small>{rentalWorkflow(row,file.commitments).label}</small></td>
@@ -264,13 +228,14 @@ export function VehicleDossier({file,onChange,filesSlot,administrationSlot}:{
           <th>Trabajo / servicio</th><th>Recepción / origen</th><th>Estado</th><th>Consulta</th></tr></thead><tbody>
           {jobs.map(row=><tr key={row.id}><td data-label="Trabajo / servicio"><strong>{folio('OT',row.id)}</strong><small>{row.service}</small></td>
             <td data-label="Recepción / origen">{row.status==='Presupuesto'?'Sin recepción':dossierDate(row.occurred_at)}<small>{row.origin}</small></td>
-            <td data-label="Estado"><span className={styles.state}>{row.status}</span></td>
+            <td data-label="Estado"><span className={styles.state}>{jobState(row)}</span></td>
             <td data-label="Consulta"><button onClick={event=>show({kind:'workshop',id:row.id},event)}>Ver detalle<ArrowRight size={14}/></button></td></tr>)}
         </tbody></table>:<p className={styles.empty}>Sin entradas de taller registradas.</p>}
       </section>}
       {section==='financial'&&(finance?<section className={styles.card}>
         <header className={styles.cardHeader}><h2>Ingresos · importes y cobros</h2>
           {can('expenses.write')&&<Button variant="outline" onClick={()=>open('gasto',`vehicle:${car.id}`)}>Registrar gasto vinculado</Button>}</header>
+        {releasableFromWorkshop(car,data.orders)&&<WorkshopVehicleRelease vehicle={car} onChange={onChange}/>}
         <Amounts value={amounts}/>
         <p className={styles.note}>Importes del vehículo, no del comprobante completo. Abono es pago aplicado, no egreso.
           No incluye anticipos sin aplicar. Los créditos afectan el saldo; esta consulta no representa un libro completo de caja ni devoluciones.</p>
@@ -283,7 +248,7 @@ export function VehicleDossier({file,onChange,filesSlot,administrationSlot}:{
       </section>:<p className={styles.restricted}>Información financiera restringida.</p>)}
       {section==='documents'&&<>
         <section className={styles.card}><header className={styles.cardHeader}><h2><FileText size={17}/>Evidencia registrada</h2></header>
-          <p className={styles.note}>Inventario por uso del archivo. No certifica vigencia, obligaciones legales ni documentación completa.</p>
+          <p className={styles.note}>Esta lista solo muestra los archivos guardados; no confirma que estén vigentes.</p>
           <ul className={styles.checklist}>{checklist.map(row=><li key={row.purpose}>
             {row.count?<Check size={17} aria-hidden="true"/>:<FileText size={17} aria-hidden="true"/>}
             <span>{row.purpose}</span><strong>{row.count===1?'1 archivo':row.count?`${row.count} archivos`:'Sin archivos'}</strong></li>)}</ul>

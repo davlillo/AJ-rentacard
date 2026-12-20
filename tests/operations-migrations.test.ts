@@ -7,6 +7,8 @@ test('HU13-HU30 empty-module rollback/reapply refuses any used module',async()=>
   const {db,command}=await operationalDb();
   try{
     await db.exec('reset role');const rollback=readFileSync('supabase/rollback/20261022001000_to_002000_operations.sql','utf8');
+    await db.exec(readFileSync('supabase/rollback/20261219000200_unissued_rentals.sql','utf8'));
+    await db.exec(readFileSync('supabase/rollback/20261219000100_budget_execution.sql','utf8'));
     await db.exec(readFileSync('supabase/rollback/20261208000200_assistant_collection.sql','utf8'));
     assert.equal((await db.query<{name:string|null}>("select to_regprocedure('public.assistant_apply_collection(jsonb,uuid)')::text name")).rows[0].name,null);
     await db.exec(readFileSync('supabase/rollback/20261115000100_rental_extra_charge.sql','utf8'));

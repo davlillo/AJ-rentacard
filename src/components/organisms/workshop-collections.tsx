@@ -2,6 +2,7 @@
 import {useRef,useState} from 'react';
 import Link from 'next/link';
 import {Button} from '@/components/ui/button';
+import {documentConcept,shortDay} from '@/controladores/document-concept';
 import {useBusiness} from '@/hooks/use-business';
 import {useCaseAction} from '@/hooks/use-case-action';
 import type {CaseFile,CaseOrder} from '@/lib/supabase/cases';
@@ -38,9 +39,7 @@ function CollectionsWorkspace({file,job,onChange,onDecide}:Props){
   const alarm=workshopReconciliationAlarm(summary);
   // Supplier credit of this job, kept apart from the customer receivable.
   const credit=supplierCredit(file.costs,file.expenses,job?.id);
-  // The shop money is the counterpart of the customer money: what was already paid
-  // to the suppliers and what is still owed to them, both in cents in the source.
-  const paidToSupplier=credit.lines.reduce((sum,line)=>sum+line.paid,0);
+  // Only the debt is mentioned here, as a reminder: every expense of the job lives in «Trabajo».
   const pendingWithSupplier=credit.lines.reduce((sum,line)=>sum+Math.max(line.pending,0),0);
   const [editor,setEditor]=useState<'new'|'existing'|'issue'>();
   const [receiptBusy,setReceiptBusy]=useState(false);
@@ -52,10 +51,6 @@ function CollectionsWorkspace({file,job,onChange,onDecide}:Props){
   const documents=file.documents??[];
   const individual=documents.filter(document=>!document.grouped&&Number(document.scope_balance)>0);
   const advances=(file.advances??[]).filter(payment=>Number(payment.available_amount)>0);
-  // A job with no shop costs says so, instead of two zeros that read as missing data.
-  const costsHint=!credit.known?'Costos del proveedor sin confirmar'
-    :!credit.lines.length?'Sin costos registrados'
-    :`${workshopMoneyLabels.paidToSupplier}: ${money(paidToSupplier/100)} · ${workshopMoneyLabels.pendingWithSupplier}: ${money(pendingWithSupplier/100)}`;
   // What the block holds, in words, so it need not be opened to be understood.
   const applied=(file.applications??[]).length;
   const historyHint=!documents.length&&!applied?'Sin documentos ni cobros registrados'
@@ -91,9 +86,8 @@ function CollectionsWorkspace({file,job,onChange,onDecide}:Props){
         <div><dt title={overview.collected.label}>Cobrado</dt><dd>{money(overview.collected.value)}</dd>
           {overview.advance.value>0&&<small>{overview.advance.label}: {money(overview.advance.value)}</small>}</div>
       </dl>
-      {alarm?<p className={styles.alarm} data-testid="reconciliation-alarm">{alarm.text}</p>:
-        !overview.notInvoiced.available&&<p className={styles.agreement}>{overview.notInvoiced.label}: <strong>{workshopAmountText(overview.notInvoiced,money)}</strong>
-          <span>{overview.notInvoiced.note}</span></p>}
+      {alarm&&!unissued?<p className={styles.alarm} data-testid="reconciliation-alarm">{alarm.text}</p>:
+        !alarm&&!overview.notInvoiced.available&&<p className={styles.agreement}><span>{overview.notInvoiced.note}</span></p>}
       {inconsistent&&<p className={styles.notice}>El vehículo figura como propio de AJ, pero el trabajo tiene cliente. Revise el tipo de ingreso antes de emitir importes a cobrar.</p>}
       {writable&&(!inconsistent||documents.length>0)&&(issueFirst||collectFirst||offerAdvance)&&<div className={styles.actions}>
         {issueFirst&&<Button disabled={busy||receiptBusy} onClick={()=>open('issue')}>{workshopMoneyLabels.prepareAction} · {money(summary.unbilled)}</Button>}
@@ -112,16 +106,16 @@ function CollectionsWorkspace({file,job,onChange,onDecide}:Props){
       </div>}
       {job&&<ClientExtras file={file} job={job} onChange={onChange} onDecide={()=>onDecide?.()}
         onIssue={canIssue?()=>open('issue'):undefined}/>}
-      <section className={styles.secondary} aria-label={workshopMoneyLabels.costsHeading}>
-        <h4>{workshopMoneyLabels.costsHeading}</h4><p>{costsHint}</p>
-      </section>
+      {(pendingWithSupplier>0||!credit.known)&&<section className={styles.secondary} aria-label={workshopMoneyLabels.costsHeading}>
+        <p>{credit.known?`${workshopMoneyLabels.pendingWithSupplier}: ${money(pendingWithSupplier/100)}. Se paga en la etapa Trabajo.`:'Costos del proveedor sin confirmar'}</p>
+      </section>}
       <Disclosure className={styles.history} label="Documentos y cobros" hint={historyHint}>
         <div className={styles.historyGrid}>
           <section><h4>Documentos de este trabajo</h4>
             {!documents.length&&<p>No hay importes facturados al cliente.</p>}
             {documents.map(document=><article className={styles.record} key={document.id}>
-              <strong>{folio('CAR',document.folio_number)} · {document.description}</strong>
-              <p>Emisión {document.issued_on} · Vence {document.due_on}</p>
+              <strong>{folio('CAR',document.folio_number)} · {documentConcept(document.description)}</strong>
+              <p>Emisión {shortDay(document.issued_on)} · Vence {shortDay(document.due_on)}</p>
               <p>Facturado de este trabajo: {money(document.scope_amount)} · Saldo de este trabajo: {money(document.scope_balance)}</p>
               {document.grouped&&<><p className={styles.notice}>Documento compartido con otros trabajos. El cobro requiere reparto por línea; no use el total del documento como deuda de este trabajo.</p>
                 <Link href="/cobros">Ver documento y registrar cobro en Cobros →</Link></>}
@@ -131,12 +125,12 @@ function CollectionsWorkspace({file,job,onChange,onDecide}:Props){
             {!(file.applications??[]).length&&!advances.length&&<p>Aún no hay movimientos aplicados.</p>}
             {(file.applications??[]).map(application=><article className={styles.record} key={application.id}>
               <strong>{application.kind==='Aplicacion'?'Cobro aplicado':'Reversión de cobro'} · {money((application.kind==='Aplicacion'?1:-1)*Number(application.scope_amount))}</strong>
-              <p>{application.effective_on} · {application.reason}</p>
+              <p>{shortDay(application.effective_on)} · {application.reason}</p>
               <Link href={diaryHref(job?.id,'receipt:'+application.payment_id,file.payments?.find(payment=>payment.id===application.payment_id)?.paid_on)}>Ver recibo original en diario →</Link>
             </article>)}
             {advances.map(payment=><article className={styles.record} key={payment.id}>
               <strong>{folio('REC',payment.folio_number)} · Disponible {money(payment.available_amount)}</strong>
-              <p>{payment.paid_on} · {payment.reference}</p><p>Ya recibido. Su aplicación no registra otro ingreso.</p>
+              <p>{shortDay(payment.paid_on)} · {payment.reference}</p><p>Ya recibido. Su aplicación no registra otro ingreso.</p>
               <Link href={diaryHref(job?.id,'receipt:'+payment.id,payment.paid_on)}>Ver anticipo original en diario →</Link>
             </article>)}
           </section>
@@ -167,12 +161,12 @@ export function WorkshopIssueForm({file,job,onChange,onIssued}:{
     void execute('bill_scope',{orderId:job.id,date:String(form.get('date')),dueOn:String(form.get('dueOn'))})
       .then(saved=>{if(saved)onIssued?.();});
   }}>
-    <p>Se emitirá un documento de cobro por <strong>{money(summary.unbilled)}</strong>, únicamente por la diferencia del alcance aprobado. No registra dinero recibido ni acredita validez fiscal.</p>
+    <p>El cliente quedará debiendo <strong>{money(summary.unbilled)}</strong>. El dinero se registra después, cuando pague.</p>
     {stale&&<p role="alert">El alcance o los movimientos cambiaron. Revise el importe actualizado antes de emitir.
       <Button variant="outline" onClick={()=>setIntentRevision(summary.revision)}>Revisé el importe actualizado</Button></p>}
     <div className="form-grid">
-      <label className="form-field"><span>Fecha de emisión</span><input type="date" name="date" required defaultValue={localToday()}/></label>
-      <label className="form-field"><span>Fecha de vencimiento</span><input type="date" name="dueOn" required defaultValue={localToday()}/></label>
+      <label className="form-field"><span>Fecha del cobro</span><input type="date" name="date" required defaultValue={localToday()}/></label>
+      <label className="form-field"><span>Fecha límite de pago</span><input type="date" name="dueOn" required defaultValue={localToday()}/></label>
     </div>
     {error&&<p role="alert" className="form-error">{error}</p>}
     <Button type="submit" disabled={busy||stale||!canIssue}>{busy?'Emitiendo…':`${workshopMoneyLabels.issueAction} de ${money(summary.unbilled)}`}</Button>

@@ -106,8 +106,7 @@ export function rentalPendingSentence(accounts:RentalAccounts):string{
       `Pendiente de emitir el documento de cobro: ${money(accounts.pendingToEmit)}.`;
   if(accounts.pendingIssued>0)return rentalIssuedPendingSentence(accounts);
   if(accounts.pendingToEmit>0)
-    return `Pendiente de emitir el documento de cobro: ${money(accounts.pendingToEmit)}. `+
-      'El importe está acordado con el cliente, pero el documento de cobro todavía no se le emitió.';
+    return `Pendiente de emitir el documento de cobro: ${money(accounts.pendingToEmit)}.`;
   if(accounts.agreed===null)
     return 'Este alquiler no tiene un total acordado: el pendiente viene solo de los documentos de cobro emitidos.';
   if(accounts.agreed!==null&&accounts.covered>accounts.agreed)

@@ -16,7 +16,7 @@ export function validateRequest(value: unknown): RequestBody {
   let confirm: RequestBody['confirm'];
   if (v.confirm !== undefined) {
     const c = v.confirm as Record<string, unknown>;
-    if (!c || typeof c !== 'object' || Array.isArray(c) || Object.keys(c).some(k => !['proposalId','token'].includes(k)) || typeof c.proposalId !== 'string' || !c.proposalId || c.proposalId.length > 128 || typeof c.token !== 'string' || !c.token || c.token.length > 2048) throw new Error('Confirmación inválida');
+    if (!c || typeof c !== 'object' || Array.isArray(c) || Object.keys(c).some(k => !['proposalId','token'].includes(k)) || typeof c.proposalId !== 'string' || !c.proposalId || c.proposalId.length > 128 || typeof c.token !== 'string' || !c.token || c.token.length > 6000) throw new Error('Confirmación inválida');
     confirm = { proposalId: c.proposalId, token: c.token };
   }
   return { messages, ...(confirm ? {confirm} : {}) };

@@ -43,7 +43,7 @@ def main() -> None:
         page.wait_for_timeout(800)
         page.get_by_role("button", name="Guardar borrador").click()
         page.wait_for_timeout(2500)
-        page.get_by_role("button", name="Confirmar reserva y abrir folio").click()
+        page.get_by_role("button", name="Confirmar reserva y abrir alquiler").click()
         page.wait_for_timeout(4000)
         note("URL: " + page.url)
         note(page.inner_text("main")[:1500])

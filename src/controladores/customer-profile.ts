@@ -1,3 +1,4 @@
+import {jobState,jobStates} from './job-state';
 import type {BusinessData,Customer,Vehicle} from '@/types';
 import type {Receivable} from '@/lib/supabase/billing';
 import {folio} from './folios';
@@ -9,7 +10,7 @@ export function customerSection(value:string|null):CustomerSection{
   if(value==='Cargos y cobros')return 'Cobros';
   return customerSections.find(section=>section===value)??'Operaciones';
 }
-export const customerWorkshopStages=['Presupuesto','Diagnóstico','En proceso','Control de calidad','Entregado'] as const;
+export const customerWorkshopStages=jobStates;
 export const customerRentalStages=['Borrador','Reservado','En alquiler','Devuelto','Cerrado','Cancelado','Por revisar'] as const;
 export interface CustomerOperation {
   id:string;kind:'Taller'|'Alquiler';vehicleId:string;label:string;description:string;stage:string;
@@ -23,7 +24,7 @@ export function customerHref(id:string,section:CustomerSection='Operaciones'):st
 export function customerOperations(data:BusinessData,customerId:string):CustomerOperation[]{
   const workshop=data.orders.filter(order=>order.customerId===customerId).map((order):CustomerOperation=>({
     id:order.id,kind:'Taller',vehicleId:order.vehicleId,label:folio('OT',order.id),description:order.service,
-    stage:order.status,href:'/taller/ingreso/?'+new URLSearchParams({id:order.id}),
+    stage:jobState(order),href:'/taller/ingreso/?'+new URLSearchParams({id:order.id}),
     active:order.status!=='Presupuesto'&&order.status!=='Entregado',date:order.occurredAt??order.createdAt??'',
   }));
   const rentals=(data.reservationHistory??[]).filter(booking=>booking.customerId===customerId)

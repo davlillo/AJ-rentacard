@@ -188,7 +188,7 @@ def refresh(page):
 
 def stage(page, label):
     # The circles are the only navigation of the folio.
-    return page.get_by_role('region', name='Fases del folio').get_by_role('button', name=re.compile('^' + label + ':'))
+    return page.get_by_role('region', name='Fases del alquiler').get_by_role('button', name=re.compile('^' + label + ':'))
 
 
 def assert_fits(page):
@@ -212,13 +212,13 @@ def workspace_checks(page):
         expect(nav.get_by_role('link')).to_have_count(9)
         expect(nav.get_by_role('link', name='Calendario', exact=True)).to_be_visible()
         expect(nav.get_by_role('link', name='Alquileres', exact=True)).to_have_attribute('aria-current', 'page')
-        expect(page.get_by_role('button', name='Folios', exact=True)).to_have_attribute('aria-pressed', 'true')
-        expect(page.get_by_role('link', name='Abrir folio', exact=True)).to_have_attribute('href', '/alquileres/folio/?id=' + FIXTURE_ID)
+        expect(page.get_by_role('button', name='Alquileres', exact=True)).to_have_attribute('aria-pressed', 'true')
+        expect(page.get_by_role('link', name='Abrir alquiler', exact=True)).to_have_attribute('href', '/alquileres/folio/?id=' + FIXTURE_ID)
         page.get_by_role('button', name='Calendario', exact=True).click()
         expect(page.get_by_role('region', name='Calendario mensual de vehículos')).to_be_visible()
         page.get_by_role('button', name='Ver alquiler →', exact=True).click()
         dialog = page.get_by_role('dialog')
-        expect(dialog.get_by_role('link', name='Abrir folio', exact=True)).to_be_visible()
+        expect(dialog.get_by_role('link', name='Abrir alquiler', exact=True)).to_be_visible()
         expect(dialog.locator('form')).to_have_count(0)
         assert_fits(page)
         dialog.screenshot(path=str(ROOT / f'calendar-preview-{width}.png'))
@@ -231,7 +231,7 @@ def workspace_checks(page):
         expect(rows.first).to_be_visible()
         rows.first.click()
         detail = page.get_by_role('dialog')
-        expect(detail.get_by_role('link', name='Abrir folio')).to_be_visible()
+        expect(detail.get_by_role('link', name='Abrir alquiler')).to_be_visible()
         expect(detail.locator('form')).to_have_count(0)
         page.keyboard.press('Escape')
         expect(page.get_by_role('navigation', name='Navegación principal').get_by_role('link', name='Vehículos', exact=True)).to_have_attribute('aria-current', 'page')
@@ -258,11 +258,11 @@ def workspace_checks(page):
         page.get_by_role('button', name='Realizar cobro', exact=True).click()
         receipt = page.get_by_role('region', name='Cobro o anticipo vinculado', exact=True)
         expect(receipt).to_be_visible()
-        expect(receipt.get_by_label('A qué documento se aplica el cobro', exact=True).locator('option')).to_have_count(3)
-        expect(receipt.get_by_label('A qué documento se aplica el cobro', exact=True)).not_to_contain_text('Unrelated rental charge')
-        expect(receipt.get_by_label('A qué documento se aplica el cobro', exact=True)).not_to_contain_text('Grouped fixture charge')
+        expect(receipt.get_by_label('¿Qué está pagando?', exact=True).locator('option')).to_have_count(3)
+        expect(receipt.get_by_label('¿Qué está pagando?', exact=True)).not_to_contain_text('Unrelated rental charge')
+        expect(receipt.get_by_label('¿Qué está pagando?', exact=True)).not_to_contain_text('Grouped fixture charge')
         expect(receipt.get_by_label('Origen del dinero', exact=True)).to_contain_text('Existing advance')
-        expect(receipt.locator('[aria-label="Folio de taller o contrato del cobro (opcional)"]')).to_have_count(0)
+        expect(receipt.locator('[aria-label="Trabajo o alquiler del cobro (opcional)"]')).to_have_count(0)
         page.get_by_role('button', name='Cerrar', exact=True).click()
         assert_fits(page)
         page.screenshot(path=str(ROOT / f'folio-finances-{width}.png'), full_page=True)
@@ -528,9 +528,9 @@ def main():
             assert commands[-1]['command'] == 'return'
             assert commands[-1]['payload']['expectedVersion'] == 5
             expect(page.locator('[name=review]')).to_have_value('Return draft only')
-            page.get_by_role('button', name='Volver al borrador', exact=True).click()
+            page.get_by_role('button', name='Corregir', exact=True).click()
             expect(page.locator('[name=km]')).to_have_value('110')
-            page.get_by_role('button', name='Descartar borrador', exact=True).click()
+            page.get_by_role('button', name='Cancelar', exact=True).click()
             page.get_by_role('button', name='Iniciar devolución', exact=True).click()
             expect(page.locator('[name=review]')).to_have_value('')
             fill_review(page, '110', '80', 'Fresh quick return')
@@ -556,7 +556,7 @@ def main():
             page.get_by_role('button', name='Iniciar devolución', exact=True).click()
             expect(page.get_by_role('main')).to_contain_text('Kilometraje: Sin registro · Combustible: Sin registro')
             assert_fits(page)
-            page.get_by_role('button', name='Descartar borrador', exact=True).click()
+            page.get_by_role('button', name='Cancelar', exact=True).click()
             booking['rental_state'] = 'Preparado'
             booking['version'] = 8
             inspections.clear()

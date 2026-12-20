@@ -8,7 +8,7 @@
 import {money} from '@/controladores/finanzas';
 
 export const rentalIssueTitle='Emitir importe a cobrar';
-export const rentalIssueConsequence='Registra el documento de cobro de este período. No recibe dinero ni cancela la deuda pendiente.';
+export const rentalIssueConsequence='El cliente quedará debiendo este importe. El pago se registra después.';
 export const rentalIssueDatesDisclosure='Modificar las fechas del período';
 // The server requires a non-empty reason for every documented period, but the operator has nothing
 // to decide here: the period, its dates and its amount are already on the form. The reason is
@@ -16,7 +16,7 @@ export const rentalIssueDatesDisclosure='Modificar las fechas del período';
 export const rentalIssuePeriodReason=(startsOn:string,endsOn:string)=>
   startsOn&&endsOn?`Período acordado del alquiler emitido · ${startsOn} al ${endsOn}`:
     'Período acordado del alquiler emitido';
-export const rentalIssueEmptyPeriod='No hay un período documentable con las fechas actuales. Revise las fechas de entrega y devolución del folio.';
+export const rentalIssueEmptyPeriod='No hay un período documentable con las fechas actuales. Revise las fechas de entrega y devolución del alquiler.';
 
 // A document of an inspection extra is not the rental period: it is a receivable of its own and it
 // must never shrink the amount the operator still has to issue for the period.
@@ -114,7 +114,7 @@ export function rentalIssuePeriod(booking:{starts_at:string;ends_at:string;open_
 export function rentalIssueBlockerMessage(period:RentalIssuePeriod):string{
   if(!period.blocker)return '';
   if(period.blocker==='missing-return')
-    return 'El alquiler figura devuelto sin una fecha real de devolución. Registre o corrija la inspección de devolución en el folio.';
+    return 'El alquiler figura devuelto sin una fecha real de devolución. Registre o corrija la inspección de devolución en el alquiler.';
   if(period.blocker==='invalid-evidence')
     return 'La fecha real de devolución es anterior a la entrega. Corrija las fechas de la inspección de devolución.';
   if(period.blocker==='already-documented')

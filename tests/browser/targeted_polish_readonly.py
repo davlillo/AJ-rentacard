@@ -169,12 +169,12 @@ def main():
             dialog.get_by_label('Año', exact=True).fill('2020')
             dialog.get_by_role('button', name='Continuar', exact=True).click()
             review_step = dialog.locator('section:not([hidden])')
-            expect(review_step.get_by_label('Motivo del ingreso', exact=True)).to_be_visible()
-            review_step.get_by_label('Motivo del ingreso', exact=True).fill('Intercepted UI proposal; never reaches the database')
+            expect(review_step.get_by_label('Trabajo solicitado', exact=True)).to_be_visible()
+            review_step.get_by_label('Trabajo solicitado', exact=True).fill('Intercepted UI proposal; never reaches the database')
             dialog.screenshot(path=str(ROOT / 'new-workshop-client-car.png'))
-            dialog.get_by_role('button', name='Crear folio OT', exact=True).click()
+            dialog.get_by_role('button', name='Crear trabajo', exact=True).click()
             expect(dialog).to_contain_text('La entrada quedó registrada')
-            expect(dialog.get_by_role('link', name='Abrir folio OT', exact=True)).to_be_visible()
+            expect(dialog.get_by_role('link', name='Abrir el trabajo', exact=True)).to_be_visible()
 
             go(page, 'clientes/')
             page.get_by_role('link', name=context['customer']['name'], exact=True).click()
@@ -189,7 +189,7 @@ def main():
             expect(profile.get_by_label('Nombre o razón social', exact=True)).to_have_value('UI verification only - not saved')
             profile.get_by_label('Motivo o evidencia de la corrección *', exact=True).fill('UI verification only')
             profile.get_by_role('button', name='Guardar cambios del cliente', exact=True).click()
-            expect(page.get_by_text('Registro confirmado y vinculado al expediente.', exact=True)).to_be_visible()
+            expect(page.get_by_text('Guardado en el expediente.', exact=True)).to_be_visible()
             synthetic = page.evaluate("""() => {const canvas=document.createElement('canvas');canvas.width=100;canvas.height=60;
               const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,100,60);ctx.fillStyle='#222';ctx.fillText('UI TEST ONLY',5,30);return canvas.toDataURL('image/png').split(',')[1];}""")
             profile.get_by_label('Foto de DUI', exact=True).set_input_files({'name': 'synthetic.png', 'mimeType': 'image/png', 'buffer': base64.b64decode(synthetic)})
@@ -271,7 +271,7 @@ def main():
                 # The dossier shows the real state of the rental it actually has.
                 expect(row).to_contain_text('Alquiler finalizado')
                 row.get_by_role('button', name='Ver detalle', exact=True).click()
-                page.get_by_role('link', name='Abrir folio', exact=True).click()
+                page.get_by_role('link', name='Abrir alquiler', exact=True).click()
                 expect(page.get_by_text('Alquiler finalizado', exact=True).first).to_be_visible()
                 expect(page.locator('dt', has_text='Devolución').first).to_be_visible()
             else:

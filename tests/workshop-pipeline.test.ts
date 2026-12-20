@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {adjacentWorkshopStages,workshopPipeline,workshopSection,workshopMoney,
-  workshopUnbudgetedAdditionals} from '../src/controladores/workshop-pipeline';
+import {workshopPipeline,workshopSection,workshopMoney,
+  workshopUnbudgetedAdditionals,resolvedSection} from '../src/controladores/workshop-pipeline';
 import type {CaseFile,CaseOrder} from '../src/lib/supabase/cases';
 
 const job=(values:Partial<CaseOrder>={})=>({id:'OT-1',status:'Diagnóstico',internal_job:false,
@@ -18,10 +18,10 @@ test('Quote-only intake never pretends physical reception or approval exists',()
   const flow=workshopPipeline(file({inspections:[]}),job({status:'Presupuesto'}));
   assert.equal(flow.stages[0].complete,false);
   assert.equal(flow.current,'diagnosis');
-  assert.match(flow.description,/recepción física pendiente/i);
+  assert.match(flow.description,/falta la inspección de ingreso/i);
   assert.equal(flow.stages.some(s=>s.key==='collections'),true);
 });
-test('The customer journey is exactly six stages and the internal one exactly four',()=>{
+test('The customer journey is exactly six stages and the internal one exactly three',()=>{
   const customer=workshopPipeline(file(),job());
   assert.deepEqual(customer.stages.map(stage=>stage.label),
     ['Ingreso y diagnóstico','Costos y presupuesto','Aprobación','Trabajo','Cobros','Entrega']);
@@ -29,8 +29,8 @@ test('The customer journey is exactly six stages and the internal one exactly fo
     ['diagnosis','budget','approval','work','collections','delivery']);
   const internal=workshopPipeline(file(),job({internal_job:true}));
   assert.deepEqual(internal.stages.map(stage=>stage.label),
-    ['Ingreso y diagnóstico','Trabajo','Costos reales','Entrega']);
-  assert.deepEqual(internal.stages.map(stage=>stage.key),['diagnosis','work','collections','delivery']);
+    ['Ingreso y diagnóstico','Trabajo','Entrega']);
+  assert.deepEqual(internal.stages.map(stage=>stage.key),['diagnosis','work','delivery']);
   // The work stage is back on both journeys.
   for(const flow of [customer,internal])assert.equal(flow.stages.some(stage=>stage.key==='work'),true);
 });
@@ -42,16 +42,13 @@ test('A new folio without a persisted intake inspection recommends Ingreso y dia
   const received=workshopPipeline(file(),job({status:'Diagnóstico'}));
   assert.equal(received.current,'budget');
   assert.equal(received.stages[0].complete,true);
-  assert.match(received.description,/costos internos/i);
+  assert.match(received.description,/falta el presupuesto/i);
 });
-test('The stage navigation follows that same evidence order',()=>{
-  const flow=workshopPipeline(file(),job());
-  assert.deepEqual(adjacentWorkshopStages(flow.stages,'diagnosis'),{previous:null,next:'budget'});
-  assert.deepEqual(adjacentWorkshopStages(flow.stages,'approval'),{previous:'budget',next:'work'});
-  assert.deepEqual(adjacentWorkshopStages(flow.stages,'work'),{previous:'approval',next:'collections'});
-  assert.deepEqual(adjacentWorkshopStages(flow.stages,'delivery'),{previous:'collections',next:null});
-  // The utility sections are not stages: no step is invented around them.
-  assert.deepEqual(adjacentWorkshopStages(flow.stages,'summary'),{previous:null,next:null});
+test('Saving the budget first moves on to the approval and keeps the missing inspection announced',()=>{
+  const flow=workshopPipeline(file({inspections:[],quotes:[quote('draft',1,'Borrador')]}),job());
+  assert.equal(flow.current,'approval');
+  assert.equal(flow.stages[0].complete,false);
+  assert.match(flow.description,/apruebe.*pendiente la inspección de ingreso/i);
 });
 test('Customer diagnosis leads to planned costs, then approval, without a task-count completion shortcut',()=>{
   assert.equal(workshopPipeline(file(),job()).current,'budget');
@@ -59,7 +56,7 @@ test('Customer diagnosis leads to planned costs, then approval, without a task-c
     const flow=workshopPipeline(file({quotes:[quote('latest',2,status)]}),job());
     assert.equal(flow.current,'approval');
     assert.equal(flow.stages.find(s=>s.key==='approval')?.complete,false);
-    assert.match(flow.description,status==='Rechazado'?/rechazad/i:/decisión/i);
+    assert.match(flow.description,status==='Rechazado'?/rechaz/i:/apruebe/i);
   }
 });
 test('The recommended phase is never a stage the journey does not render',()=>{
@@ -84,8 +81,17 @@ test('Internal jobs recommend the work stage first, never a customer collection'
   const flow=workshopPipeline(file(),job({internal_job:true}));
   assert.equal(flow.current,'work');
   assert.equal(flow.stages[1].label,'Trabajo');
-  assert.match(flow.description,/costos/i);
-  assert.match(flow.description,/no es una venta/i);
+  assert.match(flow.description,/costo/i);
+  assert.match(flow.description,/no se le cobra a nadie/i);
+});
+test('A finished internal job goes to its delivery, unless its own budget still waits for a decision',()=>{
+  const finished=job({internal_job:true,status:'Control de calidad'});
+  assert.equal(workshopPipeline(file(),finished).current,'delivery');
+  const waiting=workshopPipeline(file({quotes:[quote('draft',1,'Borrador')]}),finished);
+  assert.equal(waiting.current,'work');assert.match(waiting.description,/presupuesto interno/i);
+  // Every section of the customer journey that an internal job lacks lands where its costs are.
+  for(const section of ['budget','approval','collections'] as const)assert.equal(resolvedSection(section,finished),'work');
+  assert.equal(resolvedSection('delivery',finished),'delivery');
 });
 test('Only the active approved scope counts; a pending or rejected revision remains visible',()=>{
   const approved=quote('approved',1,'Aprobado');
@@ -93,17 +99,17 @@ test('Only the active approved scope counts; a pending or rejected revision rema
     const flow=workshopPipeline(file({quotes:[approved,quote('new',2,status)]}),job({active_estimate_id:'approved'}));
     assert.equal(flow.current,'approval');
     assert.equal(flow.approved?.id,'approved');
-    assert.match(flow.description,/vigente/i);
+    assert.match(flow.description,/sigue vigente/i);
     assert.equal(flow.stages.find(s=>s.key==='approval')?.complete,false);
   }
   assert.equal(workshopPipeline(file({quotes:[approved]}),job()).current,'approval');
   assert.equal(workshopPipeline(file({quotes:[approved]}),job({active_estimate_id:'approved'})).current,'work');
 });
-test('Internal jobs use four stages independently of fleet membership and never invent customer collections',()=>{
+test('Internal jobs use three stages independently of fleet membership and never invent customer collections',()=>{
   for(const in_rental_fleet of [false,true]){
     const flow=workshopPipeline(file({vehicle:{in_rental_fleet} as CaseFile['vehicle']}),job({internal_job:true}));
-    assert.deepEqual(flow.stages.map(s=>s.key),['diagnosis','work','collections','delivery']);
-    assert.deepEqual(flow.stages.map(s=>s.label),['Ingreso y diagnóstico','Trabajo','Costos reales','Entrega']);
+    assert.deepEqual(flow.stages.map(s=>s.key),['diagnosis','work','delivery']);
+    assert.deepEqual(flow.stages.map(s=>s.label),['Ingreso y diagnóstico','Trabajo','Entrega']);
     assert.equal(flow.current,'work');
   }
 });
@@ -134,7 +140,7 @@ test('P2: only documented settled scope completes collections, never delivery',(
   assert.equal(flow.stages.find(stage=>stage.key==='collections')?.complete,true);
   assert.match(flow.stages.find(stage=>stage.key==='collections')?.evidence??'',/sin saldo/i);
   assert.equal(flow.stages.find(stage=>stage.key==='delivery')?.complete,false);
-  assert.equal(flow.current,'collections');
+  assert.equal(flow.current,'delivery');
   for(const documents of [[],[{scope_amount:20,scope_balance:0} as never],
     [{scope_amount:100,scope_balance:undefined} as never]]){
     const incomplete=workshopPipeline(file({quotes:source.quotes,documents,
@@ -192,7 +198,7 @@ test('All historical section URLs remain navigation aliases',()=>{
   // historical links keep their existing navigation targets.
   for(const [legacy,current] of Object.entries({'Recepción':'diagnosis','Diagnóstico':'diagnosis',
     'Ingreso y diagnóstico':'diagnosis','Presupuestos':'budget','Costos y presupuesto':'budget',
-    'Aprobación':'approval','Costos':'collections','Trabajo y costos reales':'collections',
+    'Aprobación':'approval','Costos':'work','Trabajo y costos reales':'work','Cuentas':'collections',
     'Tareas':'work','tasks':'work','Trabajo':'work','Cargos y abonos':'collections','Cobros':'collections',
     'Salida':'delivery','Entrega':'delivery','Fotos y documentos':'documents'})){
     assert.equal(workshopSection(legacy),current);
