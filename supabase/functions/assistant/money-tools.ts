@@ -84,7 +84,7 @@ const profitOf=(row:Row):Row=>({falta_gastar_previsto:pendingSpend(row),ganancia
 // Profit: agreed price minus every recorded expense of the job, paid or still owed to a supplier.
 export function jobProfits(rows:readonly Row[],directory:Directory):Row{
   const jobs=rows.map(row=>({trabajo:jobLabel(directory,row.orderId),estado:jobStateOf(row.status,row.quoteStatus==='Aprobado'),presupuesto:row.quoteStatus??'Sin presupuesto',interno:!!row.internal,
-    precio_acordado:row.price,costo_previsto:row.budgeted,gastado:row.actual,...profitOf(row),
+    precio_acordado:row.price,costo_previsto:row.budgeted,gastado:row.actual,se_paso_por:row.budgeted==null?null:dollars(Math.max(0,cents(row.actual)-cents(row.budgeted))),...profitOf(row),
     aprobado_sin_emitir:row.unbilled,por_cobrar_emitido:row.receivable,debe_a_proveedores:row.supplierPending}));
   const sold=rows.filter(row=>!row.internal&&row.quoteStatus==='Aprobado');
   return {totales:{trabajos_aprobados:sold.length,precio_acordado:total(sold,'price'),gastado:total(sold,'actual'),
@@ -94,7 +94,7 @@ export function jobProfits(rows:readonly Row[],directory:Directory):Row{
 }
 function costRow(cost:Row):Row{
   return {concepto:cost.description,importe:cost.amount,fecha:cost.date,medio:cost.method??'Sin especificar',cuenta:cost.account,proveedor:cost.supplier,
-    ...(cents(cost.owed)?{se_debe_al_proveedor:cost.owed}:{})};
+    ...(cents(cost.owed)?{se_debe_al_proveedor:cost.owed}:cost.method==='Crédito'?{ya_se_pago_al_proveedor:true}:{})};
 }
 const OUTSIDE:Record<string,string>={proposed:'Adicional por aprobar del cliente',additional:'Adicional',business:'Lo asume el negocio',review:'Falta decidir a qué corresponde'};
 export function budgetVersusActual(row:Row,directory:Directory):Row{
@@ -130,5 +130,8 @@ export function moneyToReview(rows:readonly Row[],rentals:readonly Row[],directo
     .filter(item=>item.terminado_sin_registrar_gasto||item.aprobado_sin_emitir||item.gastos_sin_relacionar||item.gastado_de_mas||item.debe_a_proveedores);
   // A reservation that has not left yet is not late money.
   const uncharged=rentals.filter(row=>row.handedOver).map(row=>({alquiler:rentalLabel(row),estado:row.state,sin_emitir:Number(row.amount)}));
-  return {cantidad:reviewed.length+uncharged.length,trabajos:reviewed,alquileres_sin_cobrar:uncharged};
+  const fields=['aprobado_sin_emitir','gastos_sin_relacionar','gastado_de_mas','terminado_sin_registrar_gasto','debe_a_proveedores'] as const;
+  const totales=Object.fromEntries(fields.map(field=>[field,{trabajos:reviewed.filter(item=>item[field]).length,importe:total(reviewed,field)}]));
+  return {cantidad:reviewed.length+uncharged.length,totales,trabajos:reviewed,alquileres_sin_cobrar:uncharged,
+    aclaracion:'gastado_de_mas suma solo las partidas que se pasaron, sin restar lo que se ahorró en otras.'};
 }

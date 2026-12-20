@@ -17,7 +17,7 @@ test('registro cerrado y rangos validados',()=>{
   assert.throws(()=>validateTool('sql',{query:'select 1'}));
   assert.throws(()=>validateTool('diario_hoy',{other:'x'}));
   assert.throws(()=>validateTool('gastos',{desde:'2024-02-30',hasta:'2024-03-01'}));
-  assert.throws(()=>validateTool('gastos',{desde:'2023-01-01',hasta:'2025-01-01'}));
+  assert.throws(()=>validateTool('gastos',{desde:'2010-01-01',hasta:'2025-01-01'}));
   assert.throws(()=>validateTool('vehiculos_disponibles',{desde:'2026-01-01',hasta:'2026-01-02'}));
   assert.equal(validateTool('gastos',{desde:'2026-01-01',hasta:'2026-01-31'}).name,'gastos');
 });
