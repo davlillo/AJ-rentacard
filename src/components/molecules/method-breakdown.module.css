@@ -1,15 +1,15 @@
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;min-width:0}
 .tile{display:grid;gap:8px;text-align:left;padding:13px 15px;min-height:44px;min-width:0;border:0;border-radius:12px;background:var(--wash);color:var(--ink);cursor:pointer;transition:background-color .15s,box-shadow .15s}
 .tile:hover{background:var(--canvas)}
-.tile[aria-pressed=true]{background:#fff;box-shadow:0 0 0 2px var(--ink)}
+.tile[aria-pressed=true]{background:var(--glass);box-shadow:0 0 0 2px var(--ink)}
 .tile:focus-visible{outline:3px solid var(--line-strong);outline-offset:2px}
-.name{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
+.name{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:650}
 .name svg{color:var(--ink-3);flex:none}
 .tile>strong{font-size:20px;font-weight:750;font-variant-numeric:tabular-nums}
 .amounts{display:flex;flex-wrap:wrap;gap:6px 22px}
 .amounts>span{display:grid;gap:1px}
 .amounts small{font-size:12px;color:var(--ink-3)}
-.amounts b{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.amounts b{font-size:15px;font-weight:650;font-variant-numeric:tabular-nums}
 .amounts b[data-flow=in]{color:var(--green)}.amounts b[data-flow=out]{color:var(--ink)}
 @media(max-width:600px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tile{padding:12px}.tile:last-child:nth-child(odd){grid-column:1/-1}}
 @media(max-width:380px){.grid{grid-template-columns:minmax(0,1fr)}}

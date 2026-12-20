@@ -7,9 +7,9 @@
 .summary>div{padding:16px 18px;display:grid;gap:2px;align-content:start;min-width:0}
 .summary>div+div{border-inline-start:1px solid var(--line)}
 .summary dt{font-size:13px;color:var(--muted)}
-.summary dd{margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.summary dd{margin:0;font-size:24px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .summary small{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-.summary [data-gap=over] small:first-of-type{color:var(--red);font-weight:700}.summary [data-gap=saved] small:first-of-type{color:var(--green);font-weight:700}
+.summary [data-gap=over] small:first-of-type{color:var(--red);font-weight:650}.summary [data-gap=saved] small:first-of-type{color:var(--green);font-weight:650}
 .summary [data-result=profit]{background:var(--green-soft)}.summary [data-result=profit] dd{color:var(--green)}
 .summary [data-result=loss]{background:var(--red-soft)}.summary [data-result=loss] dd{color:var(--red)}
 .columns,.lineHead{display:grid;grid-template-columns:minmax(0,1fr) 112px 112px 150px 96px;align-items:center;gap:8px 18px}
@@ -18,12 +18,12 @@
 .lines{display:grid}
 .line{padding:16px 0;min-width:0}
 .line+.line{border-top:1px solid var(--line)}
-.item strong{display:block;font-size:15px;font-weight:700;overflow-wrap:anywhere}
+.item strong{display:block;font-size:15px;font-weight:650;overflow-wrap:anywhere}
 .item small{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .figure{font-size:15px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink-2)}
 .figure small{display:none}
-.figure[data-real]{font-weight:800;color:var(--ink)}
-.figure[data-gap] span{display:inline-block;font-size:13px;font-weight:700;color:var(--ink-2)}
+.figure[data-real]{font-weight:700;color:var(--ink)}
+.figure[data-gap] span{display:inline-block;font-size:13px;font-weight:650;color:var(--ink-2)}
 .figure:is([data-gap=over],[data-gap=unplanned],[data-gap=saved]) span{padding:3px 10px;border-radius:999px}
 .figure[data-gap=over] span{background:var(--red-soft);color:var(--red)}
 .figure[data-gap=unplanned] span{background:var(--amber-soft);color:var(--amber)}
@@ -46,11 +46,11 @@
 .actions button,.actions a{display:inline-flex;align-items:center;min-height:36px;padding:0;border:0;background:none;font-size:13px;font-weight:600;color:var(--blue);cursor:pointer}
 .actions :is(button,a):hover{text-decoration:underline;text-underline-offset:3px}
 .actions :is(button,a):focus-visible{outline:3px solid var(--line-strong);outline-offset:2px;border-radius:4px}
-.form{margin:8px 0;padding:16px;border:1px solid var(--line);border-radius:9px;background:#fff}
+.form{margin:8px 0;padding:16px;border:1px solid var(--line);border-radius:9px;background:var(--glass)}
 .form fieldset{display:grid;gap:14px;border:0;padding:0;margin:0;min-width:0}
 .form>fieldset>button{justify-self:start}
 .outside{border-radius:var(--r-m);background:var(--amber-soft);padding:16px 18px 8px}
-.outside h3{display:flex;justify-content:space-between;gap:12px;font-size:15px;font-weight:700}
+.outside h3{display:flex;justify-content:space-between;gap:12px;font-size:15px;font-weight:650}
 .outside h3 span{font-variant-numeric:tabular-nums}
 .empty{padding:20px;border:1px dashed var(--line-strong);border-radius:10px;font-size:14px;color:var(--muted)}
 @media(max-width:900px){

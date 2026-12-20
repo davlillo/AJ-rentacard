@@ -8,7 +8,7 @@
   --cal-loan:#3f8e9e;--cal-loan-bg:#ebf5f7;--cal-loan-ink:#1d5a66;
   display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,345px);gap:20px;align-items:start}
 .layout .reservations {min-width:0;border-color:var(--line);background:var(--wash)}
-.layout .reservations>header {background:#fff;border-radius:9px 9px 0 0;padding:18px 20px;border-bottom:1px solid var(--line)}
+.layout .reservations>header {background:var(--glass);border-radius:9px 9px 0 0;padding:18px 20px;border-bottom:1px solid var(--line)}
 .monthSummary{font-size:11px;line-height:1.7;color:var(--ink-3);margin-top:7px;max-width:52ch}
 /* Denser cells: six weeks of the month fit without the grid growing past the fold. */
 .layout :global(.calendar-day){min-height:94px;padding:7px 5px}
@@ -17,14 +17,14 @@
 .dayNumber{border:0;background:transparent;cursor:pointer;font-variant-numeric:tabular-nums}
 .dayNumber:hover{background:var(--wash)}
 .code{display:inline-grid;place-items:center;min-width:27px;height:15px;flex:none;font-size:8px;font-weight:750;
-  font-style:normal;border-radius:3px;background:#fff;border:1px solid currentColor}
+  font-style:normal;border-radius:3px;background:var(--glass);border:1px solid currentColor}
 .layout :global(.calendar-event) strong{display:flex;gap:4px;align-items:center;min-width:0;overflow-wrap:anywhere}
 .layout :global(.calendar-event)[data-family=workshop]{background:var(--cal-workshop-bg);border-color:var(--cal-workshop);color:var(--cal-workshop-ink)}
 .layout :global(.calendar-event)[data-family=cleaning]{background:var(--cal-cleaning-bg);border-color:var(--cal-cleaning);color:var(--cal-cleaning-ink)}
 .layout :global(.calendar-event)[data-family=internal]{background:var(--cal-internal-bg);border-color:var(--cal-internal);color:var(--cal-internal-ink)}
 .layout :global(.calendar-event)[data-family=loan]{background:var(--cal-loan-bg);border-color:var(--cal-loan);color:var(--cal-loan-ink)}
 /* The day the grid has focused, written out in full: this is the legible list on a phone. */
-.dayAgenda{padding:16px 18px;background:#fff;border-bottom:1px solid var(--line)}
+.dayAgenda{padding:16px 18px;background:var(--glass);border-bottom:1px solid var(--line)}
 .dayAgenda h3{font-size:11px;font-weight:750;color:var(--ink-2);
   padding-bottom:10px;border-bottom:1px dashed var(--line);overflow-wrap:anywhere}
 .dayAgenda h3 em{font-style:normal;color:var(--red)}
@@ -34,7 +34,7 @@
   background:var(--wash);cursor:pointer;transition:filter .15s}
 .dayRow:hover{filter:brightness(.975)}
 .dayRow>span{display:grid;gap:3px;min-width:0}
-.dayRow strong{font-size:12px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
+.dayRow strong{font-size:12px;font-weight:650;line-height:1.5;overflow-wrap:anywhere}
 .dayRow>span>span{font-size:11px;line-height:1.6;color:var(--ink-3);overflow-wrap:anywhere}
 .dayRow small{font-size:10px;line-height:1.6;color:var(--ink-3);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .dayRow[data-family=rented]{background:var(--cal-rented-bg);border-left-color:var(--cal-rented);color:var(--cal-rented-ink)}
@@ -44,16 +44,16 @@
 .dayRow[data-family=internal]{background:var(--cal-internal-bg);border-left-color:var(--cal-internal);color:var(--cal-internal-ink)}
 .dayRow[data-family=loan]{background:var(--cal-loan-bg);border-left-color:var(--cal-loan);color:var(--cal-loan-ink)}
 .dayEmpty{margin-top:12px;padding:16px;border:1px dashed var(--line);border-radius:8px;background:var(--blue-soft);text-align:center}
-.dayEmpty p{font-size:12px;font-weight:700;color:var(--ink-2);line-height:1.6;margin-bottom:12px}
+.dayEmpty p{font-size:12px;font-weight:650;color:var(--ink-2);line-height:1.6;margin-bottom:12px}
 /* One card per row inside the rail: the three-across grid turned the aside into a wall of cards. */
 .layout .bookings {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:16px 18px}
-.layout .bookings .booking {margin:0;border:1px solid var(--line);border-left:3px solid var(--line-strong);border-radius:8px;background:#fff;padding:15px;min-width:0}
+.layout .bookings .booking {margin:0;border:1px solid var(--line);border-left:3px solid var(--line-strong);border-radius:8px;background:var(--glass);padding:15px;min-width:0}
 .layout .bookings .booking:global(.selected) {background:var(--blue-soft);border-color:var(--line-strong);box-shadow:none;border-left-color:var(--ink-3)}
 .layout .booking :global(.calendar-booking-select) {gap:11px}
 .layout .booking :global(.calendar-booking-period) {font-size:12px;line-height:1.8;min-height:44px}
 .layout .booking :global(.calendar-booking-bottom) {padding-top:11px;border-top:1px solid var(--line);gap:9px}
 .layout .booking :global(.calendar-booking-bottom) button {min-height:40px}
-.layout .reservations>:global(.record-pagination) {border-top:1px solid var(--line);background:#fff;border-radius:0 0 9px 9px}
+.layout .reservations>:global(.record-pagination) {border-top:1px solid var(--line);background:var(--glass);border-radius:0 0 9px 9px}
 .layout button:focus-visible,.layout a:focus-visible{outline:2px solid var(--ink-3);outline-offset:2px}
 @media(max-width:1180px){.layout{grid-template-columns:minmax(0,1fr)}
   .layout .bookings{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -61,7 +61,7 @@
   .layout .bookings .booking {padding:16px}.dayAgenda{padding:14px 16px}.dayRow{min-height:56px;padding:12px}
   .layout :global(.calendar-day){min-height:74px;padding:5px 3px}.monthSummary{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.dayRow{transition:none}}
-.layout .reservations{background:#fff}.layout .reservations>header{background:none;border:0;padding:18px 20px 4px}
+.layout .reservations{background:var(--glass)}.layout .reservations>header{background:none;border:0;padding:18px 20px 4px}
 .monthSummary{font-size:13px;margin-top:2px}
 .layout :global(.month-calendar)>header{background:none;border:0}
 .layout :global(.calendar-event){border:0;border-radius:6px;padding:4px 6px}

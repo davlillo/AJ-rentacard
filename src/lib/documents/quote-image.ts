@@ -19,7 +19,7 @@ export async function createQuoteImages(content:DocumentContent):Promise<Blob[]>
   }
   function rectangle(x:number,top:number,width:number,height:number,color:string){drawing.push({kind:'rectangle',x,y:top,width,height,color});}
   function wrap(value:string,width:number,size=11):string[]{
-    context.font=`400 ${size}px Manrope, sans-serif`;const rows:string[]=[];
+    context.font=`400 ${size}px "Geist Variable", sans-serif`;const rows:string[]=[];
     for(const paragraph of String(value??'').split(/\r?\n/)){
       let line='';for(const character of paragraph){if(line&&context.measureText(line+character).width>width){rows.push(line);line='';}line+=character;}rows.push(line);
     }
@@ -87,9 +87,9 @@ export async function createQuoteImages(content:DocumentContent):Promise<Blob[]>
     canvas.width=1224;canvas.height=1584;context.scale(2,2);
     for(const item of page){context.fillStyle=item.color;
       if(item.kind==='rectangle')context.fillRect(item.x,item.y,item.width,item.height);
-      else{context.font=`${item.bold?'700':'400'} ${item.size}px Manrope, sans-serif`;context.textAlign=item.align;context.fillText(item.value,item.x,item.y);}
+      else{context.font=`${item.bold?'700':'400'} ${item.size}px "Geist Variable", sans-serif`;context.textAlign=item.align;context.fillText(item.value,item.x,item.y);}
     }
-    context.fillStyle=muted;context.font='400 9px Manrope, sans-serif';context.textAlign='left';
+    context.fillStyle=muted;context.font='400 9px "Geist Variable", sans-serif';context.textAlign='left';
     context.fillText(`AJ RENT A CAR · ${quote!.title??'Presupuesto de servicio'}`,36,758);context.textAlign='right';context.fillText(`${index+1} / ${pages.length}`,576,758);
     images.push(await new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('No se pudo generar la imagen.')),'image/png')));
   }

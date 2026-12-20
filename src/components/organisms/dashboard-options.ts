@@ -9,7 +9,7 @@ export const fleetLabels:Record<FleetGroup,string>={Disponible:'Disponibles',Alq
 export const fleetColors:Record<FleetGroup,string>={Disponible:dashboardColors.teal,Alquilado:dashboardColors.blue,
   Reservado:dashboardColors.amber,'En taller':dashboardColors.purple,'No disponible':dashboardColors.slate};
 
-const base:EChartsOption={textStyle:{fontFamily:'Manrope, sans-serif',color:dashboardColors.muted},
+const base:EChartsOption={textStyle:{fontFamily:"'Geist Variable', sans-serif",color:dashboardColors.muted},
   tooltip:{renderMode:'richText',confine:true,backgroundColor:'#fff',borderColor:'#e8eaee',padding:12,
     textStyle:{color:dashboardColors.ink,fontSize:12}},animationDuration:250};
 const dayLabel=(day:string)=>day.slice(8,10)+'/'+day.slice(5,7);

@@ -3,7 +3,7 @@
 .header h3 { margin: 0; }
 .header p { max-width: 68ch; }
 .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
-.card { display: grid; gap: 14px; align-content: start; min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
+.card { display: grid; gap: 14px; align-content: start; min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--glass); }
 .cardHeader { display: flex; gap: 12px; align-items: flex-start; }
 .cardHeader h4 { margin: 0; font-size: 14px; }
 .cardIcon { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: 0 0 32px; border-radius: 9px; background: var(--muted); color: var(--muted-foreground); }

@@ -14,7 +14,7 @@
 .form { display: grid; gap: 14px; }
 .fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; }
 .form input, .form textarea { width: 100%; min-width: 0; }
-.form textarea { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; font-size: 13px; color: var(--ink-2); background: #fff; resize: vertical; }
+.form textarea { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; font-size: 13px; color: var(--ink-2); background: var(--glass); resize: vertical; }
 .check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
 .check input { width: auto; margin-top: 3px; }
 .exception { display: grid; gap: 12px; padding-top: 10px; }
