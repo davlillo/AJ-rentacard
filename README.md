@@ -10,6 +10,8 @@ Se conservan sesión y permisos/RLS, expedientes por vehículo y operación, fot
 
 **Los registros operativos anteriores se reemplazaron por la nueva carga autorizada**, con respaldo completo verificado y ensayo con rollback. La base habitual contiene **7 clientes y 7 vehículos**: 5 de flota (**3 disponibles, 1 alquilado y 1 reservado**) y 2 de clientes en taller. Incluye cinco alquileres devueltos, tres folios internos entregados, dos trabajos abiertos, presupuestos versionados y dinero conectado. Se conservaron los 34 usuarios, roles, configuración, auditoría anterior y los cuatro Excel originales. Los 54 vínculos de los originales al conjunto retirado quedaron excluidos, sin referencias a registros borrados. Detalles: [`docs/LOCAL_WORKSPACE.md`](docs/LOCAL_WORKSPACE.md).
 
+- **Manual de usuario**, con ejemplos y capturas: [`docs/manual/MANUAL_DE_USUARIO.pdf`](docs/manual/MANUAL_DE_USUARIO.pdf) (también en HTML).
+- Instalación en Supabase: [`supabase/deploy/LEEME.md`](supabase/deploy/LEEME.md).
 - Estado por historia y evidencia: [`docs/ESTADO_HU.md`](docs/ESTADO_HU.md).
 - Entorno, credenciales locales y validación: [`docs/LOCAL_SUPABASE.md`](docs/LOCAL_SUPABASE.md).
 - `npm test` ejecuta también el SQL y las políticas RLS con PostgreSQL embebido (PGlite); no sustituye las pruebas HTTP/Auth/concurrencia de Supabase.
