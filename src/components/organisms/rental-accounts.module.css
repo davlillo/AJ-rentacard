@@ -5,7 +5,7 @@
 .pill[data-mode="settled"],.pill[data-mode="free-agreement"] { border-color:var(--green-line); background:var(--green-soft); color:var(--green); }
 .pill[data-mode="undefined-amount"],.pill[data-mode="to-issue"] { border-color:var(--amber-line); background:var(--amber-soft); color:var(--amber); }
 .pill[data-mode="to-collect"] { border-color:color-mix(in srgb,var(--primary) 30%,var(--border)); background:color-mix(in srgb,var(--primary) 7%,#fff); color:var(--red); }
-.facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:14px 0 0; border:1px solid var(--border); border-radius:14px; overflow:hidden; background:#fff; }
+.facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:14px 0 0; border:1px solid var(--border); border-radius:14px; overflow:hidden; background:var(--glass); }
 .facts>div { padding:14px 16px; min-width:0; border-inline-end:1px solid var(--border); }
 .facts>div:last-child { border-inline-end:0; }
 .facts dt { font-size:.75rem; font-weight:650; color:var(--muted-foreground); }

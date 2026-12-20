@@ -1,9 +1,5 @@
 import type { Metadata } from "next";
-import "@fontsource/manrope/400.css";
-import "@fontsource/manrope/500.css";
-import "@fontsource/manrope/600.css";
-import "@fontsource/manrope/700.css";
-import "@fontsource/manrope/800.css";
+import "@fontsource-variable/geist";
 import "./globals.css";
 import "./operations.css";
 import "./theme.css";

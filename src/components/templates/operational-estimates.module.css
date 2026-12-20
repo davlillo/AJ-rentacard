@@ -17,7 +17,7 @@
 }
 .editor input:not([type="checkbox"]), .editor select, .editor textarea {
   border: 1px solid var(--estimate-border);
-  background-color: #fff;
+  background-color: var(--glass);
   color: var(--ink);
   box-shadow: inset 0 1px 2px #20395806;
   min-height: 36px;
@@ -46,19 +46,19 @@
 .editor .loss strong { color: var(--red); }
 .kindRow span { padding-left: 12px; font-size: 12px; color: var(--ink-2); }
 .kindRow strong { font-weight: 600; }
-.additionalTag { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 11px; font-weight: 700;
+.additionalTag { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 11px; font-weight: 650;
   color: var(--amber); background: var(--amber-soft); border: 1px solid var(--amber-line);
   border-radius: 999px; padding: 2px 9px; }
 .additionalBlock { margin: 16px 0 0; padding: 16px 18px; border: 1px solid var(--line);
   border-radius: 9px; background: var(--amber-soft); }
-.additionalBlock h3 { font-size: 14px; font-weight: 700; color: var(--ink); }
+.additionalBlock h3 { font-size: 14px; font-weight: 650; color: var(--ink); }
 .additionalBlock .field-hint { margin-top: 4px; }
 .additionalList { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
 .additionalList li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline;
   padding: 8px 0; border-top: 1px solid var(--amber-line); min-width: 0; }
 .additionalList li > span:first-child { font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
 .additionalList small { grid-column: 1 / -1; font-size: 12px; color: var(--amber); }
-.additionalAmount { font-size: 13px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.additionalAmount { font-size: 13px; font-weight: 650; color: var(--ink); white-space: nowrap; }
 .outsideAdditional { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--amber-soft);
   border: 1px solid var(--amber-line); font-size: 13px; color: var(--amber); overflow-wrap: anywhere; }
 .outsideAdditional span { display: block; margin-top: 4px; font-size: 12px; color: var(--amber); }
@@ -94,7 +94,7 @@
   .editor :is(input, select, textarea) { transition: none; }
 }
 /* The client document ends above; this is what the business follows up, never printed. */
-.followUp { display: grid; gap: 22px; max-width: 1100px; margin: 22px auto 0; padding: 26px; background: #fff; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.followUp { display: grid; gap: 22px; max-width: 1100px; margin: 22px auto 0; padding: 26px; background: var(--glass); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
 .followUp > * { min-width: 0; }
 .collections h3 { font-size: 18px; font-weight: 750; color: var(--ink); margin-bottom: 12px; }
 .collections small { display: block; font-size: 12px; color: var(--amber); margin-top: 4px; }

@@ -5,7 +5,7 @@
 :global(.operations-app) .card :global(.vehicle-photo-action) { bottom: 8px; right: 8px; padding: 5px 8px; min-height: 32px; }
 :global(.operations-app) .card :global(.vehicle-card-top) { margin-bottom: 8px; }
 :global(.operations-app) .card :global(.vehicle-card-info) { margin-bottom: 4px; }
-:global(.operations-app) .card :global(.vehicle-card-info) h2 { font-size: 18px; font-weight: 800; }
+:global(.operations-app) .card :global(.vehicle-card-info) h2 { font-size: 18px; font-weight: 700; }
 :global(.operations-app) .card :global(.vehicle-facts) { margin: 10px 0; gap: 6px; }
 :global(.operations-app) .card :global(.vehicle-card-footer) { padding: 12px 0 14px; gap: 8px; }
 :global(.operations-app) .card :global(.vehicle-card-footer) strong { font-size: 20px; color: var(--ink); }

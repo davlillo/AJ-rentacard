@@ -2,20 +2,20 @@
 .dossier .back{font-size:12px;color:var(--ink-3);width:fit-content;min-height:36px;display:flex;align-items:center}
 .heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
 .heading>div{min-width:0}
-.heading h1{font-size:23px;line-height:1.4;font-weight:800;letter-spacing:-.6px;overflow-wrap:anywhere}
+.heading h1{font-size:23px;line-height:1.4;font-weight:700;letter-spacing:-.6px;overflow-wrap:anywhere}
 .heading h1 span{font-weight:500}
 .heading p{font-size:12px;line-height:1.7;color:var(--ink-3)}
 .heading .kicker{font-size:10px;font-weight:750;letter-spacing:1.3px;color:var(--blue);margin-bottom:3px}
 .dossier .actions{display:flex;flex-wrap:wrap;gap:8px}
 .dossier button,.dossier .link{cursor:pointer;min-height:36px;max-width:100%;white-space:normal;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:12px;line-height:1.5}
 .dossier button:focus-visible,.modal button:focus-visible,.dossier a:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
-.dossier .actions button,.dossier .cardHeader button{background:#fff;border:1px solid var(--line);color:var(--ink);padding:7px 11px;border-radius:7px}
+.dossier .actions button,.dossier .cardHeader button{background:var(--glass);border:1px solid var(--line);color:var(--ink);padding:7px 11px;border-radius:7px}
 .dossier .tabs{display:flex;flex-wrap:wrap;gap:4px 8px;background:var(--wash);padding:5px;border:1px solid var(--line);border-radius:9px}
 .dossier .tabs button{flex:1 1 auto;padding:8px 12px;border:1px solid transparent;color:var(--ink-2);font-weight:650;border-radius:6px;text-align:center}
-.dossier .tabs button[aria-pressed=true]{background:#fff;color:var(--blue);border-color:var(--line);box-shadow:0 1px 3px #1c304b0a}
-.dossier .tabs button:hover{background:#fff}
+.dossier .tabs button[aria-pressed=true]{background:var(--glass);color:var(--blue);border-color:var(--line);box-shadow:0 1px 3px #1c304b0a}
+.dossier .tabs button:hover{background:var(--glass)}
 .section{display:grid;gap:16px;min-width:0}
-.card{background:white;border:1px solid var(--line);border-radius:10px;min-width:0;overflow:hidden}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:10px;min-width:0;overflow:hidden}
 .cardHeader{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:16px 18px;flex-wrap:wrap}
 .cardHeader h2{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:750;color:var(--ink)}
 .cardHeader>span{color:var(--ink-3);font-size:11px}
@@ -28,16 +28,16 @@
 .stat{display:grid;grid-template-columns:1fr auto;gap:5px 12px;padding:16px 18px;align-content:center}
 .stat>svg{color:var(--blue)}
 .stat:nth-child(3)>svg{color:var(--ink-3)}
-.stat>strong{grid-column:2;grid-row:1/3;font-size:30px;font-weight:800;align-self:center;font-variant-numeric:tabular-nums}
+.stat>strong{grid-column:2;grid-row:1/3;font-size:30px;font-weight:700;align-self:center;font-variant-numeric:tabular-nums}
 .stat>span{font-size:12px;font-weight:650}
 .dossier .stat>button{grid-column:1/-1;justify-content:flex-start;color:var(--ink-2);font-size:11px;margin-top:4px}
 .amounts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0}
-.amounts>div{background:#fff;border:1px solid var(--line);border-top:3px solid var(--blue);border-radius:9px;padding:14px 16px;min-width:0}
+.amounts>div{background:var(--glass);border:1px solid var(--line);border-top:3px solid var(--blue);border-radius:9px;padding:14px 16px;min-width:0}
 .amounts>div:nth-child(2){border-top-color:var(--green-mark)}
 .amounts>div:nth-child(3){border-top-color:var(--amber-mark)}
 .amounts>div:nth-child(4){border-top-color:#7050ad}
 .amounts dt{font-size:12px;color:var(--ink-3);font-weight:600}
-.amounts dd{font-size:23px;line-height:1.4;font-weight:800;letter-spacing:-.5px;margin:7px 0 4px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.amounts dd{font-size:23px;line-height:1.4;font-weight:700;letter-spacing:-.5px;margin:7px 0 4px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .amounts>div:nth-child(2) dd{color:var(--green)}
 .amounts>div:nth-child(3) dd{color:var(--amber)}
 .amounts small{font-size:10px;color:var(--ink-3);line-height:1.6;display:block}
@@ -49,7 +49,7 @@
 .chartValues strong{color:var(--ink);font-variant-numeric:tabular-nums}
 .note{margin:0;padding:0 18px 16px;font-size:12px;color:var(--ink-2);line-height:1.75}
 .empty,.restricted{padding:24px 18px;color:var(--ink-3);font-size:13px;line-height:1.7}
-.restricted{border:1px solid var(--line);background:#fff;border-radius:9px}
+.restricted{border:1px solid var(--line);background:var(--glass);border-radius:9px}
 .dossier table.table{table-layout:fixed;width:100%;border-collapse:collapse;white-space:normal}
 :global(.operations-app) .dossier table.table thead th{font-size:10px;letter-spacing:.4px;height:auto;padding:10px 16px;background:var(--wash);border-bottom:1px solid var(--line);color:var(--ink-2)}
 :global(.operations-app) .dossier table.table tbody td{font-size:12px;padding:10px 16px;line-height:1.55;border-bottom:1px solid var(--line);overflow-wrap:anywhere;color:var(--ink-2)}
@@ -65,20 +65,20 @@
 .files{min-width:0}
 .dossier .files :global(.panel){border-color:var(--line)}
 .dossier .files :global(.vehicle-grid){gap:12px}
-.modal.modal{font-family:Manrope,sans-serif;color:var(--ink);width:calc(100% - 24px);max-width:780px;padding:24px;border-color:var(--line);border-radius:12px}
+.modal.modal{font-family:'Geist Variable',sans-serif;color:var(--ink);width:calc(100% - 24px);max-width:780px;padding:24px;border-color:var(--line);border-radius:12px}
 .modal>h2{font-size:19px;font-weight:750;padding-right:35px}
 .modal>p{font-size:12px;color:var(--ink-3);margin:6px 0 18px;line-height:1.7}
 .modal .amounts{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0}
 .modal .amounts dd{font-size:21px}
 .modal .note{padding:12px 0}
-.modal .link{color:var(--blue);font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:8px;min-height:36px}
+.modal .link{color:var(--blue);font-size:13px;font-weight:650;display:inline-flex;align-items:center;gap:8px;min-height:36px}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px;margin:0}
 .facts>div{min-width:0;border-bottom:1px solid var(--line);padding:0 0 10px}
 .facts dt{color:var(--ink-3);font-size:11px;margin-bottom:4px}
 .facts dd{margin:0;font-size:13px;line-height:1.7;overflow-wrap:anywhere;white-space:pre-wrap}
 .readings{margin-top:20px}
 .readings h3{font-size:14px;font-weight:750;margin-bottom:12px}
-.readings h4{font-size:12px;font-weight:700;color:var(--blue);margin:10px 0}
+.readings h4{font-size:12px;font-weight:650;color:var(--blue);margin:10px 0}
 .readings>p{font-size:12px;color:var(--ink-3)}
 .readings article+article{margin-top:16px}
 @media(max-width:1100px){.summaryTop{grid-template-columns:repeat(2,minmax(0,1fr))}.identity{grid-column:1/-1}.amounts{grid-template-columns:repeat(2,minmax(0,1fr))}.chartGrid{grid-template-columns:minmax(0,1fr)}.checklist{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -110,15 +110,15 @@
 .dossier .tabs button{flex:none;min-height:40px;padding:8px 14px;border:0;border-radius:999px;font-size:14.5px;white-space:nowrap}
 .dossier .tabs button:hover{background:rgb(21 25 34/.06)}
 .dossier .tabs button[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:none}
-.card{border:0;border-radius:var(--r-l);box-shadow:var(--shadow-1),0 0 0 1px rgb(21 25 34/.045)}
-.cardHeader{padding:18px 20px 10px}.cardHeader h2{font-size:16px;font-weight:800}
+.card{border:0;border-radius:var(--r-l);box-shadow:var(--shadow-card)}
+.cardHeader{padding:18px 20px 10px}.cardHeader h2{font-size:16px;font-weight:700}
 .dossier .cardHeader button{border:0;background:none;padding:0;min-height:32px;font-size:14px;font-weight:650;color:var(--blue)}
-.identity{gap:24px;padding:20px;background:#fff}
+.identity{gap:24px;padding:20px;background:var(--glass)}
 .dossier .identity>img,.noPhoto{width:190px;height:120px;flex:none;border-radius:var(--r-m);object-fit:cover;background:linear-gradient(160deg,#eceef2,#f7f8fa);color:#b4bac6}
 .noPhoto{display:grid;place-items:center}
 .identity dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px 24px;flex:1;margin:0;min-width:0}
-.identity dt{font-size:13px;color:var(--ink-3)}.identity dd{margin:4px 0 0;font-size:17px;font-weight:700;overflow-wrap:anywhere}
-.amounts{gap:0;border-radius:var(--r-l);background:#fff;box-shadow:var(--shadow-1),0 0 0 1px rgb(21 25 34/.045);overflow:hidden}
+.identity dt{font-size:13px;color:var(--ink-3)}.identity dd{margin:4px 0 0;font-size:17px;font-weight:650;overflow-wrap:anywhere}
+.amounts{gap:0;border-radius:var(--r-l);background:var(--glass);box-shadow:var(--shadow-card);overflow:hidden}
 .amounts>div,.amounts>div:nth-child(n){border:0;border-radius:0;background:none;padding:18px 20px}
 .amounts>div+div{border-inline-start:1px solid var(--line)!important}
 .amounts dt{font-size:14px;font-weight:500}.amounts dd{margin:4px 0 0;font-size:26px;letter-spacing:-.025em}
@@ -129,7 +129,7 @@
 .recent li+li{border-top:1px solid var(--line)}
 .dossier .recent button{display:flex;width:100%;justify-content:space-between;gap:14px;padding:12px 0;text-align:left;font-size:14px}
 .recent button:hover strong{text-decoration:underline;text-underline-offset:3px}
-.recent span{min-width:0}.recent strong{display:block;font-size:15px;font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+.recent span{min-width:0}.recent strong{display:block;font-size:15px;font-weight:650;color:var(--ink);overflow-wrap:anywhere}
 .recent small{font-size:13px;color:var(--ink-3)}.recent em{font-style:normal;font-size:13px;font-weight:650;color:var(--ink-2);text-align:right}
 .note{font-size:13px;padding:0 20px 16px}.empty{font-size:14px;padding:8px 20px 22px}
 :global(.operations-app) .dossier table.table thead th{font-size:13px;letter-spacing:0;font-weight:500;background:none;color:var(--ink-3)}
@@ -137,7 +137,7 @@
 :global(.operations-app) .dossier table.table tbody td{font-size:14px;padding:13px 20px}
 :global(.operations-app) .dossier table.table tbody td strong{font-size:15px}
 :global(.operations-app) .dossier table.table tbody td small{font-size:13px;color:var(--ink-3)}
-:global(.operations-app) .dossier table.table tbody td button{border-radius:10px;background:#fff;color:var(--ink);font-size:13px}
+:global(.operations-app) .dossier table.table tbody td button{border-radius:10px;background:var(--glass);color:var(--ink);font-size:13px}
 @media(max-width:760px){.heading h1{font-size:25px}.identity{flex-direction:column;align-items:stretch}.dossier .identity>img,.noPhoto{width:100%;height:150px}
   .amounts{grid-template-columns:repeat(2,minmax(0,1fr))}.amounts>div:nth-child(odd){border-inline-start:0!important}.amounts>div:nth-child(n+3){border-top:1px solid var(--line)}.amounts dd{font-size:21px}
   .chartGrid{grid-template-columns:minmax(0,1fr)}}

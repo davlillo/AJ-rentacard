@@ -70,7 +70,7 @@ export async function createRentalImages(document:RentalDocument):Promise<Blob[]
   const context=canvas.getContext('2d');
   if(!context)throw new Error('El navegador no pudo generar la imagen.');
   const pages=rentalImagePages(document,(value,size)=>{
-    context.font=`400 ${size}px Manrope, sans-serif`;
+    context.font=`400 ${size}px "Geist Variable", sans-serif`;
     return context.measureText(value).width;
   });
   const images:Blob[]=[];
@@ -84,11 +84,11 @@ export async function createRentalImages(document:RentalDocument):Promise<Blob[]
         continue;
       }
       context.fillStyle=op.color??rentalPalette.ink;
-      context.font=`${op.bold?'700':'400'} ${op.size??10.5}px Manrope, sans-serif`;
+      context.font=`${op.bold?'700':'400'} ${op.size??10.5}px "Geist Variable", sans-serif`;
       context.textAlign=op.align??'left';
       context.fillText(op.value??'',op.x,op.y);
     }
-    context.fillStyle=rentalPalette.muted;context.font='400 9px Manrope, sans-serif';context.textAlign='left';
+    context.fillStyle=rentalPalette.muted;context.font='400 9px "Geist Variable", sans-serif';context.textAlign='left';
     context.fillText('AJ RENT A CAR · Detalle de alquiler',36,758);
     context.textAlign='right';context.fillText(`${index+1} / ${pages.length}`,576,758);
     images.push(await new Promise<Blob>((resolve,reject)=>canvas.toBlob(

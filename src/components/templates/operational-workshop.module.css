@@ -6,16 +6,16 @@
 .statusTabs button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 650; color: var(--ink-2); cursor: pointer; }
 .statusTabs button:hover { color: var(--ink); }
 .statusTabs button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
-.statusTabs .statusActive { background: #fff; color: var(--ink); box-shadow: 0 1px 3px #1c304b1f; }
+.statusTabs .statusActive { background: var(--glass); color: var(--ink); box-shadow: 0 1px 3px #1c304b1f; }
 .count { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--wash); font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
 .statusActive .count { background: var(--ink); color: #fff; }
-.search { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: #fff; color: var(--muted-foreground); flex: 0 1 280px; min-width: 0; }
+.search { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--glass); color: var(--muted-foreground); flex: 0 1 280px; min-width: 0; }
 .search:focus-within { outline: 2px solid var(--blue); outline-offset: 1px; }
 .search input, .search input:focus { width: 100%; min-width: 0; min-height: 38px; padding: 0; border: 0 !important; outline: 0; box-shadow: none !important; background: none; font-size: 13px; color: var(--foreground); }
 .folioIdentity { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
 .folioIdentity > div { display: grid; gap: 2px; min-width: 0; }
 .folioIdentity strong { font-weight: 650; overflow-wrap: anywhere; }
-.jobLink { font-size: 15px; font-weight: 700; color: var(--ink); }
+.jobLink { font-size: 15px; font-weight: 650; color: var(--ink); }
 .jobLink:hover { text-decoration: underline; text-underline-offset: 3px; }
 @media (min-width: 761px) {
   .records th:first-child { width: 38%; }

@@ -6,23 +6,23 @@
 .chat { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; }
 .header, .welcome, .messages, .form { width: min(100% - 48px, 820px); margin-inline: auto; }
 .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; min-height: 48px; }
-.header h1 { font-size: 24px; font-weight: 800; letter-spacing: -.6px; color: var(--ink); }
-.header button { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 9px; background: #fff; color: var(--ink-2); font-size: 13px; font-weight: 700; cursor: pointer; }
+.header h1 { font-size: 24px; font-weight: 700; letter-spacing: -.6px; color: var(--ink); }
+.header button { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--glass); color: var(--ink-2); font-size: 13px; font-weight: 650; cursor: pointer; }
 .conversation { flex: 1; min-height: 0; padding: 18px 0 24px; overflow-y: auto; overscroll-behavior: contain; }
-.welcome h2 { max-width: 620px; margin-top: 12px; font-size: clamp(24px, 3.4vw, 34px); font-weight: 800; letter-spacing: -1px; line-height: 1.15; color: var(--ink); text-wrap: balance; }
+.welcome h2 { max-width: 620px; margin-top: 12px; font-size: clamp(24px, 3.4vw, 34px); font-weight: 700; letter-spacing: -1px; line-height: 1.15; color: var(--ink); text-wrap: balance; }
 .welcome > p { max-width: 560px; margin: 12px 0 28px; font-size: 16px; line-height: 1.55; color: var(--ink-2); }
 .examples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
 .examples section { display: grid; align-content: start; gap: 8px; min-width: 0; }
 .examples h3 { font-size: 14px; font-weight: 750; color: var(--ink); margin-bottom: 2px; }
-.examples button { min-height: 48px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink-2); font-size: 14px; line-height: 1.4; text-align: left; cursor: pointer; }
+.examples button { min-height: 48px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--glass); color: var(--ink-2); font-size: 14px; line-height: 1.4; text-align: left; cursor: pointer; }
 .examples button:hover { border-color: var(--line-strong); background: var(--wash); }
 .messages { display: flex; flex-direction: column; gap: 26px; }
 .status { display: flex; align-items: center; gap: 10px; color: var(--ink-2); font-size: 14px; }
 .status span { width: 9px; height: 9px; border-radius: 50%; background: #c32935; animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .25; transform: scale(.75); } }
 .notice { padding: 12px 16px; border: 1px solid var(--amber-line); border-radius: 10px; background: var(--amber-soft); color: var(--amber); font-size: 14px; line-height: 1.5; }
-.notice button { margin-left: 10px; color: var(--blue); font-weight: 700; text-decoration: underline; cursor: pointer; }
-.form { display: flex; align-items: flex-end; gap: 10px; flex: none; margin-bottom: max(18px, env(safe-area-inset-bottom)); padding: 6px 8px 6px 18px; border: 1px solid var(--line-strong); border-radius: 16px; background: #fff; }
+.notice button { margin-left: 10px; color: var(--blue); font-weight: 650; text-decoration: underline; cursor: pointer; }
+.form { display: flex; align-items: flex-end; gap: 10px; flex: none; margin-bottom: max(18px, env(safe-area-inset-bottom)); padding: 6px 8px 6px 18px; border: 1px solid var(--line-strong); border-radius: 16px; background: var(--glass); }
 .form:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px #1f4e8622; }
 .form textarea { flex: 1; min-width: 0; min-height: 0 !important; max-height: 140px; resize: none; padding: 11px 0 !important; border: 0 !important; outline: 0 !important; background: transparent !important; box-shadow: none !important; font-size: 16px !important; line-height: 22px; }
 .form button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 11px; background: #c32935; color: #fff; cursor: pointer; }

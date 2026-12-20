@@ -2,14 +2,14 @@
 .kindRow strong { font-weight: 600; }
 .additionalBlock { margin: 20px 0 0; padding: 16px 18px; border: 1px solid var(--line);
   border-radius: 9px; background: var(--amber-soft); }
-.additionalBlock h3 { font-size: 14px; font-weight: 700; color: var(--ink); }
+.additionalBlock h3 { font-size: 14px; font-weight: 650; color: var(--ink); }
 .additionalBlock .field-hint { margin-top: 4px; }
 .additionalList { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
 .additionalList li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline;
   padding: 8px 0; border-top: 1px solid var(--amber-line); min-width: 0; }
 .additionalList li > span:first-child { font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
 .additionalList small { grid-column: 1 / -1; font-size: 12px; color: var(--amber); }
-.additionalAmount { font-size: 13px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.additionalAmount { font-size: 13px; font-weight: 650; color: var(--ink); white-space: nowrap; }
 .outsideAdditional { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--amber-soft);
   border: 1px solid var(--amber-line); font-size: 13px; color: var(--amber); overflow-wrap: anywhere; }
 .outsideAdditional span { display: block; margin-top: 4px; font-size: 12px; color: var(--amber); }

@@ -12,11 +12,11 @@
 .title { margin: 0; font-size: 15px; font-weight: 750; color: var(--ink); }
 .meta { margin: 0; font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .observation { margin: 0; font-size: 13px; line-height: 1.55; color: var(--ink); overflow-wrap: anywhere; }
-.blocker { margin: 0; padding: 8px 10px; border-radius: 8px; background: #fff; border: 1px solid var(--amber-line); font-size: 13px; line-height: 1.5; color: var(--amber); overflow-wrap: anywhere; }
+.blocker { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--glass); border: 1px solid var(--amber-line); font-size: 13px; line-height: 1.5; color: var(--amber); overflow-wrap: anywhere; }
 .card[data-tone="error"] .blocker { border-color: var(--red-line); color: var(--red); }
 .links { margin: 0; font-size: 13px; }
 .form { display: grid; gap: 10px; margin-top: 4px; }
-.form textarea { width: 100%; resize: vertical; border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; font-size: 13px; color: var(--ink-2); background: #fff; }
+.form textarea { width: 100%; resize: vertical; border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; font-size: 13px; color: var(--ink-2); background: var(--glass); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 13px; }
 .waiting { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--muted-foreground); }
 .dialogTitle { margin: 0 32px 0 0; font-size: 18px; font-weight: 750; color: var(--ink); }

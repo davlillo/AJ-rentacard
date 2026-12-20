@@ -6,13 +6,13 @@
   --cal-cleaning:#32976c;--cal-cleaning-bg:#eef8f3;--cal-cleaning-ink:#155b40;
   --cal-internal:#6c74a8;--cal-internal-bg:#f0f1f9;--cal-internal-ink:#3c4379;
   --cal-loan:#3f8e9e;--cal-loan-bg:#ebf5f7;--cal-loan-ink:#1d5a66;
-  border:1px solid var(--line);border-radius:12px;background:#fff;min-width:0;margin-top:18px;box-shadow:0 4px 18px #25354a04}
+  border:1px solid var(--line);border-radius:12px;background:var(--glass);min-width:0;margin-top:18px;box-shadow:var(--shadow-card)}
 .agenda>header{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;
   padding:18px 22px;border-bottom:1px solid var(--line);background:var(--wash);border-radius:12px 12px 0 0}
 .title{display:flex;gap:11px;align-items:flex-start;min-width:0;color:var(--ink-3)}
 .title h2{font-size:15px;font-weight:750;color:var(--ink);line-height:1.4}
 .title p{font-size:11px;line-height:1.7;color:var(--ink-3);margin-top:4px}
-.count{font-size:11px;font-weight:700;color:var(--ink-2);background:var(--wash);border:1px solid var(--line);
+.count{font-size:11px;font-weight:650;color:var(--ink-2);background:var(--wash);border:1px solid var(--line);
   border-radius:20px;padding:5px 12px;white-space:nowrap}
 /* Several days sit side by side instead of one long column: more of the week without scrolling. */
 .groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(252px,1fr));min-width:0}
@@ -26,12 +26,12 @@
 .row:hover{filter:brightness(.975)}
 .row:focus-visible{outline:2px solid var(--ink-3);outline-offset:2px}
 .code{display:grid;place-items:center;width:30px;height:19px;flex:none;font-size:9px;font-weight:750;
-  border-radius:3px;background:#fff;border:1px solid currentColor}
+  border-radius:3px;background:var(--glass);border:1px solid currentColor}
 .body{display:grid;gap:3px;min-width:0}
-.body strong{font-size:12px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
+.body strong{font-size:12px;font-weight:650;line-height:1.5;overflow-wrap:anywhere}
 .body>span{font-size:11px;line-height:1.6;color:var(--ink-3);overflow-wrap:anywhere}
 .body small{font-size:10px;line-height:1.6;color:var(--ink-3);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.hours{font-size:10px;font-weight:700;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hours{font-size:10px;font-weight:650;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
 .row[data-family=rented]{background:var(--cal-rented-bg);border-left-color:var(--cal-rented);color:var(--cal-rented-ink)}
 .row[data-family=reserved]{background:var(--cal-reserved-bg);border-left-color:var(--cal-reserved);color:var(--cal-reserved-ink)}
 .row[data-family=workshop]{background:var(--cal-workshop-bg);border-left-color:var(--cal-workshop);color:var(--cal-workshop-ink)}
@@ -39,14 +39,14 @@
 .row[data-family=internal]{background:var(--cal-internal-bg);border-left-color:var(--cal-internal);color:var(--cal-internal-ink)}
 .row[data-family=loan]{background:var(--cal-loan-bg);border-left-color:var(--cal-loan);color:var(--cal-loan-ink)}
 .empty{padding:28px 22px;text-align:center;color:var(--ink-3)}
-.empty h3{font-size:13px;font-weight:700;color:var(--ink-2);line-height:1.6;overflow-wrap:anywhere;margin-bottom:13px}
+.empty h3{font-size:13px;font-weight:650;color:var(--ink-2);line-height:1.6;overflow-wrap:anywhere;margin-bottom:13px}
 @media(max-width:640px){.agenda>header{padding:16px}.groups{grid-template-columns:minmax(0,1fr)}
   .groups>section{border-right:0;padding:14px 16px}.row{min-height:56px;padding:12px}.hours{display:none}
   .body strong{font-size:12px}.empty{padding:24px 16px}}
 @media(prefers-reduced-motion:reduce){.row{transition:none}}
-.agenda{border:0;border-radius:var(--r-l);box-shadow:var(--shadow-1),0 0 0 1px rgb(21 25 34/.045);margin:0 0 18px;overflow:hidden}
+.agenda{border:0;border-radius:var(--r-l);box-shadow:var(--shadow-card);margin:0 0 18px;overflow:hidden}
 .agenda>header{padding:18px 20px 4px;border:0;background:none}
-.title h2{font-size:16px;font-weight:800}.title p{font-size:13px;margin-top:0}
+.title h2{font-size:16px;font-weight:700}.title p{font-size:13px;margin-top:0}
 .count{border:0;background:none;padding:0;font-size:13px;font-weight:500;color:var(--ink-3)}
 /* Days with something to do share the width: one busy day never leaves an empty panel beside it. */
 .groups{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
