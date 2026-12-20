@@ -138,6 +138,14 @@ test('a payment above the balance is questioned instead of recorded',async()=>{
   const over=await ask('pagaron 300',{tool:'proponer_cobro',args:{trabajo:'OT-1',amount:300,method:'Efectivo'},documents});assert.match(over.result.reply,/CAR-00007\*\* solo tiene \$100\.00/);
   const fine=await ask('pagaron 100',{tool:'proponer_cobro',args:{trabajo:'OT-1',amount:100,method:'Efectivo'},documents});assert.equal(fine.opened?.action,'collection');assert.equal(fine.opened?.payload.documentId,quoteId);
 });
+test('a payment known only by the customer finds the debt, and a customer without debt is told',async()=>{
+  const issued=(balance:number)=>[{id:quoteId,order_id:'OT-1',folio_number:7,customer_id:customerId,customer_snapshot:{name:'Lucía Hernández'},description:'Trabajo',balance,amount:100,issued_on:'2026-01-01'}];
+  const pay=(args:object,balance:number)=>ask('Lucía pagó 50',{tool:'proponer_cobro',args:{amount:50,method:'Efectivo',...args},documents:issued(balance)});
+  assert.equal((await pay({cliente:'lucia'},100)).opened?.payload.documentId,quoteId);
+  const paid=await pay({cliente:'lucia'},0);assert.equal(paid.result.proposal,undefined);assert.match(paid.result.reply,/Lucía Hernández\*\* no tiene ningún importe con saldo/);
+  assert.match((await pay({cliente:'Pedro'},100)).result.reply,/Pedro\*\* no tiene/);
+  const twice=await pay({trabajo:'OT-1'},0);assert.equal(twice.opened?.action,'receipt');assert.match(twice.result.reply,/ya está pagado por completo/);
+});
 test('a passing failure of the provider is retried once; the second one is reported',async()=>{
   const original=globalThis.fetch;let calls=0;
   globalThis.fetch=async()=>{calls++;return calls===1?new Response('{}',{status:502}):new Response(JSON.stringify({choices:[{message:{role:'assistant',content:'Hola'}}]}));};

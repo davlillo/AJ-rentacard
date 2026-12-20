@@ -20,7 +20,7 @@ export function humanData(value:unknown):unknown {
 }
 
 
-const MAX_ROUNDS=6, MAX_CALLS=6, MAX_CONTEXT=70000, CALL_TIMEOUT=45000, TOTAL_TIME=120000, RETRY_WAIT=1500;
+const MAX_ROUNDS=8, MAX_CALLS=6, MAX_CONTEXT=70000, CALL_TIMEOUT=45000, TOTAL_TIME=120000, RETRY_WAIT=1500;
 type ToolCall={id:string;function:{name:string;arguments:string}};
 type AuditTool=(name:string,result:string,ids:string[])=>void;
 export interface Source {label:string;href:string;}
@@ -52,11 +52,14 @@ export function fitContext(context:ChatMessage[],limit=MAX_CONTEXT):ChatMessage[
     size-=JSON.stringify(message).length-JSON.stringify(shorter).length; return shorter;
   });
 }
-const SOURCES:Record<string,Source>={cuentas_caja:{label:'Libro diario',href:'/libro-diario/'},dinero_periodo:{label:'Libro diario',href:'/libro-diario/'},movimientos:{label:'Libro diario',href:'/libro-diario/'},
+const SOURCES:Record<string,Source>={saldo_cuentas:{label:'Libro diario',href:'/libro-diario/'},cuentas_caja:{label:'Libro diario',href:'/libro-diario/'},dinero_periodo:{label:'Libro diario',href:'/libro-diario/'},movimientos:{label:'Libro diario',href:'/libro-diario/'},
   gastos:{label:'Libro diario',href:'/libro-diario/'},diario_hoy:{label:'Libro diario',href:'/libro-diario/'},resumen_negocio:{label:'Resumen del negocio',href:'/inicio/'},ganancia_trabajos:{label:'Resumen del negocio',href:'/inicio/'},
   dinero_por_revisar:{label:'Resumen del negocio',href:'/inicio/'},proveedores_por_pagar:{label:'Resumen del negocio',href:'/inicio/'},trabajos_taller:{label:'Taller',href:'/taller/'},reservas:{label:'Alquileres',href:'/alquileres/'},
   alquileres_activos:{label:'Alquileres',href:'/alquileres/'},vehiculos:{label:'Vehículos',href:'/vehiculos/'},vehiculos_disponibles:{label:'Vehículos',href:'/vehiculos/'},clientes:{label:'Clientes',href:'/clientes/'},
-  presupuestos:{label:'Presupuestos',href:'/presupuestos/'},documentos:{label:'Cobros',href:'/cobros/'},pagos:{label:'Cobros',href:'/cobros/'},cuentas_por_cobrar:{label:'Cobros',href:'/cobros/'},recibos_disponibles:{label:'Cobros',href:'/cobros/'},inventario:{label:'Inventario',href:'/inventario/'}};
+  presupuestos:{label:'Presupuestos',href:'/presupuestos/'},documentos:{label:'Cobros',href:'/cobros/'},pagos:{label:'Cobros',href:'/cobros/'},cuentas_por_cobrar:{label:'Cobros',href:'/cobros/'},recibos_disponibles:{label:'Cobros',href:'/cobros/'},inventario:{label:'Inventario',href:'/inventario/'},
+  ficha_cliente:{label:'Clientes',href:'/clientes/'},ficha_vehiculo:{label:'Vehículos',href:'/vehiculos/'},resultado_vehiculos:{label:'Vehículos',href:'/vehiculos/'},ficha_alquiler:{label:'Alquileres',href:'/alquileres/'}};
+const LIST_SOURCES:Record<string,string>={clientes:'clientes',vehiculos:'vehiculos',trabajos:'trabajos_taller',tareas:'trabajos_taller',costos_trabajo:'trabajos_taller',inspecciones_taller:'trabajos_taller',entregas_taller:'trabajos_taller',tarifas_taller:'trabajos_taller',
+  alquileres:'reservas',inspecciones_alquiler:'reservas',extras_alquiler:'reservas',contratos:'reservas',presupuestos:'presupuestos',partidas:'presupuestos',cobros:'pagos',documentos:'documentos',descuentos:'documentos',devoluciones:'movimientos',gastos:'gastos',movimientos_caja:'movimientos',inventario:'inventario',movimientos_inventario:'inventario',compras_inventario:'inventario'};
 export function jobSource(folio:string,section=''):Source {
   const digits=folio.replace(/\D/g,'').replace(/^0+/,'');
   return {label:`OT-${digits.padStart(5,'0')}`,href:`/taller/ingreso/?id=OT-${digits}${section?`&seccion=${encodeURIComponent(section)}`:''}`};
@@ -64,7 +67,7 @@ export function jobSource(folio:string,section=''):Source {
 function sourceOf(name:string,args:Record<string,unknown>,data:unknown):Source|undefined {
   if(!data || (Array.isArray(data) && !data.length) || (typeof data==='object' && 'error' in data)) return undefined;
   if((name==='presupuesto_vs_gastado' || name==='taller_orden') && typeof args.folio==='string') return jobSource(args.folio,name==='taller_orden'?'':'Trabajo');
-  return SOURCES[name];
+  return SOURCES[name==='consultar_datos'?LIST_SOURCES[String(args.lista)]:name];
 }
 const addSource=(sources:Source[],source?:Source):Source[]=>!source||sources.some(item=>item.href===source.href)?sources:[...sources,source].slice(0,5);
 const clean=(value:string)=>value.slice(0,8000).replace(uuidPattern,'').trim();
@@ -78,7 +81,7 @@ async function read(call:ToolCall,session:Session):Promise<{content:string;sourc
   const name=call.function.name, args=parseArguments(call);
   let data:unknown;
   try {if(!args) throw new Error('INVALID'); data=await runTool(name,args,session.url,session.anonKey,session.authorization);}
-  catch {data={error:'Consulta inválida, no disponible o sin permiso. Revise los parámetros.'};}
+  catch(cause) {data={error:`${cause instanceof Error?cause.message:'Consulta no disponible'}. Revise los parámetros o pruebe otra consulta.`};}
   const failed=typeof data==='object' && data!==null && 'error' in data;
   session.auditTool(name,failed?'denied':'success',Array.isArray(data)?data.map((row:Record<string,unknown>)=>String(row?.id ?? '')).filter(Boolean).slice(0,50):[]);
   let content:string; try {content=JSON.stringify(bounded(humanData(data)));} catch {content='{"error":"Resultado demasiado grande; acote la consulta."}';}
@@ -109,7 +112,7 @@ export async function chat(messages:ChatMessage[],key:string,model:string,url:st
   let context:ChatMessage[]=[{role:'system',content:systemPrompt()},...messages];let sources:Source[]=[];
   for(let round=0;round<MAX_ROUNDS;round++) {
     const last=round===MAX_ROUNDS-1; context=fitContext(context);
-    const message=await complete(key,{model,messages:context,tools,tool_choice:last?'none':'auto',max_tokens:2500,temperature:0.2,reasoning:{effort:'low'}},deadline);
+    const message=await complete(key,{model,messages:context,tools,tool_choice:last?'none':'auto',max_tokens:2500,temperature:0.2,reasoning:{effort:'medium'}},deadline);
     const calls=(Array.isArray(message.tool_calls)?message.tool_calls as ToolCall[]:[]).filter(call=>typeof call?.id==='string' && typeof call.function?.name==='string' && typeof call.function.arguments==='string');
     if(!calls.length || last) {
       const reply=typeof message.content==='string'?clean(message.content):'';

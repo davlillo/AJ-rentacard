@@ -1,5 +1,5 @@
 // @ts-ignore Deno requires explicit TypeScript extensions.
-import {folioOf,jobLabel,orderIdOf} from './money-tools.ts';
+import {folioOf,jobLabel,orderIdOf,plain} from './money-tools.ts';
 // @ts-ignore Deno requires explicit TypeScript extensions.
 import {loadDirectory,receivables,today} from './tools.ts';
 // @ts-ignore Deno requires explicit TypeScript extensions.
@@ -24,10 +24,10 @@ async function operationOf(input:Row,context:ActionContext):Promise<Operation|{a
     return {label:`${folioOf('ALQ',rental.folio_number)} · ${(rental.customer_snapshot as Row|undefined)?.name??'Cliente'}`,reservationId:String(rental.id),customerId:String(rental.customer_id)};}
   return null;
 }
-async function openDocuments(input:Row,operation:Operation|null,context:ActionContext):Promise<Row[]> {
-  const rows=await receivables(context.read,today(),true);const wanted=digits(input.documentoFolio);
+async function documentsOf(input:Row,operation:Operation|null,context:ActionContext):Promise<Row[]> {
+  const rows=await receivables(context.read,today(),false);const wanted=digits(input.documentoFolio);
   if(wanted) return rows.filter(row=>digits(row.folio)===wanted);
-  if(!operation) return [];
+  if(!operation) {const customer=plain(input.cliente);return customer.length>1?rows.filter(row=>plain(row.cliente).includes(customer)):[];}
   const raw=await context.read.rpc<Row[]>('receivables_at',{cutoff:today()});
   const ids=new Set(raw.filter(row=>operation.orderId?row.order_id===operation.orderId:row.reservation_id===operation.reservationId).map(row=>String(row.id)));
   return rows.filter(row=>ids.has(String(row.id)));
@@ -53,7 +53,8 @@ export async function proposeCollection(input:Row,context:ActionContext,connecti
   if(!date) return {ask:'¿Qué fecha tiene el cobro? No puede ser futura.'};
   const operation=input.documentoFolio?null:await operationOf(input,context);
   if(operation&&'ask' in operation) return operation;
-  const documents=await openDocuments(input,operation,context);
+  const issued=await documentsOf(input,operation,context), documents=issued.filter(row=>Number(row.saldo)>0);
+  if(!documents.length&&!operation&&(input.cliente||issued.length)) return {ask:`**${issued[0]?.cliente??input.cliente}** no tiene ningún importe con saldo. Si es un pago adelantado, dígame de qué trabajo o alquiler es. Si ya estaba anotado, no hace falta registrarlo otra vez.`};
   if(!documents.length&&!operation) return {ask:'¿De qué trabajo, alquiler o documento es el cobro? Puede darme el folio, la placa o el nombre del cliente.'};
   if(documents.length>1) return {ask:`Hay varios documentos con saldo. ¿A cuál lo aplico?\n\n${documentList(documents)}`};
   const document=documents[0];
@@ -67,7 +68,7 @@ export async function proposeCollection(input:Row,context:ActionContext,connecti
     if(await context.read.rpc<boolean>('has_permission',{permission:'expenses.write'})!==true) throw new Error('PERMISSION_DENIED');
     const payload={customerId:operation.customerId,amount:amount.toFixed(2),date,...(operation.orderId?{orderId:operation.orderId}:{reservationId:operation.reservationId}),method,account:account.account,reference:`Cobro ${date}`};
     const signed=await seal('receipt',payload,context.userId,context.secret);
-    return {reply:'Todavía no hay un importe emitido a este cliente, así que el dinero entra como **anticipo** y queda a su favor.',proposal:{...signed,summary:'Registrar anticipo',fields:[{label:'Corresponde a',value:operation.label},...basics]}};
+    return {reply:issued.length?`**${operation.label}** ya está pagado por completo. Confirme solo si el cliente volvió a pagar: entra como **anticipo** y queda a su favor.`:'Todavía no hay un importe emitido a este cliente, así que el dinero entra como **anticipo** y queda a su favor.',proposal:{...signed,summary:'Registrar anticipo',fields:[{label:'Corresponde a',value:operation.label},...basics]}};
   }
   const inspected=await inspectCollection(String(document.id),amount,date,connection.url,connection.anon,connection.authorization);
   const payload=validateCollection({documentId:document.id,customerId:inspected.current_customer_id??inspected.customer_id,amount,date,method,account:account.account});

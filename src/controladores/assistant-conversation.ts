@@ -44,7 +44,8 @@ export function storedConversation(storage:Storage,user:string):StoredConversati
 export const proposalStateLabel:Record<ProposalState,string>={confirmed:'Registrado',cancelled:'Cancelado · no se registró',expired:'Venció · no se registró'};
 
 export const assistantExamples=[
-  {title:'Ver el dinero',items:['¿Cuánto entró y salió este mes, por medio de pago?','¿Cuánto estoy ganando en cada trabajo del taller?','¿Quién me debe y cuánto?']},
-  {title:'Cuidar el dinero',items:['¿Hay dinero por revisar?','¿Qué les debo a los proveedores?','¿En qué trabajos gasté más de lo previsto?']},
+  {title:'Ver el dinero',items:['¿Cuánto debe haber en la caja y en el banco?','¿Cuánto entró y salió este mes, por medio de pago?','¿Quién me debe y cuánto?']},
+  {title:'Cuidar el dinero',items:['¿Qué hago hoy primero para no perder dinero?','No me cuadra la caja','¿En qué trabajos gasté más de lo previsto?']},
+  {title:'Conocer el negocio',items:['¿Qué vehículo me deja más?','¿Quién es mi mejor cliente?','¿Cómo registro un gasto que no estaba previsto?']},
   {title:'Registrar',items:['Quiero registrar un gasto','Un cliente me pagó']},
 ] as const;

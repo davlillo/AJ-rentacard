@@ -1,11 +1,18 @@
 // @ts-ignore Deno requires explicit TypeScript extensions.
 import {amountsOwed,budgetVersusActual,folioOf,jobLabel,jobStateOf,jobProfits,moneyOfPeriod,moneyToReview,movements,orderIdOf,plain,supplierDebts,type Directory} from './money-tools.ts';
-export const TOOL_NAMES = ['dinero_periodo','movimientos','ganancia_trabajos','presupuesto_vs_gastado','proveedores_por_pagar','dinero_por_revisar','buscar','trabajos_taller','gastos','diario_hoy','cuentas_por_cobrar','vehiculos_disponibles','recibos_disponibles','alquileres_activos','reservas','vehiculos','clientes','presupuestos','documentos','pagos','inventario','esquema','cuentas_caja','taller_orden','resumen_negocio'] as const;
+// @ts-ignore Deno requires explicit TypeScript extensions.
+import {calculate} from './calculate.ts';
+// @ts-ignore Deno requires explicit TypeScript extensions.
+import {customerFile,fleetResults,loadNames,queryData,queryDefinition,rentalFile,vehicleFile,type Names} from './data-tools.ts';
+export const TOOL_NAMES = ['saldo_cuentas','dinero_periodo','movimientos','ganancia_trabajos','presupuesto_vs_gastado','proveedores_por_pagar','dinero_por_revisar','buscar','trabajos_taller','gastos','diario_hoy','cuentas_por_cobrar','vehiculos_disponibles','recibos_disponibles','alquileres_activos','reservas','vehiculos','clientes','presupuestos','documentos','pagos','inventario','cuentas_caja','taller_orden','resumen_negocio','ficha_cliente','ficha_vehiculo','ficha_alquiler','resultado_vehiculos','consultar_datos','calcular'] as const;
 export type ToolName = typeof TOOL_NAMES[number];
 const date = { type:'string', description:'Fecha ISO YYYY-MM-DD' };
 const instant = { type:'string', description:'Fecha y hora ISO 8601 con zona horaria' };
 const method={type:'string',enum:['Efectivo','Transferencia','Tarjeta']};
-const definitions: Record<ToolName, {description:string; properties:Record<string,unknown>; required:string[]}> = {
+// consultar_datos has its own definition: its arguments are not plain texts.
+type FixedTool=Exclude<ToolName,'consultar_datos'>;
+const definitions: Record<FixedTool, {description:string; properties:Record<string,unknown>; required:string[]}> = {
+  saldo_cuentas:{description:'Cuánto dinero hay hoy en cada caja y banco: saldo inicial más todo lo que entró menos todo lo que salió',properties:{},required:[]},
   dinero_periodo:{description:'Cuánto dinero entró y salió en un período, separado por medio de pago (efectivo, transferencia, tarjeta), por cuenta y por área. Úsela para totales de cobros y gastos.',properties:{desde:date,hasta:date},required:['desde','hasta']},
   movimientos:{description:'Lista de cobros y gastos de un período con medio de pago, cuenta, cliente y trabajo. Permite filtrar por tipo, medio y texto (concepto, cliente, placa o folio).',properties:{desde:date,hasta:date,tipo:{type:'string',enum:['Entrada','Salida']},medio:method,buscar:{type:'string'}},required:['desde','hasta']},
   ganancia_trabajos:{description:'Ganancia de todos los trabajos del taller: precio acordado menos gastos registrados, lo que falta emitir y lo que se debe a proveedores.',properties:{},required:[]},
@@ -23,7 +30,11 @@ const definitions: Record<ToolName, {description:string; properties:Record<strin
   pagos:{description:'Recibos registrados recientemente',properties:{},required:[]},
   inventario:{description:'Existencias de inventario',properties:{},required:[]},
   cuentas_caja:{description:'Cuentas y cajas utilizadas en cobros, gastos y caja',properties:{},required:[]},
-  esquema:{description:'Mapa de los datos disponibles para preguntas de negocio',properties:{},required:[]},
+  ficha_cliente:{description:'Todo sobre un cliente: contacto, lo que debe, trabajos, alquileres y cobros. Para «¿qué hay de…?», «¿cuánto me debe Ana?», «¿cuándo vino?»',properties:{cliente:{type:'string',description:'Nombre, teléfono o documento'}},required:['cliente']},
+  ficha_vehiculo:{description:'Todo sobre un vehículo: datos, trabajos, alquileres, fechas ocupadas, gastos y cuánto ha dejado',properties:{vehiculo:{type:'string',description:'Placa, o marca y modelo'}},required:['vehiculo']},
+  ficha_alquiler:{description:'Todo sobre un alquiler por folio: fechas, total, pagado y saldo, cómo salió y volvió, extras y contrato',properties:{folio:{type:'string',description:'Folio ALQ'}},required:['folio']},
+  calcular:{description:'Calculadora exacta. Use + − * / y paréntesis, por ejemplo (1360-935)/1360*100',properties:{operacion:{type:'string'}},required:['operacion']},
+  resultado_vehiculos:{description:'Cuánto dejó cada vehículo de la flota de alquiler en un período: facturado, gastos directos y resultado, de mayor a menor',properties:{desde:date,hasta:date},required:['desde','hasta']},
   alquileres_activos:{description:'Vehículos entregados actualmente en alquiler, con cliente y fechas',properties:{},required:[]},
   trabajos_taller:{description:'Órdenes de taller abiertas y su etapa',properties:{},required:[]},
   gastos:{description:'Gastos pagados en un período, con medio de pago, cuenta y trabajo',properties:{desde:date,hasta:date,medio:method},required:['desde','hasta']},
@@ -32,19 +43,23 @@ const definitions: Record<ToolName, {description:string; properties:Record<strin
   recibos_disponibles:{description:'Recibos existentes y su saldo sin aplicar en un período',properties:{desde:date,hasta:date},required:['desde','hasta']},
   vehiculos_disponibles:{description:'Vehículos disponibles durante un intervalo',properties:{desde:instant,hasta:instant},required:['desde','hasta']},
 };
-export const toolDefinitions = TOOL_NAMES.map(name => ({type:'function',function:{name,description:definitions[name].description,parameters:{type:'object',properties:definitions[name].properties,required:definitions[name].required,additionalProperties:false}}}));
+export const toolDefinitions = TOOL_NAMES.map(name => name==='consultar_datos' ? queryDefinition : ({type:'function',function:{name,description:definitions[name].description,parameters:{type:'object',properties:definitions[name].properties,required:definitions[name].required,additionalProperties:false}}}));
+// Wide enough for «desde que empezamos»; the amounts are added in the database or here, never by the model.
+const MAX_DAYS=3660;
 export function validateTool(name: string, args: unknown): {name:ToolName; args:Record<string,string>} {
   if (!TOOL_NAMES.includes(name as ToolName) || !args || typeof args !== 'object' || Array.isArray(args)) throw new Error('Herramienta inválida');
-  const def=definitions[name as ToolName], a=args as Record<string,unknown>;
+  if (name==='consultar_datos') return {name,args:args as Record<string,string>};
+  const def=definitions[name as FixedTool], a=args as Record<string,unknown>;
   if (Object.keys(a).some(k=>!Object.hasOwn(def.properties,k)) || def.required.some(k=>typeof a[k] !== 'string')) throw new Error('Parámetros inválidos');
   if((name==='taller_orden' || name==='presupuesto_vs_gastado') && !orderIdOf(a.folio)) throw new Error('Folio inválido');
-  if (name==='buscar' && (String(a.texto).trim().length<2 || String(a.texto).length>80)) throw new Error('Texto inválido');
+  const words=name==='buscar'?a.texto:name==='ficha_cliente'?a.cliente:name==='ficha_vehiculo'?a.vehiculo:undefined;
+  if (words!==undefined && (String(words).trim().length<2 || String(words).length>80)) throw new Error('Texto inválido');
   for(const [key,value] of Object.entries(a)) {const allowed=(def.properties[key] as {enum?:string[]}).enum; if(typeof value!=='string' || (allowed && !allowed.includes(value))) throw new Error('Parámetros inválidos');}
-  if (name === 'gastos' || name==='dinero_periodo' || name==='movimientos' || name === 'recibos_disponibles' || name === 'vehiculos_disponibles' || name === 'resumen_negocio') {
+  if (name === 'gastos' || name==='dinero_periodo' || name==='movimientos' || name === 'recibos_disponibles' || name === 'vehiculos_disponibles' || name === 'resumen_negocio' || name === 'resultado_vehiculos') {
     const from=String(a.desde), to=String(a.hasta);
     const pattern=name!=='vehiculos_disponibles' ? /^\d{4}-\d{2}-\d{2}$/ : /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
     const start=Date.parse(from), end=Date.parse(to);
-    if (!pattern.test(from) || !pattern.test(to) || !Number.isFinite(start) || !Number.isFinite(end) || (name!=='vehiculos_disponibles' && (new Date(start).toISOString().slice(0,10)!==from || new Date(end).toISOString().slice(0,10)!==to)) || end < start || (name==='vehiculos_disponibles' && end===start) || end-start > 366*86400000) throw new Error('Rango inválido');
+    if (!pattern.test(from) || !pattern.test(to) || !Number.isFinite(start) || !Number.isFinite(end) || (name!=='vehiculos_disponibles' && (new Date(start).toISOString().slice(0,10)!==from || new Date(end).toISOString().slice(0,10)!==to)) || end < start || (name==='vehiculos_disponibles' && end===start) || end-start > MAX_DAYS*86400000) throw new Error('Rango inválido');
   }
   return {name:name as ToolName,args:a as Record<string,string>};
 }
@@ -67,7 +82,7 @@ export function reader(url:string,anonKey:string,authorization:string):Reader {
   }
   return {get:path=>request<Row[]>(path),rpc:(name,body)=>request(`rpc/${name}`,body)};
 }
-const ROW_LIMIT=1000;
+const ROW_LIMIT=1000, FIRST_DAY='2000-01-01';
 // Names for the ids of the answer. A missing permission hides the name, never the whole answer.
 export async function loadDirectory(read:Reader):Promise<Directory> {
   const optional=(path:string):Promise<Row[]>=>read.get(path).then(rows=>Array.isArray(rows)?rows:[]).catch(()=>[]);
@@ -114,6 +129,20 @@ async function businessSummary(read:Reader,desde:string,hasta:string,day:string)
     ganancia_de_trabajos:(jobProfits(rows,directory) as {totales:Row}).totales,ordenes_abiertas:rows.filter(row=>row.status!=='Entregado').length,
     flota,articulos_sin_existencias:stock.filter(x=>Number(x.quantity)===0).length};
 }
+// The balance is the one of the diary screen. A refund without account only makes it provisional.
+export async function accountBalances(read:Reader,day:string):Promise<Row> {
+  const diary=(account:string|null,from:string):Promise<Row>=>read.rpc<Row>('cash_diary',{from_date:from,to_date:day,account_filter:account});
+  const first=await diary(null,day), unassigned=Number(first.unassignedRefunds??0);
+  const cuentas=await Promise.all(((first.accounts as string[]|undefined)??[]).map(async(cuenta):Promise<Row>=>{
+    const now=await diary(cuenta,day), opening=now.opening as Row|null;
+    if(!now.hasOpening || !opening) return {cuenta,saldo:null,movimiento_neto_registrado:(await diary(cuenta,FIRST_DAY)).netMovement,nota:'Sin saldo inicial anotado: no se puede saber cuánto hay, solo lo que entró menos lo que salió.'};
+    const saldo=now.balanceAfter??Math.round((Number(opening.amount)+Number((await diary(cuenta,String(opening.date))).netMovement))*100)/100;
+    return {cuenta,saldo:Number(saldo),saldo_inicial:Number(opening.amount),desde:opening.date};
+  }));
+  return {al_dia:day,cuentas,total:Math.round(cuentas.reduce((sum,row)=>sum+Number(row.saldo??0)*100,0))/100,
+    ...(unassigned?{aviso:`Hay ${unassigned} devolución(es) sin cuenta anotada: alguna cuenta puede tener menos de lo que dice.`}:{}),
+    aclaracion:'Es lo que debería haber según lo registrado; compárelo con el conteo de la caja y el estado del banco.'};
+}
 async function accounts(read:Reader):Promise<Row[]> {
   const groups=await Promise.all(['customer_payments?select=account,method','expenses?select=account,method','cash_entries?select=account'].map(path=>read.get(`${path}&limit=${ROW_LIMIT}`)));
   const uses=new Map<string,{count:number;methods:Set<string>}>();
@@ -121,11 +150,23 @@ async function accounts(read:Reader):Promise<Row[]> {
     const use=uses.get(row.account)??{count:0,methods:new Set<string>()}; use.count++; if(typeof row.method==='string' && row.method) use.methods.add(row.method); uses.set(row.account,use);}
   return [...uses].sort((a,b)=>b[1].count-a[1].count).map(([cuenta,use])=>({cuenta,conteo:use.count,medios:[...use.methods]}));
 }
-export async function receivables(read:Reader,day:string,onlyOpen:boolean):Promise<Row[]> {
+export async function receivables(read:Reader,day:string,onlyOpen:boolean,keep:(row:Row)=>boolean=()=>true):Promise<Row[]> {
   const [rows,directory]=await Promise.all([read.rpc<Row[]>('receivables_at',{cutoff:day}),loadDirectory(read)]);
-  return rows.filter(row=>!onlyOpen||Number(row.balance)>0).map(x=>({id:x.id,folio:folioOf('CAR',x.folio_number),
+  return rows.filter(row=>(!onlyOpen||Number(row.balance)>0)&&keep(row)).map(x=>({id:x.id,folio:folioOf('CAR',x.folio_number),
     cliente:(x.customer_snapshot as Row|undefined)?.name??directory.customers.get(String(x.current_customer_id??x.customer_id)),descripcion:x.description,
-    ...(x.order_id?{trabajo:jobLabel(directory,x.order_id)}:{}),importe:x.amount,saldo:x.balance,emitido:x.issued_on,vence:x.due_on,dias_vencido:Math.max(0,Number(x.days_overdue??0))}));
+    ...(x.order_id?{trabajo:jobLabel(directory,x.order_id)}:{}),importe:x.amount,pagado_o_rebajado:Math.round(Number(x.amount)*100-Number(x.balance)*100)/100,saldo:x.balance,emitido:x.issued_on,vence:x.due_on,dias_vencido:Math.max(0,Number(x.days_overdue??0))}));
+}
+const names=async(read:Reader):Promise<Names>=>loadNames(read,await loadDirectory(read));
+async function owedBy(read:Reader,day:string,ids:ReadonlySet<string>,known:Names):Promise<Row> {
+  const mine=(id:unknown):boolean=>ids.has(String(id));
+  const [documents,rows,rentals]=await Promise.all([receivables(read,day,false,row=>mine(row.current_customer_id??row.customer_id)),executions(read),unissuedRentals(read)]);
+  const sum=(field:string):number=>Math.round(documents.reduce((all,row)=>all+Number(row[field]??0)*100,0))/100;
+  const {documentos_con_saldo:_open,...owed}=amountsOwed(documents.filter(row=>Number(row.saldo)>0),rows.filter(row=>mine(known.orders.get(String(row.orderId))?.customer_id)),rentals.filter(row=>mine(row.customerId)),known);
+  return {total_emitido:sum('importe'),pagado_o_rebajado:sum('pagado_o_rebajado'),saldo_emitido:sum('saldo'),...owed,documentos:documents,aclaracion:'Emitido − pagado o rebajado = saldo. Lo pagado ya descuenta las devoluciones.'};
+}
+async function owedOf(read:Reader,day:string,reservationId:string):Promise<Row> {
+  const [documentos,rentals]=await Promise.all([receivables(read,day,false,row=>row.reservation_id===reservationId),unissuedRentals(read)]);
+  return {documentos,acordado_sin_emitir:Number(rentals.find(row=>row.reservationId===reservationId)?.amount??0)};
 }
 const simpleReads:Partial<Record<ToolName,string>>={
   vehiculos:'vehicles?select=plate,brand,model,year,status,ownership,in_rental_fleet,readiness_hold&order=plate&limit=200',
@@ -136,6 +177,7 @@ const reservationFields='select=folio_number,starts_at,ends_at,status,rental_sta
 async function answer(name:ToolName,args:Record<string,string>,read:Reader,day:string):Promise<unknown> {
   const simple=simpleReads[name]; if(simple) return read.get(simple);
   switch(name) {
+    case 'saldo_cuentas': return accountBalances(read,day);
     case 'dinero_periodo': return moneyOfPeriod(await diaryOf(read,args.desde,args.hasta),args.desde,args.hasta);
     case 'movimientos': {const [diary,directory]=await Promise.all([diaryOf(read,args.desde,args.hasta),loadDirectory(read)]);return movements(diary,directory,args);}
     case 'gastos': {const [diary,directory]=await Promise.all([diaryOf(read,args.desde,args.hasta),loadDirectory(read)]);return movements(diary,directory,{tipo:'Salida',medio:args.medio});}
@@ -164,7 +206,12 @@ async function answer(name:ToolName,args:Record<string,string>,read:Reader,day:s
       if(!Array.isArray(diary.rows)) throw new Error('Datos inválidos');
       return (diary.rows as Row[]).filter(x=>x.source_type==='receipt' && Number(x.unapplied_amount)>0).map(x=>({id:String(x.id).replace(/^receipt:/,''),folio:folioOf('REC',x.folio_number),fecha:x.date,importe:x.amount,disponible:x.unapplied_amount,cliente:directory.customers.get(String(x.customer_id)),cuenta:x.account}));}
     case 'vehiculos_disponibles': return read.rpc('rental_alternatives',{starts_at:args.desde,ends_at:args.hasta});
-    case 'esquema': return {dinero:'entradas, salidas, medio de pago, cuenta y área',trabajos:'etapa, tareas, presupuesto contra gastado, ganancia y saldo',alquileres:'reservas, entregas, devoluciones y saldos',vehiculos:'placa, estado y propiedad',clientes:'nombre, documento y teléfono',inventario:'artículo y existencias'};
+    case 'consultar_datos': return queryData(read,()=>names(read),args);
+    case 'ficha_cliente': {const known=await names(read);return customerFile(read,known,args.cliente,ids=>owedBy(read,day,ids,known));}
+    case 'ficha_vehiculo': return vehicleFile(read,await names(read),args.vehiculo,day);
+    case 'ficha_alquiler': return rentalFile(read,await names(read),args.folio,id=>owedOf(read,day,id));
+    case 'calcular': return {operacion:args.operacion,resultado:calculate(args.operacion)};
+    case 'resultado_vehiculos': return fleetResults(read,await names(read),args.desde,args.hasta);
     default: throw new Error('Herramienta inválida');
   }
 }
