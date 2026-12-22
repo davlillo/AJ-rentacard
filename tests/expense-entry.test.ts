@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cashBoxMismatch,knownAccounts,methodTotals,suggestedAccount} from '../src/controladores/payment-methods';
+import {accountGroups,cashBoxMismatch,knownAccounts,methodTotals,suggestedAccount} from '../src/controladores/payment-methods';
 import {spendGap,budgetRelation,choiceOf,estimatedProfit,expenseTarget,pendingSpend,unregisteredSpend,lineProgress,lineTargetId,workResult,workshopExpenseError,
   type WorkshopExpenseDraft} from '../src/controladores/expense-entry';
 import type {BudgetCost,BudgetExecution} from '../src/lib/supabase/budget-execution';
@@ -101,4 +101,15 @@ test('the real spend is compared with the budget in words, and only a closed job
   assert.deepEqual(spendGap(null,20,false),{kind:'unplanned',amount:20});
   assert.deepEqual(spendGap(null,0,false),{kind:'none',amount:0});
   assert.deepEqual(spendGap(0.3,0.1+0.2,false),{kind:'equal',amount:0});
+});
+
+test('the account select always offers a cash box, a bank and a card terminal, grouped by type', () => {
+  const groups=accountGroups(['Caja principal'],'Transferencia');
+  assert.deepEqual(groups.map(group=>group.label),['Banco · transferencias','Efectivo · cajas','Tarjeta · POS']);
+  assert.deepEqual(groups.flatMap(group=>group.accounts),['Cuenta bancaria','Caja principal','Tarjeta POS']);
+  const named=accountGroups(['Banco Agrícola','Tarjeta BAC','Caja chica','Caja principal'],'Efectivo');
+  assert.deepEqual(named.map(group=>[group.label,group.accounts]),[
+    ['Efectivo · cajas',['Caja principal','Caja chica']],
+    ['Banco · transferencias',['Banco Agrícola']],
+    ['Tarjeta · POS',['Tarjeta BAC']]]);
 });

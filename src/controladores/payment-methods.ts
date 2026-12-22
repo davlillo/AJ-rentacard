@@ -37,6 +37,27 @@ export function knownAccounts(...groups:readonly (readonly (string|null|undefine
     Number(b===DEFAULT_ACCOUNT)-Number(a===DEFAULT_ACCOUNT)||a.localeCompare(b));
 }
 
+// Every select offers one account of each type, even before any money moved: a new business
+// would otherwise see only the cash box and record its transfers there.
+const ACCOUNT_TYPES=[
+  {method:'Efectivo',label:'Efectivo · cajas',standard:DEFAULT_ACCOUNT},
+  {method:'Transferencia',label:'Banco · transferencias',standard:'Cuenta bancaria'},
+  {method:'Tarjeta',label:'Tarjeta · POS',standard:'Tarjeta POS'}] as const;
+// shortcut: the type comes from the account's name, until accounts are stored with their own type.
+function accountMethod(name:string):string{
+  if(/caja|efectivo/i.test(name))return 'Efectivo';
+  if(/tarjeta|\bpos\b|visa|mastercard|credomatic/i.test(name))return 'Tarjeta';
+  return 'Transferencia';
+}
+export interface AccountGroup {label:string;accounts:string[];}
+export function accountGroups(accounts:readonly string[],method?:string):AccountGroup[]{
+  const names=knownAccounts(accounts);
+  return [...ACCOUNT_TYPES].sort((a,b)=>Number(b.method===method)-Number(a.method===method)).map(type=>{
+    const own=names.filter(name=>accountMethod(name)===type.method);
+    return {label:type.label,accounts:own.length?own:[type.standard]};
+  });
+}
+
 // A transfer or a card never reaches the cash box: recorded there, the box would not match its bills.
 // An old record with that mistake is not repeated as a suggestion.
 export function cashBoxMismatch(method:string,account:string|null|undefined):boolean{

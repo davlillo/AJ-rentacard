@@ -119,7 +119,7 @@ export function ExpenseCapture({initialId,onClose,onChange}:{initialId?:string;o
       {credit&&<div className={styles.credit}><label className="form-field"><span>Proveedor</span><input required maxLength={200} value={supplier} onChange={event=>setSupplier(event.target.value)}/></label>
         <label className="form-field"><span>Abono de hoy (opcional)</span><input type="number" inputMode="decimal" min="0.01" step="0.01" value={deposit} onChange={event=>setDeposit(event.target.value)}/></label>
         {deposit.trim()&&<><MethodSelect label="Medio del abono" value={depositMethod} onChange={next=>{setDepositMethod(next);setDepositPick(null);}}/>
-          <AccountSelect key={depositMethod} label="Cuenta del abono" value={depositAccount} accounts={payment.accounts} onChange={setDepositPick}/>
+          <AccountSelect key={depositMethod} label="Cuenta del abono" value={depositAccount} accounts={payment.accounts} onChange={setDepositPick} method={depositMethod}/>
           <CashBoxNotice method={depositMethod} account={depositAccount}/></>}
         <p className="field-hint">El costo cuenta desde hoy en el trabajo. De la caja solo sale lo que abone; el resto queda por pagar al proveedor.</p></div>}
       {delivered&&<label className="form-field"><span>Motivo (el trabajo ya se entregó)</span><input name="reason" required maxLength={2000}/></label>}

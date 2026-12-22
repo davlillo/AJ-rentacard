@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Casos de uso · AJ Rent a Car</title>
+<style>
+@page{size:A4;margin:15mm 14mm 16mm}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(160deg,#fbeef0,#f6f6f8 30%,#eef1fb);color:#17171c;font:16px/1.6 "Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{max-width:900px;margin:0 auto;background:#fff;padding:0 52px 60px;box-shadow:0 0 0 1px rgb(23 23 28/.06),0 30px 80px -40px rgb(23 23 28/.35)}
+header.cover{margin:0 -52px;padding:80px 52px 60px;background:radial-gradient(700px 360px at 90% 0,rgb(200 16 46/.55),transparent 65%),#141418;color:#fff}
+.cover small{color:#c4c4cc;font-size:14px;letter-spacing:.05em}.cover h1{font-size:46px;line-height:1.05;letter-spacing:-.03em;margin:12px 0 14px}.cover p{max-width:58ch;color:#dadae0;margin:0;font-size:17px}
+h2{font-size:28px;letter-spacing:-.02em;margin:44px 0 10px}h3{font-size:20px;margin:4px 0 6px;letter-spacing:-.01em}p{margin:0 0 12px}
+table{width:100%;border-collapse:collapse;margin:12px 0 18px;font-size:15px}th{text-align:left;font-weight:650;color:#5c5c66;border-bottom:2px solid #dedee4;padding:7px 12px 7px 0}td{border-bottom:1px solid #ececf0;padding:8px 12px 8px 0;vertical-align:top}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tr{break-inside:avoid}
+.index td:first-child{color:#c8102e;font-weight:700;width:36px}.index a{color:#17171c;text-decoration:none;border-bottom:1px solid #d4d4da}
+.case{border:1px solid #e6e6ea;border-radius:18px;padding:20px 26px 8px;margin:22px 0 26px;background:linear-gradient(180deg,#fafafb,#fff 120px)}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;padding:3px 8px;border-radius:6px}
+.t-alq{background:#eef1fb;color:#2a4db3}.t-tal{background:#fdeef0;color:#b3202f}.t-din{background:#e9f5ef;color:#0f6a4a}
+.who{color:#46464f;margin:0 0 12px}
+ol.steps{list-style:none;padding:0;margin:10px 0 14px;counter-reset:s}ol.steps li{counter-increment:s;position:relative;padding:3px 0 9px 40px}ol.steps li:before{content:counter(s);position:absolute;left:0;top:2px;width:26px;height:26px;border-radius:50%;background:#c8102e;color:#fff;font-weight:700;font-size:13px;display:grid;place-items:center}
+.when{display:block;font-size:12px;font-weight:700;color:#c8102e;letter-spacing:.04em;text-transform:uppercase}
+.result{background:#f6f6f8;border-radius:12px;padding:4px 16px 2px;margin:8px 0 14px;break-inside:avoid}.result table{margin:6px 0 8px}.result b.h{display:block;font-size:13px;color:#46464f;padding-top:8px;text-transform:uppercase;letter-spacing:.05em}
+.note{border-radius:12px;padding:12px 16px;margin:10px 0 16px;background:#fff6e4;break-inside:avoid}.note b:first-child{color:#855000}
+@media(max-width:720px){.page{padding:0 18px 40px}header.cover{margin:0 -18px;padding:50px 18px 36px}.cover h1{font-size:34px}.case{padding:16px 16px 6px}table{font-size:14px}}
+@media print{body{background:#fff;font-size:10.5pt}.page{max-width:none;padding:0;box-shadow:none}header.cover{margin:0;padding:60mm 14mm 24mm;border-radius:6mm;min-height:250mm;break-after:page}.index-sec{break-after:page}h2{break-before:page;margin-top:0}h2.first{break-before:auto}.case{background:#fff;break-inside:auto;padding:14px 20px 4px;margin:14px 0 16px}.case .who,.case h3{break-after:avoid}.case>.tag{display:block;width:max-content;break-after:avoid}ol.steps li,.note,.result{break-inside:avoid}h2,h3{break-after:avoid}table{font-size:9.5pt}}
+</style>
+</head>
+<body><div class="page">
+
+<header class="cover"><small>AJ RENT A CAR · DICIEMBRE DE 2026</small><h1>Casos de uso</h1>
+<p>Dieciocho situaciones reales del negocio, con los pasos exactos en el sistema y cómo quedan las cuentas al final: alquileres, trabajos del taller, gastos, cobros y movimientos de dinero. Los nombres, vehículos e importes son ejemplos.</p></header>
+
+<section class="index-sec">
+<h2 class="first">Contenido</h2>
+<p>Cada caso dice <b>qué pasó</b>, <b>qué hacer paso a paso</b> y <b>cómo quedan las cuentas</b>. Los botones aparecen en <b>negrita</b> con el mismo nombre que en la pantalla. Para ver las pantallas, consulte el <i>Manual de usuario</i>.</p>
+<table class="index"><thead><tr><th>#</th><th>Caso</th><th>Tipo</th></tr></thead><tbody>
+<tr><td>1</td><td><a href="#c1">Alquiler pagado completo al entregar</a></td><td>Alquiler</td></tr>
+<tr><td>2</td><td><a href="#c2">Reserva con anticipo por transferencia</a></td><td>Alquiler</td></tr>
+<tr><td>3</td><td><a href="#c3">El cliente pide más días y paga con dos medios</a></td><td>Alquiler</td></tr>
+<tr><td>4</td><td><a href="#c4">Empresa sin fecha de regreso que paga después</a></td><td>Alquiler</td></tr>
+<tr><td>5</td><td><a href="#c5">Cancelación con devolución del anticipo</a></td><td>Alquiler</td></tr>
+<tr><td>6</td><td><a href="#c6">Gastos de un alquiler: lavado y gasolina</a></td><td>Alquiler</td></tr>
+<tr><td>7</td><td><a href="#c7">Cambio de aceite: el trabajo más simple</a></td><td>Taller</td></tr>
+<tr><td>8</td><td><a href="#c8">Frenos: un repuesto costó más y apareció un imprevisto</a></td><td>Taller</td></tr>
+<tr><td>9</td><td><a href="#c9">Un daño que paga el negocio</a></td><td>Taller</td></tr>
+<tr><td>10</td><td><a href="#c10">El cliente rechaza el presupuesto y pide algo menor</a></td><td>Taller</td></tr>
+<tr><td>11</td><td><a href="#c11">Repuesto a crédito con abono</a></td><td>Taller</td></tr>
+<tr><td>12</td><td><a href="#c12">Una factura para dos trabajos</a></td><td>Taller</td></tr>
+<tr><td>13</td><td><a href="#c13">Mantenimiento de un carro de la flota</a></td><td>Taller</td></tr>
+<tr><td>14</td><td><a href="#c14">Gastos del negocio: luz y papelería</a></td><td>Dinero</td></tr>
+<tr><td>15</td><td><a href="#c15">Depositar el efectivo de la caja en el banco</a></td><td>Dinero</td></tr>
+<tr><td>16</td><td><a href="#c16">Un cobro quedó en la cuenta equivocada</a></td><td>Dinero</td></tr>
+<tr><td>17</td><td><a href="#c17">El cliente pagó de más</a></td><td>Dinero</td></tr>
+<tr><td>18</td><td><a href="#c18">Cierre del día: cuadrar la caja</a></td><td>Dinero</td></tr>
+</tbody></table>
+<div class="note"><b>Las cuentas del ejemplo.</b> Al elegir <b>¿A dónde entró?</b> o <b>¿De dónde salió?</b>, la lista agrupa las cuentas por tipo: <b>Efectivo · cajas</b> (Caja principal), <b>Banco · transferencias</b> (Cuenta bancaria) y <b>Tarjeta · POS</b> (Tarjeta POS). Si su banco tiene otro nombre, elija <b>Otra cuenta…</b> y escríbalo una vez; desde entonces aparece en la lista.</div>
+</section>
+
+<h2>Alquileres</h2>
+
+<div class="case" id="c1"><span class="tag t-alq">Alquiler</span><h3>1. Alquiler pagado completo al entregar</h3>
+<p class="who">Ana Martínez alquila el Hyundai Accent P101-001 del 22 al 25 de diciembre a $35.00 por día. Paga todo en efectivo al recoger el carro.</p>
+<ol class="steps">
+<li><span class="when">Al reservar</span><b>Alquileres → Nuevo alquiler</b>. Elija a Ana, el Accent y las fechas. Pulse <b>Revisar acuerdo</b>: 3 días × $35.00 = $105.00. Pulse <b>Guardar borrador</b> y <b>Confirmar reserva y abrir alquiler</b>.</li>
+<li><span class="when">22 dic · al entregar</span>Pulse <b>Entregar vehículo</b>. Anote kilometraje, combustible y cómo sale. Pulse <b>Registrar entrega</b> y <b>Confirmar entrega</b>.</li>
+<li>En <b>Cuentas</b>, pulse <b>Emitir importe</b> por $105.00.</li>
+<li>Pulse <b>Cobrar</b>: $105.00, <b>¿Cómo pagó?</b> Efectivo, <b>¿A dónde entró?</b> Caja principal. Guarde.</li>
+<li><span class="when">25 dic · al regresar</span>Pulse <b>Iniciar devolución</b>, anote kilometraje y combustible, y confirme.</li>
+<li>Revise el carro y pulse <b>Liberar vehículo</b> → <b>Confirmar liberación</b>.</li>
+</ol>
+<div class="result"><b class="h">Cómo queda</b><table>
+<tr><td>Ana debe</td><td class="n">$0.00</td></tr>
+<tr><td>Caja principal</td><td class="n">+ $105.00</td></tr>
+<tr><td>Hyundai Accent</td><td class="n">Disponible</td></tr></table></div></div>
+
+<div class="case" id="c2"><span class="tag t-alq">Alquiler</span><h3>2. Reserva con anticipo por transferencia</h3>
+<p class="who">Lucía Hernández aparta el Toyota Corolla del 28 de diciembre al 2 de enero (5 días × $40.00 = $200.00). Hoy transfiere $50.00 para asegurar la reserva. El resto lo paga con tarjeta al recoger.</p>
+<ol class="steps">
+<li><span class="when">Hoy</span>Cree el alquiler y confírmelo igual que en el caso 1.</li>
+<li>En <b>Cuentas</b>, pulse <b>Registrar anticipo</b>: $50.00, Transferencia, Cuenta bancaria.</li>
+<li><span class="when">28 dic · al entregar</span>Haga la entrega y pulse <b>Emitir importe</b> por $200.00.</li>
+<li>Pulse <b>Cobrar</b>. El sistema avisa en verde que hay $50.00 de anticipo: pulse <b>Usarlo en lugar de cobrar</b>.</li>
+<li>Pulse <b>Cobrar</b> otra vez por los $150.00 restantes: Tarjeta, Tarjeta POS.</li>
+</ol>
+<div class="result"><b class="h">Cómo queda</b><table>
+<tr><td>Cuenta bancaria (hoy)</td><td class="n">+ $50.00</td></tr>
+<tr><td>Tarjeta POS (28 dic)</td><td class="n">+ $150.00</td></tr>
+<tr><td>Lucía debe</td><td class="n">$0.00</td></tr></table></div>
+<div class="note"><b>Error común:</b> registrar el anticipo como un cobro normal antes de emitir. Use siempre <b>Registrar anticipo</b>: así el dinero queda guardado a nombre de Lucía hasta que exista lo que debe.</div></div>
+
+<div class="case" id="c3"><span class="tag t-alq">Alquiler</span><h3>3. El cliente pide más días y paga con dos medios</h3>
+<p class="who">Carlos Rivera alquila el Kia Rio por 3 días a $32.00 ($96.00). A medio alquiler pide dos días más. Paga $100.00 en efectivo y el resto con tarjeta al devolverlo.</p>
+<ol class="steps">
+<li>Con el alquiler en curso, en <b>Cuentas</b> pulse <b>Ampliar la fecha de devolución</b>. Escriba la nueva fecha y el motivo.</li>
+<li>Pulse <b>Revisar cambio de fecha e importe</b>: ahora son 5 días = $160.00 ($64.00 más). Pulse <b>Confirmar solo cambio de fecha</b>.</li>
+<li>Pulse <b>Emitir importe</b> por $160.00.</li>
+<li>Pulse <b>Cobrar</b>: $100.00, Efectivo, Caja principal.</li>
+<li>Al devolverlo: <b>Iniciar devolución</b> y luego <b>Cobrar</b> $60.00 con Tarjeta, Tarjeta POS.</li>
+<li><b>Liberar vehículo</b>.</li>
+</ol>
+<div class="result"><b class="h">Cómo queda</b><table>
+<tr><td>Acordado</td><td class="n">$160.00</td></tr>
+<tr><td>Caja principal</td><td class="n">+ $100.00</td></tr>
+<tr><td>Tarjeta POS</td><td class="n">+ $60.00</td></tr>
+<tr><td>Carlos debe</td><td class="n">$0.00</td></tr></table></div>
+<div class="note"><b>Regla:</b> un cobro por cada medio de pago. Nunca junte efectivo y tarjeta en un solo cobro: la caja no cuadraría.</div></div>
+
+<div class="case" id="c4"><span class="tag t-alq">Alquiler</span><h3>4. Empresa sin fecha de regreso que paga después</h3>
+<p class="who">Distribuidora El Sol (cliente tipo Empresa) se lleva el Kia Rio a $32.00 por día y no sabe cuándo lo devuelve. Lo regresa a los 7 días. La empresa paga por transferencia 15 días después.</p>
+<ol class="steps">
+<li>En <b>Nuevo alquiler</b>, marque <b>Sin fecha de devolución</b>. Confirme la reserva y entregue el carro.</li>
+<li>Al regresar, pulse <b>Iniciar devolución</b>. El sistema calcula el total: 7 días × $32.00 = $224.00.</li>
+<li>Pulse <b>Emitir importe</b> por $224.00 y ponga la <b>fecha límite de pago</b> 15 días después.</li>
+<li><b>Liberar vehículo</b>: el carro ya se puede alquilar aunque la empresa todavía deba.</li>
+<li><span class="when">Cuando pague</span>Abra el alquiler (o búsquelo en <b>Cobros</b>) y pulse <b>Cobrar</b>: $224.00, Transferencia, Cuenta bancaria.</li>
+</ol>
+<div class="result"><b class="h">Cómo queda mientras no paga</b><table>
+<tr><td>Inicio → «Le deben»</td><td class="n">$224.00</td></tr>
+<tr><td>Cobros</td><td class="n">Distribuidora El Sol · $224.00</td></tr>
+<tr><td>Pasada la fecha límite</td><td class="n">Aparece en «Requiere atención»</td></tr></table></div></div>
+
+<div class="case" id="c5"><span class="tag t-alq">Alquiler</span><h3>5. Cancelación con devolución del anticipo</h3>
+<p class="who">Daniel Torres reservó el Corolla para el 23 de diciembre y dejó $20.00 de anticipo en efectivo. Avisa que ya no viaja y pide su dinero.</p>
+<ol class="steps">
+<li>Abra el alquiler y pulse <b>Cancelar reserva</b>. Escriba el motivo («El cliente avisó que ya no viaja») y pulse <b>Confirmar cancelación</b>. El Corolla queda libre esas fechas.</li>
+<li>Vaya a <b>Cobros → Más opciones</b>, busque el recibo del anticipo de Daniel y elija <b>Devolver dinero al cliente</b>.</li>
+<li>Escriba $20.00, cómo se devolvió (Efectivo) y de qué cuenta sale (Caja principal). Guarde.</li>
+</ol>
+<div class="result"><b class="h">Cómo queda</b><table>
+<tr><td>Reserva</td><td class="n">Cancelada (con motivo)</td></tr>
+<tr><td>Caja principal</td><td class="n">+ $20.00 y − $20.00</td></tr>
+<tr><td>Saldo de Daniel</td><td class="n">$0.00</td></tr></table></div>
+<div class="note"><b>Si el cliente prefiere dejar el anticipo</b> para otra fecha, no lo devuelva: al cobrar el nuevo alquiler, el sistema le ofrecerá usarlo.</div></div>
+
+<div class="case" id="c6"><span class="tag t-alq">Alquiler</span><h3>6. Gastos de un alquiler: lavado y gasolina</h3>
+<p class="who">Después del alquiler de Carlos (caso 3), el Kia Rio necesita un lavado profundo de $15.00 y se le pusieron $10.00 de gasolina, ambos en efectivo.</p>
+<ol class="steps">
+<li>Abra el alquiler. Abajo, abra <b>Gastos de este alquiler</b>.</li>
+<li>Registre el lavado: $15.00, Efectivo, Caja principal. Repita con la gasolina: $10.00.</li>
+</ol>
+<p>También se puede hacer desde <b>Libro diario → Registrar gasto</b>: en <b>¿En qué se gastó?</b> elija <b>Un alquiler</b>.</p>
+<div class="result"><b class="h">Cómo queda</b><table>
+<tr><td>Cobrado del alquiler</td><td class="n">$160.00</td></tr>
+<tr><td>Gastos del alquiler</td><td class="n">− $25.00</td></tr>
+<tr><td>Lo que dejó el alquiler</td><td class="n"><b>$135.00</b></td></tr>
+<tr><td>Caja principal</td><td class="n">− $25.00</td></tr></table></div></div>
+
+<h2>Taller</h2>
+
+<div class="case" id="c7"><span class="tag t-tal">Taller</span><h3>7. Cambio de aceite: el trabajo más simple</h3>
+<p class="who">Pedro Ramírez trae su Toyota Hilux para cambio de aceite. Espera en el taller y aprueba en el momento. Paga con tarjeta.</p>
+<ol class="steps">
+<li><b>Taller → Nueva entrada</b> → <b>Cliente del taller</b> → Pedro → su Hilux (o <b>+ Registrar un vehículo nuevo</b>) → «Cambio de aceite y filtro», área Mecánica → <b>Crear trabajo</b>.</li>
+<li>Haga la <b>inspección de ingreso</b> (kilometraje, combustible, estado) y guárdela.</li>
+<li>Presupuesto:
+<table><thead><tr><th>Línea</th><th class="n">Cant.</th><th class="n">Costo c/u</th><th class="n">Precio c/u</th></tr></thead><tbody>
+<tr><td>Aceite 5W-30</td><td class="n">1</td><td class="n">$28.00</td><td class="n">$40.00</td></tr>
+<tr><td>Filtro de aceite</td><td class="n">1</td><td class="n">$6.00</td><td class="n">$12.00</td></tr>
+<tr><td>Mano de obra</td><td class="n">1</td><td class="n">$0.00</td><td class="n">$15.00</td></tr></tbody></table>
+Total para el cliente $67.00, costo $34.00. Pulse <b>Guardar presupuesto</b>.</li>
+<li><b>Registrar decisión</b>: aprobó, Pedro Ramírez, «en persona».</li>
+<li>En <b>Trabajo</b>, en cada línea pulse <b>+ Gasto</b>: aceite $28.00 y filtro $6.00, Efectivo, Caja principal. Pulse <b>Marcar trabajo terminado</b>.</li>
+<li>En <b>Cobros</b>: <b>Emitir importe a cobrar</b> $67.00 y <b>Registrar cobro</b> $67.00, Tarjeta, Tarjeta POS.</li>
+<li>En <b>Entrega</b>: quién recibe y <b>Entregar vehículo</b>.</li>
+</ol>
+<div class="result"><b class="h">Cómo queda</b><table>
+<tr><td>Precio</td><td class="n">$67.00</td></tr><tr><td>Gasto real</td><td class="n">$34.00</td></tr>
+<tr><td>Ganancia</td><td class="n"><b>$33.00</b></td></tr>
+<tr><td>Caja principal</td><td class="n">− $34.00</td></tr><tr><td>Tarjeta POS</td><td class="n">+ $67.00</td></tr></table></div></div>
+
+<div class="case" id="c8"><span class="tag t-tal">Taller</span><h3>8. Frenos: un repuesto costó más y apareció un imprevisto</h3>
+<p class="who">Laura Gómez trae su Mazda 3 porque suena al frenar. Presupuesto aprobado: pastillas $55, dos discos a $70 y mano de obra $60 = $255.00 (costo previsto $125.00). Las pastillas costaron $3 más y hubo que cambiar el líquido de frenos.</p>
+<ol class="steps">
+<li>Pastillas: en su línea, <b>+ Gasto</b> por <b>$38.00</b> (lo que realmente pagó), Efectivo. El sistema marca «$3.00 más».</li>
+<li>Discos: <b>+ Gasto</b> $90.00, <b>Crédito (se paga después)</b>, proveedor Repuestos El Centro.</li>
+<li>Líquido de frenos: <b>Registrar gasto</b> → «No estaba previsto» → <b>Cobrárselo al cliente</b>: costo $12.00, precio al cliente $20.00. Se crea la versión 2 del presupuesto ($275.00).</li>
+<li>Laura acepta por llamada: <b>Registrar decisión</b> sobre la versión 2.</li>
+<li>Cuando se le paga al proveedor: <b>Pagar $90.00 al proveedor</b>, Transferencia, Cuenta bancaria.</li>
+<li><b>Marcar trabajo terminado</b>, <b>Emitir importe a cobrar</b> $275.00, dos cobros: $150.00 Efectivo y $125.00 Transferencia. <b>Entregar vehículo</b>.</li>
+</ol>
+<div class="result"><b class="h">Cómo queda</b><table>
+<tr><td>Precio final (versión 2)</td><td class="n">$275.00</td></tr>
+<tr><td>Gasto real (38 + 90 + 12)</td><td class="n">$140.00</td></tr>
+<tr><td>Ganancia</td><td class="n"><b>$135.00</b></td></tr></table></div>
+<div class="note"><b>Error común:</b> cambiar el presupuesto porque el repuesto costó más. No: el presupuesto es lo acordado con el cliente. Se anota el gasto real y el sistema muestra la diferencia.</div></div>
+
+<div class="case" id="c9"><span class="tag t-tal">Taller</span><h3>9. Un daño que paga el negocio</h3>
+<p class="who">María López paga $180.00 por pintar una puerta de su Nissan March (pintura: costo $45, precio $80; mano de obra $100). Al desmontar se quiebra una moldura por un descuido del taller. Cuesta $20.00 y no se le cobra.</p>
+<ol class="steps">
+<li>Compre la moldura y pulse <b>Registrar gasto</b> en el trabajo.</li>
+<li>Importe $20.00, Efectivo. En «No estaba previsto» elija <b>Lo asume el negocio</b>. Concepto: «Moldura quebrada al desmontar».</li>
+<li>Siga el trabajo normal: terminar, emitir $180.00, cobrar y entregar.</li>
+</ol>
+<div class="result"><b class="h">Cómo queda</b><table>
+<tr><td>Precio para María</td><td class="n">$180.00 (no cambia)</td></tr>
+<tr><td>Gasto real (45 + 20)</td><td class="n">$65.00</td></tr>
+<tr><td>Ganancia</td><td class="n"><b>$115.00</b> (era $135.00)</td></tr></table></div></div>
+
+<div class="case" id="c10"><span class="tag t-tal">Taller</span><h3>10. El cliente rechaza el presupuesto y pide algo menor</h3>
+<p class="who">José Castro trae su Honda Civic con el lateral golpeado. El presupuesto de enderezado y pintura de todo el lateral es $650.00. Le parece caro y pide arreglar solo la puerta.</p>
+<ol class="steps">
+<li>Envíe el presupuesto con <b>Descargar PDF</b>. Cuando José responda, pulse <b>Registrar decisión</b> → rechazó, «Pidió solo la puerta».</li>
+<li>Pulse <b>Cambiar el presupuesto</b>. Quite las líneas del guardafango y deje la puerta: total $250.00.</li>
+<li>Envíe la versión 2 y, cuando acepte, <b>Registrar decisión</b> → aprobó.</li>
+<li>Siga el trabajo con la versión 2.</li>
+</ol>
+<div class="result"><b class="h">Cómo queda</b><table>
+<tr><td>Versión 1</td><td class="n">$650.00 · rechazada (se conserva)</td></tr>
+<tr><td>Versión 2</td><td class="n">$250.00 · aprobada</td></tr>
+<tr><td>Lo que se le cobra</td><td class="n">$250.00</td></tr></table></div>
+<div class="note"><b>Si rechaza todo</b> y se lleva el carro sin trabajo, registre el rechazo y entregue el vehículo. No se le emite nada.</div></div>
+
+<div class="case" id="c11"><span class="tag t-tal">Taller</span><h3>11. Repuesto a crédito con abono</h3>
+<p class="who">Para el trabajo de un cliente se compra un motor de arranque de $120.00 en Repuestos El Centro. Hoy se abonan $40.00 en efectivo; el resto se paga la semana siguiente por transferencia.</p>
+<ol class="steps">
+<li>En la línea del motor, <b>+ Gasto</b>: $120.00. En <b>¿Cómo se pagó?</b> elija <b>Crédito (se paga después)</b> y escriba el proveedor.</li>
+<li>En <b>Abono de hoy</b> escriba $40.00, medio Efectivo, cuenta Caja principal. Guarde.</li>
+<li><span class="when">La semana siguiente</span>En el trabajo, pulse <b>Pagar $80.00 al proveedor</b>: Transferencia, Cuenta bancaria.</li>
+</ol>
+<div class="result"><b class="h">Cómo queda</b><table>
+<tr><td>Costo en el trabajo (desde hoy)</td><td class="n">$120.00</td></tr>
+<tr><td>Caja principal (hoy)</td><td class="n">− $40.00</td></tr>
+<tr><td>Se le debe al proveedor</td><td class="n">$80.00 → $0.00 al pagar</td></tr>
+<tr><td>Cuenta bancaria (al pagar)</td><td class="n">− $80.00</td></tr></table></div>
+<div class="note"><b>Por qué no aparece todo en el libro diario:</b> el libro solo muestra dinero que salió. Los $80.00 aparecen el día que se le pagan al proveedor. Mientras tanto, el aviso está en <b>Dinero por revisar → Por pagar al proveedor</b>.</div></div>
+
+<div class="case" id="c12"><span class="tag t-tal">Taller</span><h3>12. Una factura para dos trabajos</h3>
+<p class="who">Se compra una caja de aceite de $48.00 en efectivo. Una parte es para el trabajo OT-11 ($30.00) y otra para el OT-12 ($18.00).</p>
+<ol class="steps">
+<li>Pulse <b>Registrar gasto</b>, elija <b>Un trabajo del taller</b>: $48.00, Efectivo, Caja principal.</li>
+<li>Pulse <b>Repartir</b>. Elija OT-11 por $30.00 y OT-12 por $18.00. La suma debe dar $48.00.</li>
+<li>Guarde.</li>
+</ol>
+<div class="result"><b class="h">Cómo queda</b><table>
+<tr><td>Caja principal</td><td class="n">− $48.00 (un solo movimiento)</td></tr>
+<tr><td>Gasto en OT-11</td><td class="n">$30.00</td></tr>
+<tr><td>Gasto en OT-12</td><td class="n">$18.00</td></tr></table></div>
+<div class="note"><b>Si lo puso en la línea equivocada:</b> debajo del gasto, pulse <b>Cambiar relación</b> y elija la correcta. No lo registre dos veces.</div></div>
+
+<div class="case" id="c13"><span class="tag t-tal">Taller</span><h3>13. Mantenimiento de un carro de la flota</h3>
+<p class="who">El Kia Rio del negocio necesita pastillas de freno nuevas ($35.00 en efectivo). No hay cliente a quien cobrarle.</p>
+<ol class="steps">
+<li><b>Taller → Nueva entrada</b> → <b>Mantenimiento interno</b> → Kia Rio → «Cambio de pastillas» → <b>Crear trabajo</b>.</li>
+<li>Registre el gasto: $35.00, Efectivo, Caja principal. No hay presupuesto, aprobación ni cobro.</li>
+<li><b>Marcar trabajo terminado</b> y entréguelo. El Kia queda <b>Por liberar</b>.</li>
+<li>Revíselo y pulse <b>Dejar disponible</b>.</li>
+</ol>
+<div class="result"><b class="h">Cómo queda</b><table>
+<tr><td>Calendario</td><td class="n">Rojo (TAL) mientras estuvo en taller</td></tr>
+<tr><td>Expediente del Kia → Gastos del vehículo</td><td class="n">+ $35.00</td></tr>
+<tr><td>Historial de mantenimientos</td><td class="n">Una línea nueva</td></tr>
+<tr><td>Estado</td><td class="n">Disponible</td></tr></table></div></div>
+
+<h2>Dinero y otras cosas</h2>
+
+<div class="case" id="c14"><span class="tag t-din">Dinero</span><h3>14. Gastos del negocio: luz y papelería</h3>
+<p class="who">Se paga el recibo de luz de $85.00 por transferencia y se compran $12.00 de papelería en efectivo. No son de ningún trabajo ni alquiler.</p>
+<ol class="steps">
+<li><b>Libro diario → Registrar gasto</b>. En <b>¿En qué se gastó?</b> elija <b>Administración</b>.</li>
+<li>Luz: $85.00, concepto «Recibo de luz diciembre», Transferencia, Cuenta bancaria. Guarde.</li>
+<li>Repita con la papelería: $12.00, concepto «Papelería», Efectivo, Caja principal.</li>
+</ol>
+<div class="result"><b class="h">Cómo queda</b><table>
+<tr><td>Cuenta bancaria</td><td class="n">− $85.00</td></tr>
+<tr><td>Caja principal</td><td class="n">− $12.00</td></tr>
+<tr><td>Ganancia de trabajos y alquileres</td><td class="n">No cambia</td></tr></table></div>
+<div class="note"><b>Para gastos de un vehículo</b> que no son de un trabajo (marchamo, seguro, placas), elija <b>Un vehículo</b>: el gasto queda en su expediente.</div></div>
+
+<div class="case" id="c15"><span class="tag t-din">Dinero</span><h3>15. Depositar el efectivo de la caja en el banco</h3>
+<p class="who">Al final de la semana hay $300.00 de más en la caja y se depositan en el banco.</p>
+<ol class="steps">
+<li><b>Libro diario</b> → abra <b>Remesas, apertura y movimientos no comerciales</b>.</li>
+<li>Elija <b>Transferencia</b>. <b>Cuenta de origen:</b> Caja principal. <b>Cuenta de destino:</b> Cuenta bancaria. Importe $300.00.</li>
+<li>Guarde.</li>
+</ol>
+<div class="result"><b class="h">Cómo queda</b><table>
+<tr><td>Caja principal</td><td class="n">− $300.00</td></tr>
+<tr><td>Cuenta bancaria</td><td class="n">+ $300.00</td></tr>
+<tr><td>Ingresos, gastos y ganancia</td><td class="n">No cambian</td></tr></table></div>
+<div class="note"><b>Error común:</b> anotarlo como gasto de la caja y cobro del banco. Eso inventaría un gasto y un ingreso que no existieron.</div></div>
+
+<div class="case" id="c16"><span class="tag t-din">Dinero</span><h3>16. Un cobro quedó en la cuenta equivocada</h3>
+<p class="who">Ayer se cobraron $60.00 con tarjeta, pero se anotaron en «Caja principal». Hoy la caja tiene $60.00 menos de lo que dice el sistema.</p>
+<ol class="steps">
+<li>No borre ni repita el cobro: un cobro guardado no se edita.</li>
+<li><b>Libro diario → Remesas, apertura y movimientos no comerciales → Transferencia</b>.</li>
+<li>Origen: Caja principal. Destino: Tarjeta POS. Importe $60.00. En el concepto escriba por qué: «Cobro con tarjeta anotado en caja».</li>
+</ol>
+<div class="result"><b class="h">Cómo queda</b><table>
+<tr><td>Caja principal</td><td class="n">Cuadra con los billetes</td></tr>
+<tr><td>Tarjeta POS</td><td class="n">+ $60.00</td></tr>
+<tr><td>Lo que debe el cliente</td><td class="n">No cambia (ya estaba pagado)</td></tr></table></div>
+<div class="note"><b>Para que no pase:</b> al elegir Tarjeta o Transferencia, el sistema avisa si pone la Caja principal. Lea el aviso antes de guardar.</div></div>
+
+<div class="case" id="c17"><span class="tag t-din">Dinero</span><h3>17. El cliente pagó de más</h3>
+<p class="who">Un cliente debía $180.00 y por error se le cobraron $200.00 en efectivo. Hay que devolverle $20.00.</p>
+<ol class="steps">
+<li><b>Cobros → Más opciones</b>. Busque el documento del cliente y elija <b>Devolver dinero al cliente</b>.</li>
+<li>Elija de qué cobro sale, escriba $20.00, Efectivo, Caja principal. Guarde.</li>
+</ol>
+<div class="result"><b class="h">Cómo queda</b><table>
+<tr><td>Cobrado neto</td><td class="n">$180.00</td></tr>
+<tr><td>Caja principal</td><td class="n">+ $200.00 y − $20.00</td></tr>
+<tr><td>Saldo del cliente</td><td class="n">$0.00</td></tr></table></div>
+<div class="note"><b>Otros dos casos parecidos:</b> si se le perdona parte de lo que debe, use <b>Rebajar lo que debe (nota de crédito)</b>. Si ya había dejado un dinero antes, use <b>Usar un cobro ya recibido</b>. Los dos están en el mismo lugar.</div></div>
+
+<div class="case" id="c18"><span class="tag t-din">Dinero</span><h3>18. Cierre del día: cuadrar la caja</h3>
+<p class="who">Son las 6:00 p. m. Antes de cerrar hay que saber si el efectivo de la caja coincide con el sistema.</p>
+<ol class="steps">
+<li>Abra <b>Libro diario</b> en <b>Hoy</b> y pulse <b>Efectivo</b>.</li>
+<li>Compare el saldo de <b>Caja principal</b> con los billetes contados.</li>
+<li>Si falta dinero, busque un cobro con tarjeta o transferencia anotado en la caja (caso 16) o un gasto sin anotar.</li>
+<li>Mire <b>Inicio → Dinero por revisar</b>: debe quedar vacío o con lo que ya sabe que está pendiente.</li>
+<li>Si quiere, pregúntele al <b>Asistente</b>: «¿Cuánto debe haber en la caja hoy?»</li>
+</ol>
+<div class="result"><b class="h">Cómo queda</b><table>
+<tr><td>Caja contada = Caja en el sistema</td><td class="n">Día cerrado</td></tr>
+<tr><td>Diferencia</td><td class="n">Se busca y se corrige hoy, no mañana</td></tr></table></div></div>
+
+<h2>Resumen: qué usar en cada situación</h2>
+<table><thead><tr><th>Situación</th><th>Qué usar</th><th>Caso</th></tr></thead><tbody>
+<tr><td>El cliente deja dinero antes de saber cuánto debe</td><td><b>Registrar anticipo</b></td><td>2</td></tr>
+<tr><td>Paga con dos medios</td><td>Un <b>Cobrar</b> por cada medio</td><td>3, 8</td></tr>
+<tr><td>Pide más días</td><td><b>Ampliar la fecha de devolución</b></td><td>3</td></tr>
+<tr><td>No sabe cuándo regresa</td><td><b>Sin fecha de devolución</b></td><td>4</td></tr>
+<tr><td>Ya no viaja</td><td><b>Cancelar reserva</b></td><td>5</td></tr>
+<tr><td>Gasto de un alquiler</td><td><b>Gastos de este alquiler</b></td><td>6</td></tr>
+<tr><td>Un repuesto costó más de lo previsto</td><td><b>+ Gasto</b> con el importe real</td><td>8</td></tr>
+<tr><td>Algo no previsto que paga el cliente</td><td><b>Cobrárselo al cliente</b> y nueva aprobación</td><td>8</td></tr>
+<tr><td>Algo no previsto que paga el negocio</td><td><b>Lo asume el negocio</b></td><td>9</td></tr>
+<tr><td>El cliente pide otro precio o alcance</td><td><b>Cambiar el presupuesto</b></td><td>10</td></tr>
+<tr><td>Compra que se paga después</td><td><b>Crédito</b> y luego <b>Pagar al proveedor</b></td><td>11</td></tr>
+<tr><td>Una factura para dos trabajos</td><td><b>Repartir</b></td><td>12</td></tr>
+<tr><td>Un carro propio al taller</td><td><b>Mantenimiento interno</b> y <b>Dejar disponible</b></td><td>13</td></tr>
+<tr><td>Gasto que no es de un trabajo</td><td><b>Libro diario → Registrar gasto → Administración</b></td><td>14</td></tr>
+<tr><td>Mover dinero entre caja, banco y tarjeta</td><td><b>Remesas… → Transferencia</b></td><td>15, 16</td></tr>
+<tr><td>Devolver dinero</td><td><b>Cobros → Más opciones → Devolver dinero al cliente</b></td><td>5, 17</td></tr>
+</tbody></table>
+
+</div></body></html>
