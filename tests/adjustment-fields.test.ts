@@ -21,3 +21,9 @@ test('money given back always names the account it leaves from',()=>{
     assert.match(source(path),/refundMethod:String/);
   }
 });
+test('an advance that was never used can be given back without an issued document',()=>{
+  const billing=source('src/components/organisms/billing-advanced.tsx');
+  assert.match(billing,/free>0&&can\('expenses\.write'\)&&<details><summary>Devolver lo que no se ha usado/);
+  assert.match(billing,/submit\('refund',\{paymentId:p\.id,/);
+  assert.match(billing,/max=\{free\.toFixed\(2\)\}/);
+});

@@ -76,7 +76,17 @@ export function AdvancedBilling({onChange}:{onChange?:()=>Promise<void>}){
             <label className="form-field"><span>Motivo</span><input name="reason" required/></label><Button type="submit" disabled={busy}>Guardar</Button>
           </form>}
         </details></td></tr>)}</tbody></AdaptiveTable></div>{!documents.length&&<p className="p-5">No hay importes emitidos hasta esa fecha.</p>}<Pagination {...page}/></section>
-    <details className="panel p-5 mt-5"><summary className="font-semibold">Pagos recibidos</summary>{payments.map(p=><p key={p.id} className="mt-3"><span className="folio-link">{folio('REC',p.folio_number)}</span> · {p.reference||'Sin referencia'} · {money(p.amount)} · sin usar {money(available(p))}<small>{p.method} · {p.account} · {shortDay(p.paid_on)}</small></p>)}</details>
+    <details className="panel p-5 mt-5"><summary className="font-semibold">Pagos recibidos</summary>{payments.map(p=>{const free=available(p);return <div key={p.id} className="mt-3">
+      <span className="folio-link">{folio('REC',p.folio_number)}</span> · {data.customers.find(c=>c.id===p.customer_id)?.name??'Sin cliente'} · {p.reference||'Sin referencia'} · {money(p.amount)} · sin usar {money(free)}<small className="block">{p.method} · {p.account} · {shortDay(p.paid_on)}</small>
+      {/* An advance has no document to adjust, so its money is given back from the receipt itself. */}
+      {free>0&&can('expenses.write')&&<details><summary>Devolver lo que no se ha usado</summary><form className="operation-form" onSubmit={event=>{event.preventDefault();const form=event.currentTarget;const f=new FormData(form);
+        void submit('refund',{paymentId:p.id,...Object.fromEntries(['amount','date','reason','refundMethod','refundAccount'].map(key=>[key,String(f.get(key))]))},form);
+      }}><label className="form-field"><span>Importe que devuelve (USD)</span><input name="amount" type="number" min="0.01" max={free.toFixed(2)} step="0.01" defaultValue={free.toFixed(2)} required/></label>
+        <label className="form-field"><span>Fecha</span><input name="date" type="date" defaultValue={localToday()} required/></label>
+        <label className="form-field"><span>¿Cómo se devolvió?</span><select aria-label="¿Cómo se devolvió?" name="refundMethod" defaultValue={p.method}>{MONEY_METHODS.map(method=><option key={method}>{method}</option>)}</select></label>
+        <NamedAccount name="refundAccount" label="¿De qué cuenta sale el dinero?" accounts={knownAccounts(payments.map(payment=>payment.account))}/>
+        <label className="form-field"><span>Motivo</span><input name="reason" required/></label><Button type="submit" disabled={busy}>Guardar devolución</Button></form></details>}
+    </div>;})}</details>
     {error&&<p className="form-error mt-4" role="alert">{error}</p>}
   </>;
 }
